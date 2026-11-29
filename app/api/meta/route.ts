@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { neon } from "@neondatabase/serverless";
+import { getMessengerPageToken } from "../../lib/messenger-page-token.mjs";
 import {
   after,
   NextRequest,
@@ -187,10 +188,10 @@ function markAsProcessed(messageId: string) {
   processedMessageIds.set(messageId, Date.now());
 }
 
-function getChannelConfiguration(
+async function getChannelConfiguration(
   channel: SocialChannel,
   messengerPageId?: string
-): MetaChannelConfiguration {
+): Promise<MetaChannelConfiguration> {
   const isInstagram = channel === "instagram";
   const accountId = isInstagram
     ? process.env.META_INSTAGRAM_ACCOUNT_ID?.trim()
@@ -201,7 +202,11 @@ function getChannelConfiguration(
         process.env.META_INSTAGRAM_ACCESS_TOKEN ||
         process.env.META_PAGE_ACCESS_TOKEN
       )?.trim()
-    : process.env.META_PAGE_ACCESS_TOKEN?.trim();
+    : (
+        await getMessengerPageToken(
+          process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null
+        )
+      ).token;
 
   const explicitEndpoint = isInstagram
     ? process.env.META_INSTAGRAM_SEND_URL?.trim()
@@ -255,7 +260,7 @@ async function sendMetaText(
   text: string,
   messengerPageId?: string
 ) {
-  const configuration = getChannelConfiguration(channel, messengerPageId);
+  const configuration = await getChannelConfiguration(channel, messengerPageId);
 
   const body =
     channel === "messenger"

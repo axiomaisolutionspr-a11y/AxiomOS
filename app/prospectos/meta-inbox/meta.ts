@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { getInstagramAccessToken } from "../../lib/instagram-token.mjs";
+import { getMessengerPageToken } from "../../lib/messenger-page-token.mjs";
 import { graphErrorSummary, parseConversations } from "../../lib/meta-inbox.mjs";
 
 export const FB_VERSION = process.env.META_GRAPH_API_VERSION || "v25.0";
@@ -21,8 +22,10 @@ export async function instagramToken() {
   return getInstagramAccessToken(url ? neon(url) : null);
 }
 
-export function pageToken() {
-  return process.env.META_PAGE_ACCESS_TOKEN?.trim() || null;
+export async function pageToken() {
+  const url = process.env.DATABASE_URL;
+  const { token } = await getMessengerPageToken(url ? neon(url) : null);
+  return token || null;
 }
 
 type GraphRead = { ok: true; data: Record<string, any> } | { ok: false };
@@ -71,7 +74,7 @@ export async function loadInstagram(): Promise<{ asset: Asset | null; conversati
 }
 
 export async function loadMessenger(): Promise<{ asset: Asset | null; conversations: Conversation[]; error?: InboxLoadError }> {
-  const token = pageToken();
+  const token = await pageToken();
   const pageId = process.env.META_PAGE_ID?.trim();
   if (!token || !pageId) return { asset: null, conversations: [], error: "configuration" };
   const pageUrl = new URL(`https://graph.facebook.com/${FB_VERSION}/${encodeURIComponent(pageId)}`);

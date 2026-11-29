@@ -24,7 +24,7 @@ export async function sendMetaMessage(formData: FormData) {
   if (!checked.ok || !checked.value) back({ ...keep, error: checked.error || "invalid" });
   const { recipientId, text } = checked.value;
 
-  const token = channel === "instagram" ? await instagramToken() : pageToken();
+  const token = channel === "instagram" ? await instagramToken() : await pageToken();
   const pageId = process.env.META_PAGE_ID?.trim();
   if (!token || (channel === "messenger" && !pageId)) back({ ...keep, error: "config" });
 
