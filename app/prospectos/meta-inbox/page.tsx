@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { friendlyError, normalizeChannel } from "../../lib/meta-inbox.mjs";
 import { sendMetaMessage } from "./actions";
-import { loadInstagram, loadMessenger } from "./meta";
+import { hasValidSession, loadInstagram, loadMessenger } from "./meta";
 import "./inbox.css";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,10 @@ export default async function MetaInboxPage({ searchParams }: {
 }) {
   const params = await searchParams;
   const channel = normalizeChannel(params.channel) as "instagram" | "messenger";
+  if (!(await hasValidSession())) {
+    const from = `/prospectos/meta-inbox?channel=${channel}`;
+    redirect(`/prospectos/acceso?from=${encodeURIComponent(from)}`);
+  }
   const { asset, conversations, error: loadError } = channel === "instagram" ? await loadInstagram() : await loadMessenger();
   const selected = conversations.find((c) => c.id === params.c) || conversations[0] || null;
 
