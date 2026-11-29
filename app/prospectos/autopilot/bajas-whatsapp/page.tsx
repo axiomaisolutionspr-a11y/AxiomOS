@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function WhatsAppOptOutPage({ searchParams }: {
   searchParams: Promise<{ result?: string }>;
 }) {
-  const { lang, mode: fxMode, theme, t } = await uiPrefs();
+  const { lang, mode: fxMode, theme, hue, themeStyle, t } = await uiPrefs();
   const mode = whatsappManualOptOutMode();
   if (!mode || (mode === "production" && !whatsappManualOptOutSharesCampaignDatabase())) notFound();
   const qa = mode === "qa";
@@ -41,9 +41,9 @@ export default async function WhatsAppOptOutPage({ searchParams }: {
     return <main className="p-8"><p role="alert">{t.optOutUnavailable}</p></main>;
   }
 
-  return <main lang={lang} data-fx-mode={fxMode} data-fx-theme={theme} className="fx min-h-screen bg-slate-100 px-5 py-10 text-slate-950">
+  return <main lang={lang} data-fx-mode={fxMode} data-fx-theme={theme} style={themeStyle} className="fx min-h-screen bg-slate-100 px-5 py-10 text-slate-950">
     <FuturoFx />
-    <div className="mx-auto mb-4 flex max-w-lg justify-end"><ExperienceControls lang={lang} mode={fxMode} theme={theme} /></div>
+    <div className="mx-auto mb-4 flex max-w-lg justify-end"><ExperienceControls lang={lang} mode={fxMode} theme={theme} hue={hue} /></div>
     <div className="mx-auto mb-4 max-w-lg"><AppNav t={t} current="bajas" optOut /></div>
     <section className="mx-auto max-w-lg rounded-xl bg-white p-6 shadow-sm">
       <Link className="text-blue-800 underline" href="/prospectos/autopilot">{t.backToAutopilot}</Link>

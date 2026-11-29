@@ -17,12 +17,12 @@ export const dynamic = "force-dynamic";
 export default async function DemoPage() {
   const enabled = process.env.VERCEL_ENV === "preview" || process.env.AXIOMOS_DEMO_TOUR_ENABLED === "true";
   if (!enabled) notFound();
-  const { lang, mode, theme, t } = await uiPrefs();
+  const { lang, mode, theme, hue, themeStyle, t } = await uiPrefs();
   const d = demoText(lang);
   const loaded = await loadPublishedCatalog(axiraCatalogReader(), AXIOMAI_TENANT, "whatsapp");
   const catalog = JSON.parse(JSON.stringify({ status: loaded.status, items: loaded.items ?? [], knowledge: loaded.knowledge ?? [] }));
 
-  return <main lang={lang} data-fx-mode={mode} data-fx-theme={theme} className="fx min-h-screen bg-slate-100 text-slate-950">
+  return <main lang={lang} data-fx-mode={mode} data-fx-theme={theme} style={themeStyle} className="fx min-h-screen bg-slate-100 text-slate-950">
     <FuturoFx />
     <header className="fx-has-brain bg-slate-950 px-5 py-7 text-white">
       <BrainButton label={t.brainButton} />
@@ -32,7 +32,7 @@ export default async function DemoPage() {
           <p className="text-xs font-bold uppercase tracking-widest text-blue-300">AxiomOS Autopilot · {d.badge}</p>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{d.title}</h1>
         </div>
-        <ExperienceControls lang={lang} mode={mode} theme={theme} />
+        <ExperienceControls lang={lang} mode={mode} theme={theme} hue={hue} />
       </div>
     </header>
     <div className="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:px-5">

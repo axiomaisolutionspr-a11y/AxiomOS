@@ -6,9 +6,10 @@ import FuturoFx from "../futuro-fx";
 import HoloLogo from "../holo-logo";
 import ExperienceControls from "../experience-controls";
 import { dict, type FxMode, type FxTheme, type Lang } from "../i18n";
+import { hueStyle } from "../theme-hue";
 
 const auth = createAuthClient();
-export default function AutopilotAccessPage({ lang, mode, theme }: { lang: Lang; mode: FxMode; theme: FxTheme }) {
+export default function AutopilotAccessPage({ lang, mode, theme, hue = null }: { lang: Lang; mode: FxMode; theme: FxTheme; hue?: number | null }) {
   const t = dict(lang);
   const router=useRouter();
   const [error,setError]=useState("");
@@ -32,12 +33,12 @@ export default function AutopilotAccessPage({ lang, mode, theme }: { lang: Lang;
     } catch {setError(t.verifyFailed);}
     finally {setPending(false);}
   }
-  return <main lang={lang} data-fx-mode={mode} data-fx-theme={theme} className="fx min-h-screen px-5 py-8">
+  return <main lang={lang} data-fx-mode={mode} data-fx-theme={theme} style={hueStyle(hue, theme)} className="fx min-h-screen px-5 py-8">
     <FuturoFx />
     <div className="mx-auto grid max-w-md gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <HoloLogo label={t.logoLabel} />
-        <ExperienceControls lang={lang} mode={mode} theme={theme} />
+        <ExperienceControls lang={lang} mode={mode} theme={theme} hue={hue} />
       </div>
       <section className="grid gap-5 rounded-2xl bg-white p-6">
         <h1 className="text-2xl font-bold sm:text-3xl">{t.accessTitle}</h1>

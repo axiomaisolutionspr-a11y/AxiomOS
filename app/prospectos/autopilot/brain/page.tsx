@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 type Purchase = { id: string; item_key: string; questions: number; price_cents: number; status: string; requested_at: string };
 
 export default async function BrainPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  const { lang, mode, theme, t, locale } = await uiPrefs();
+  const { lang, mode, theme, hue, themeStyle, t, locale } = await uiPrefs();
   const b = t.brain;
   const auth = commercialIdentityAuth(), sql = commercialIdentityDatabase();
   if (!auth || !sql) return <main className="p-8"><h1 className="text-xl font-bold">{t.accessUnavailable}</h1></main>;
@@ -50,7 +50,7 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
     (isQa ? whatsappManualOptOutMode() === "qa" : whatsappManualOptOutMode() === "production" && whatsappManualOptOutSharesCampaignDatabase());
   const planNames = Object.fromEntries(catalog.items.filter((i: { kind: string }) => i.kind === "plan").map((i: { key: string; name: string }) => [i.key, i.name]));
 
-  return <main lang={lang} data-fx-mode={mode} data-fx-theme={theme} className="fx min-h-screen bg-slate-100 text-slate-950">
+  return <main lang={lang} data-fx-mode={mode} data-fx-theme={theme} style={themeStyle} className="fx min-h-screen bg-slate-100 text-slate-950">
     <FuturoFx />
     <header className="fx-has-brain bg-slate-950 px-5 py-7 text-white">
       <BrainButton label={t.backToCrm} current />
@@ -64,7 +64,7 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
           </div>
         </div>
         <div className="grid justify-items-start gap-3 sm:justify-items-end">
-          <ExperienceControls lang={lang} mode={mode} theme={theme} />
+          <ExperienceControls lang={lang} mode={mode} theme={theme} hue={hue} />
           <div className="flex items-center gap-3"><Link href="/prospectos/autopilot" className="rounded-lg border border-slate-600 px-3 py-2 text-sm">{t.back}</Link><SignOut lang={lang} /></div>
         </div>
       </div>
