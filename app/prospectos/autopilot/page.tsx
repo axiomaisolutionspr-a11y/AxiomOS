@@ -4,6 +4,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOfferState, offerMoney, OFFER_CHANNELS, OFFER_PRODUCTS, puertoRicoLocalDateTime } from "../../lib/axira-offers-policy.js";
 import { listOffers } from "../../lib/axira-offers-store.js";
+import { recentCalls } from "../../lib/autopilot-calls.mjs";
+import { neonCatalogDb } from "../../lib/axira-catalog-store.js";
 import { commercialIdentityDatabase, commercialMember, commercialOfferWriterDatabase } from "../../lib/commercial-identity";
 import { commercialIdentityAuth } from "../../lib/commercial-identity-auth";
 import { whatsappManualOptOutMode, whatsappManualOptOutSharesCampaignDatabase } from "../../lib/whatsapp-manual-opt-out-mode.mjs";
@@ -86,6 +88,16 @@ export default async function AutopilotQaPage({ searchParams }: {
       console.error("AUTOPILOT_FOLLOWUP_REVIEW_UNAVAILABLE", (cause as {code?: string})?.code ?? "unknown");
     }
   }
+  // Llamadas reales de la línea del Autopilot (787-454-8757). Solo QA por ahora; lectura con el rol de solo lectura.
+  type CallRow = { id: string; caller_phone: string | null; direction: string; caller_name: string | null; caller_company: string | null;
+    call_reason: string | null; call_classification: string | null; call_outcome: string | null; next_action: string | null;
+    call_summary: string | null; received_at: string };
+  let calls: CallRow[] | null = null;
+  if (isQa) {
+    try { calls = await recentCalls(neonCatalogDb(sql), 20) as CallRow[]; }
+    catch (cause) { console.error("AUTOPILOT_CALLS_READ_UNAVAILABLE", (cause as {code?: string})?.code ?? "unknown"); }
+  }
+  const es = lang === "es";
   const feedback = await searchParams;
   const showOptOut = membership.role === "owner" && Boolean(commercialOfferWriterDatabase()) &&
     (isQa ? whatsappManualOptOutMode() === "qa" : whatsappManualOptOutMode() === "production" && whatsappManualOptOutSharesCampaignDatabase());
@@ -135,6 +147,23 @@ export default async function AutopilotQaPage({ searchParams }: {
           <p className="mt-2 text-xs font-semibold text-blue-700">{t.open} →</p>
         </a>)}
       </section>
+      {calls && <section id="llamadas-reales" aria-label={es ? "Llamadas de la línea del Autopilot" : "Autopilot line calls"} className="scroll-mt-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-xl font-bold">{es ? "Llamadas reales · 787-454-8757" : "Real calls · 787-454-8757"}</h2>
+        <p className="mt-2 text-sm text-slate-600">{es
+          ? "Llamadas normales y de WhatsApp que contestó Axira en la línea del Autopilot. Separadas del CRM actual."
+          : "Phone and WhatsApp calls Axira answered on the Autopilot line. Kept apart from the current CRM."}</p>
+        {calls.length === 0 ? <p className="mt-4 text-slate-700">{es ? "Todavía no hay llamadas. Llama al 787-454-8757 para probar." : "No calls yet. Call 787-454-8757 to try it."}</p>
+          : <ul className="mt-4 grid gap-3">{calls.map(c => <li key={c.id} data-fx-card className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <strong>{c.caller_name ?? (es ? "Sin nombre" : "No name")}{c.caller_company ? ` · ${c.caller_company}` : ""}</strong>
+              <span className="text-sm text-slate-600">{dateFormat.format(new Date(c.received_at))}</span>
+            </div>
+            <div className="mt-1 text-sm text-slate-600">{c.caller_phone ?? "—"} · {c.direction === "outbound" ? (es ? "Saliente" : "Outbound") : (es ? "Entrante" : "Inbound")}{c.call_classification ? ` · ${c.call_classification}` : ""}{c.call_outcome ? ` · ${c.call_outcome}` : ""}</div>
+            {c.call_reason && <p className="mt-2"><b>{es ? "Motivo: " : "Reason: "}</b>{c.call_reason}</p>}
+            {c.call_summary && <p className="mt-1 text-slate-700">{c.call_summary}</p>}
+            {c.next_action && <p className="mt-1 text-sm"><b>{es ? "Próximo paso: " : "Next step: "}</b>{c.next_action}</p>}
+          </li>)}</ul>}
+      </section>}
       {prospectSummary && <section id="resumen-prospectos" aria-label={t.prospectSummary} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-xl font-bold">{t.prospectSummary}</h2>
         <p className="mt-2 text-sm text-slate-600">{t.prospectSummaryNote}</p>
