@@ -70,7 +70,7 @@ export async function loadInstagram(): Promise<{ asset: Asset | null; conversati
   return { asset, conversations: parseConversations(convResult.data, ownIds) as Conversation[] };
 }
 
-export async function loadMessenger(): Promise<{ asset: Asset | null; conversations: Conversation[]; error?: InboxLoadError }> {
+export async function loadMessenger(): Promise<{ asset: Asset | null; conversations: Conversation[]; error?: InboxLoadError; source?: "crm_history" }> {
   const token = pageToken();
   const pageId = process.env.META_PAGE_ID?.trim();
   if (!token || !pageId) return { asset: null, conversations: [], error: "configuration" };
@@ -86,6 +86,31 @@ export async function loadMessenger(): Promise<{ asset: Asset | null; conversati
   convUrl.searchParams.set("limit", "15");
   const convResult = await graphGet(convUrl, token);
   if (!convResult.ok || !Array.isArray(convResult.data.data)) {
+    // QA fallback uses real, previously received CRM history; never synthetic messages.
+    if (process.env.MESSENGER_QA_CONTACT_ID && process.env.DATABASE_URL) {
+      const customerId = process.env.MESSENGER_QA_CONTACT_ID.trim();
+      if (/^\\d{5,40}$/.test(customerId)) {
+        try {
+          const sql = neon(process.env.DATABASE_URL);
+          const rows = await sql`SELECT id::text, crm_notes, last_seen_at FROM prospects WHERE prospect_key = ${"social:messenger:" + customerId} LIMIT 1`;
+          const row = rows[0];
+          if (row) {
+            const notes = String(row.crm_notes || "");
+            const entries = notes.split("SOCIAL / AXIOMOS BRAIN — MENSAJE ENTRANTE").filter((entry) => entry.includes("Mensaje del prospecto:"));
+            const messages: InboxMessage[] = [];
+            entries.slice(-4).forEach((entry, index) => {
+              const incoming = entry.split("Mensaje del prospecto:\\n")[1]?.split(/\\n\\nRespuesta de (?:Axira|Brain):\\n/)[0]?.trim();
+              const reply = entry.split(/Respuesta de (?:Axira|Brain):\\n/)[1]?.trim();
+              if (incoming) messages.push({ id: `crm-${row.id}-${index}-in`, text: incoming, at: null, fromBusiness: false });
+              if (reply) messages.push({ id: `crm-${row.id}-${index}-out`, text: reply, at: null, fromBusiness: true });
+            });
+            return { asset, conversations: [{ id: `crm-${row.id}`, customerId, customerName: "Rolando Oquendo · QA", updatedAt: new Date(row.last_seen_at).toISOString(), messages }], source: "crm_history" };
+          }
+        } catch {
+          console.warn("MESSENGER_QA_CRM_HISTORY_UNAVAILABLE");
+        }
+      }
+    }
     return { asset, conversations: [], error: "conversations_read" };
   }
   return { asset, conversations: parseConversations(convResult.data, [page.id]) as Conversation[] };

@@ -24,7 +24,9 @@ export default async function MetaInboxPage({ searchParams }: {
     const from = `/prospectos/meta-inbox?channel=${channel}`;
     redirect(`/prospectos/acceso?from=${encodeURIComponent(from)}`);
   }
-  const { asset, conversations, error: loadError } = channel === "instagram" ? await loadInstagram() : await loadMessenger();
+  const loaded = channel === "instagram" ? await loadInstagram() : await loadMessenger();
+  const { asset, conversations, error: loadError } = loaded;
+  const crmHistory = "source" in loaded && loaded.source === "crm_history";
   const selected = conversations.find((c) => c.id === params.c) || conversations[0] || null;
 
   return (
@@ -58,6 +60,7 @@ export default async function MetaInboxPage({ searchParams }: {
         )}
       </section>
 
+      {crmHistory ? <p className="mi-alert" role="status">Meta cannot list conversations right now. Showing real CRM history saved through our webhook, last recorded on {when(conversations[0]?.updatedAt ?? null)}. New incoming messages and replies are not synchronized in this history. Sends use the live Messenger API. Ask the QA contact to write now before replying.</p> : null}
       <section className="mi-grid">
         <div className="mi-step" aria-labelledby="mi-conv">
           <h2 id="mi-conv"><span>2</span> Choose a conversation</h2>
