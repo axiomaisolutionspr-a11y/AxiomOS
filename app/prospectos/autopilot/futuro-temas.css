@@ -202,7 +202,7 @@
   box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55), 0 0 10px -2px currentColor;
 }
 /* Doble atributo + !important: las reglas generales de inputs del CRM pintan su fondo oscuro encima. */
-.fx[data-fx-mode] input.fx-hue-range {
+.fx[data-fx-mode] .fx-hue input.fx-hue-range[type="range"] {
   -webkit-appearance: none; appearance: none;
   width: clamp(110px, 18vw, 170px); height: 12px; margin: 0; border-radius: 999px !important; cursor: pointer;
   border: 0 !important; padding: 0; transform: none !important;
@@ -219,5 +219,5 @@
   width: 16px; height: 16px; border-radius: 999px;
   background: #fff; border: 3px solid rgb(var(--fx-b)); box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
 }
-.fx[data-fx-mode] input.fx-hue-range:is(:focus, :focus-visible) { box-shadow: 0 0 0 2px rgb(var(--fx-a)), inset 0 0 0 1px rgb(255 255 255 / 0.25) !important; }
+.fx[data-fx-mode] .fx-hue input.fx-hue-range[type="range"]:is(:focus, :focus-visible) { box-shadow: 0 0 0 2px rgb(var(--fx-a)), inset 0 0 0 1px rgb(255 255 255 / 0.25) !important; }
 .fx[data-fx-theme="claro"][data-fx-mode] .fx-hue-swatch { box-shadow: 0 0 0 2px rgb(15 23 42 / 0.25); }
