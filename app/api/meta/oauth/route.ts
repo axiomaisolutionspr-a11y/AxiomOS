@@ -27,7 +27,10 @@ export async function GET(request: NextRequest) {
   oauthUrl.searchParams.set("redirect_uri", getRedirectUri(request));
   oauthUrl.searchParams.set("state", state);
   oauthUrl.searchParams.set("response_type", "code");
-  oauthUrl.searchParams.set("scope", OAUTH_SCOPES.join(","));
+  // Facebook Login for Business: if a login configuration exists, use it instead of scope.
+  const configId = process.env.META_LOGIN_CONFIG_ID?.trim();
+  if (configId) oauthUrl.searchParams.set("config_id", configId);
+  else oauthUrl.searchParams.set("scope", OAUTH_SCOPES.join(","));
 
   const response = NextResponse.redirect(oauthUrl);
   response.cookies.set("axiomai_meta_oauth_state", state, {
