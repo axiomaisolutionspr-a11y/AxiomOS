@@ -201,12 +201,14 @@
   width: 18px; height: 18px; flex: none; border-radius: 999px;
   box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55), 0 0 10px -2px currentColor;
 }
-.fx .fx-hue-range {
+/* Doble atributo + !important: las reglas generales de inputs del CRM pintan su fondo oscuro encima. */
+.fx[data-fx-mode] input.fx-hue-range {
   -webkit-appearance: none; appearance: none;
-  width: clamp(110px, 18vw, 170px); height: 12px; margin: 0; border-radius: 999px; cursor: pointer;
+  width: clamp(110px, 18vw, 170px); height: 12px; margin: 0; border-radius: 999px !important; cursor: pointer;
+  border: 0 !important; padding: 0; transform: none !important;
   background: linear-gradient(90deg, hsl(0 85% 55%), hsl(45 90% 55%), hsl(90 75% 48%), hsl(150 75% 45%),
-    hsl(195 90% 52%), hsl(240 85% 62%), hsl(285 80% 60%), hsl(330 85% 58%), hsl(359 85% 55%));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+    hsl(195 90% 52%), hsl(240 85% 62%), hsl(285 80% 60%), hsl(330 85% 58%), hsl(359 85% 55%)) !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25) !important;
   outline: none;
 }
 .fx .fx-hue-range::-webkit-slider-thumb {
@@ -217,5 +219,5 @@
   width: 16px; height: 16px; border-radius: 999px;
   background: #fff; border: 3px solid rgb(var(--fx-b)); box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
 }
-.fx .fx-hue-range:focus-visible { box-shadow: 0 0 0 2px rgb(var(--fx-a)), inset 0 0 0 1px rgb(255 255 255 / 0.25); }
+.fx[data-fx-mode] input.fx-hue-range:is(:focus, :focus-visible) { box-shadow: 0 0 0 2px rgb(var(--fx-a)), inset 0 0 0 1px rgb(255 255 255 / 0.25) !important; }
 .fx[data-fx-theme="claro"][data-fx-mode] .fx-hue-swatch { box-shadow: 0 0 0 2px rgb(15 23 42 / 0.25); }
