@@ -43,7 +43,8 @@ export function decryptToken(blob, env = process.env) {
   }
 }
 
-const pageMarker = (pageId) => `oauth:${pageId}`;
+// integration_tokens.seed_hash must be 64 hex chars: store a hash that binds the row to the page.
+const pageMarker = (pageId) => createHash("sha256").update(`messenger-oauth:${pageId}`).digest("hex");
 
 async function readStored(sql, env) {
   const pageId = env.META_PAGE_ID?.trim();

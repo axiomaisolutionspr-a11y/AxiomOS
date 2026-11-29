@@ -104,3 +104,11 @@ test("status never includes the token", async () => {
   assert.deepEqual(status, { source: "oauth", valid: true, pageName: "AxiomAI Solutions" });
   assert.ok(!JSON.stringify(status).includes(PAGE_TOKEN));
 });
+
+test("stored row satisfies integration_tokens constraints", async () => {
+  const { sql, state } = fakeSql();
+  await saveMessengerPageToken(sql, { pageId: PAGE_ID, token: PAGE_TOKEN }, ENV);
+  assert.match(state.row.name, /^[a-z0-9_]{3,64}$/);
+  assert.match(state.row.seed_hash, /^[0-9a-f]{64}$/);
+  assert.ok(state.row.token.length >= 20);
+});
