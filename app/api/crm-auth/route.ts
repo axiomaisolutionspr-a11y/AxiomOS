@@ -66,6 +66,19 @@ export async function POST(request: NextRequest) {
   const submittedToken =
     await crearToken(submittedPin);
 
+  const reviewerPin = process.env.AXIOMOS_REVIEWER_PIN?.trim();
+  if (submittedToken !== expectedToken && reviewerPin && submittedPin === reviewerPin) {
+    const reviewerResponse = NextResponse.json({ ok: true, redirect: "/prospectos/meta-inbox?channel=messenger" });
+    reviewerResponse.cookies.set(COOKIE_NAME, await crearToken(`reviewer:${reviewerPin}`), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: SESSION_SECONDS,
+    });
+    return reviewerResponse;
+  }
+
   if (submittedToken !== expectedToken) {
     return NextResponse.json(
       {

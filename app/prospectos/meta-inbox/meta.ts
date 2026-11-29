@@ -13,8 +13,11 @@ export async function hasValidSession() {
   const pin = process.env.AXIOMOS_CRM_ACCESS_PIN;
   const cookie = (await cookies()).get("axiomos_crm_session")?.value;
   if (!pin || !cookie) return false;
-  const expected = createHash("sha256").update(`axiomos-crm:${pin}`).digest("hex");
-  return cookie.length === expected.length && timingSafeEqual(Buffer.from(cookie), Buffer.from(expected));
+  const same = (expected: string) =>
+    cookie.length === expected.length && timingSafeEqual(Buffer.from(cookie), Buffer.from(expected));
+  if (same(createHash("sha256").update(`axiomos-crm:${pin}`).digest("hex"))) return true;
+  const reviewerPin = process.env.AXIOMOS_REVIEWER_PIN?.trim();
+  return Boolean(reviewerPin) && same(createHash("sha256").update(`axiomos-crm:reviewer:${reviewerPin}`).digest("hex"));
 }
 
 export async function instagramToken() {

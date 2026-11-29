@@ -60,6 +60,16 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Meta App Review: a separate reviewer PIN only opens the Messenger/Instagram inbox.
+  const reviewerPin = process.env.AXIOMOS_REVIEWER_PIN?.trim();
+  if (reviewerPin && currentToken) {
+    const reviewerToken = await crearToken(`reviewer:${reviewerPin}`);
+    if (currentToken === reviewerToken) {
+      if (pathname === "/prospectos/meta-inbox") return NextResponse.next();
+      return NextResponse.redirect(new URL("/prospectos/meta-inbox?channel=messenger", request.url));
+    }
+  }
+
   const loginUrl = new URL(
     "/prospectos/acceso",
     request.url
