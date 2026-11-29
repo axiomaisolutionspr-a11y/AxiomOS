@@ -1392,3 +1392,6 @@
     bottom:max(28px,env(safe-area-inset-bottom))!important;
   }
 }
+
+/* Ocultar BrainBot flotante en el CRM (/prospectos) */
+body[data-crm-page="1"] .axiom-robotics-portal { display: none !important; }

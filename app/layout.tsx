@@ -17,6 +17,7 @@ import HomeBackgroundVideo from "./home-background-video";
 import SiteExperience from "./site-experience";
 import RobotCompanion from "./robot-companion";
 import BrainBotFigure from "./brainbot-figure";
+import CrmPageFlag from "./crm-page-flag";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <HomeBackgroundVideo />
         <SiteExperience />
         <RobotCompanion />
+        <CrmPageFlag />
         {children}
 
         <div className="axiom-robotics-portal">
