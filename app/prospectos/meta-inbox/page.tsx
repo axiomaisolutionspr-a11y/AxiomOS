@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { friendlyError, normalizeChannel } from "../../lib/meta-inbox.mjs";
 import { sendMetaMessage } from "./actions";
-import { loadInstagram, loadMessenger } from "./meta";
+import { hasValidSession, loadInstagram, loadMessenger } from "./meta";
 import "./inbox.css";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,11 @@ export default async function MetaInboxPage({ searchParams }: {
 }) {
   const params = await searchParams;
   const channel = normalizeChannel(params.channel) as "instagram" | "messenger";
-  const { asset, conversations } = channel === "instagram" ? await loadInstagram() : await loadMessenger();
+  if (!(await hasValidSession())) {
+    const from = `/prospectos/meta-inbox?channel=${channel}`;
+    redirect(`/prospectos/acceso?from=${encodeURIComponent(from)}`);
+  }
+  const { asset, conversations, error: loadError } = channel === "instagram" ? await loadInstagram() : await loadMessenger();
   const selected = conversations.find((c) => c.id === params.c) || conversations[0] || null;
 
   return (
@@ -49,7 +54,7 @@ export default async function MetaInboxPage({ searchParams }: {
             </div>
           </div>
         ) : (
-          <p className="mi-alert">The {LABEL[channel]} account could not be loaded. Check the connection settings.</p>
+          <p className="mi-alert">{loadError === "configuration" ? `The ${LABEL[channel]} connection is not configured for this environment.` : `Meta could not load the ${LABEL[channel]} account. Check the account ID, access token and required permissions.`}</p>
         )}
       </section>
 
@@ -68,7 +73,7 @@ export default async function MetaInboxPage({ searchParams }: {
                 </li>
               ))}
             </ul>
-          ) : <p className="mi-muted">No conversations yet. When a customer writes to this account, the conversation appears here.</p>}
+          ) : loadError ? <p className="mi-alert" role="alert">Meta conversations could not be loaded. Check the connection and permissions, then reload. The CRM cannot confirm whether the account has no conversations.</p> : <p className="mi-muted">No conversations yet. When a customer writes to this account, the conversation appears here.</p>}
         </div>
 
         <div className="mi-step" aria-labelledby="mi-thread">
@@ -84,7 +89,7 @@ export default async function MetaInboxPage({ searchParams }: {
                   </li>
                 ))}
               </ol>
-              {params.sent ? <p className="mi-ok" role="status">✓ Message sent. It is now delivered to the customer&apos;s {LABEL[channel]} app.</p> : null}
+              {params.sent ? <p className="mi-ok" role="status">✓ Meta accepted the send request. Check the customer&apos;s {LABEL[channel]} app to confirm delivery.</p> : null}
               {params.error ? <p className="mi-alert" role="alert">{friendlyError(params.error)}</p> : null}
               <form action={sendMetaMessage} className="mi-form">
                 <input type="hidden" name="channel" value={channel} />
