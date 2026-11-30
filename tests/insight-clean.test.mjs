@@ -31,3 +31,21 @@ test("ningún resultado es un párrafo", () => {
   assert.equal(cleanCompany(long), null);
   assert.equal(cleanCallerName(long), null);
 });
+
+import { cleanNextAction } from "../app/lib/insight-clean.mjs";
+test("próximo paso corto y en español", () => {
+  assert.equal(cleanNextAction("Call Back"), "Devolver la llamada");
+  assert.equal(cleanNextAction("Human Follow-up"), "Seguimiento por una persona");
+  assert.equal(cleanNextAction("**No Action Required**"), "No requiere acción");
+  assert.equal(cleanNextAction("No Action Required. \n\nThe conversation only includes the initial greeting"), "No requiere acción");
+  assert.equal(cleanNextAction("Send Information"), "Enviar información");
+  assert.equal(cleanNextAction("El próximo paso más adecuado después de la llamada es: **Llamar al prospecto**. \n\nEl usuario..."), "Devolver la llamada");
+  assert.equal(cleanNextAction("Intentar nuevo contacto por correo o llamada posterior según disponibilidad de Rolando (Try new contact by email or later call depending on Rolando's availability)"), "Intentar nuevo contacto por correo o llamada posterior según disponibilidad de Rolando");
+  assert.equal(cleanNextAction(""), null);
+});
+test("nombres viejos de Telnyx no se muestran", async () => {
+  const { cleanCallerName } = await import("../app/lib/insight-clean.mjs");
+  assert.equal(cleanCallerName("not provided in the conversation"), null);
+  assert.equal(cleanCallerName("not explicitly provided in the conversation"), null);
+  assert.equal(cleanCallerName("Rolando Oquendo"), "Rolando Oquendo");
+});

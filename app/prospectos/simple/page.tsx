@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import CRMWorkspace from "./CRMWorkspace";
 import { crmLook } from "../_fx/crm-look";
 import { loadChannelStates } from "../../lib/axira-channels.mjs";
+import { cleanCallerName, cleanCompany, cleanNextAction } from "../../lib/insight-clean.mjs";
 import { Channel, Contact, STAGES, cleanNotes, nextAction, phoneKey, summaryFromNotes } from "../../lib/crm/model";
 export const dynamic = "force-dynamic";
 export default async function SimpleCRMPage() {
@@ -29,12 +30,12 @@ export default async function SimpleCRMPage() {
         ...cs.map(c=>({id:`call-${c.id}`,text:String(c.call_summary || c.call_reason || "Llamada recibida"),at:new Date(c.created_at).toISOString(),incoming:true,channel:"Llamada" as Channel})),
       ].sort((a,b)=>new Date(b.at).getTime()-new Date(a.at).getTime());
       const notes = String(p.crm_notes || "");
-      const contact: Contact = {id:p.id,name:p.caller_name || "Contacto sin identificar",company:p.caller_company || "",phone:p.caller_phone || "",
+      const contact: Contact = {id:p.id,name:cleanCallerName(p.caller_name) || "Contacto sin identificar",company:cleanCompany(p.caller_company) || "",phone:p.caller_phone || "",
         stage:STAGES.includes(p.crm_stage) ? p.crm_stage : "Nuevo",assignee:p.assigned_to || "",followUpAt:p.follow_up_at ? new Date(p.follow_up_at).toISOString() : null,
         lastSeenAt:new Date(p.last_seen_at).toISOString(),notes:cleanNotes(notes),request:messages.find(m=>m.incoming)?.text.slice(0,220) || summaryFromNotes(notes),
         nextAction:"",unread:messages.filter(m=>m.incoming && new Date(m.at).getTime()>reviewed).length,
         channel:messages[0]?.channel || "Web",messages:messages.slice(0,30)};
-      contact.nextAction = String(cs[0]?.next_action || nextAction(contact));
+      contact.nextAction = cleanNextAction(cs[0]?.next_action) || nextAction(contact);
       return contact;
     });
   } catch {
