@@ -1,0 +1,330 @@
+/*
+ * AxiomOS Autopilot — tema "Holo" v3 (solo páginas del CRM con <main className="fx">).
+ * Principios: interfaz estable; la interacción se indica iluminando el borde azul del
+ * elemento que se usa; elevación sutil y de una sola pieza; nada tapa texto ni controles.
+ * Modos (atributo data-fx-mode en <main>):
+ *   "sobrio" → este archivo: profundidad y elevación sutiles, transiciones cortas (era el "3D" de la v3).
+ *   "3d"     → futuro-3d.css: efectos completos de la v2 (sección que sale de la pantalla,
+ *              logo con relieve que gira y sale) aplicados encima de esta base.
+ * "Reducir movimiento" del dispositivo se respeta en ambos modos.
+ */
+.fx {
+  --fx-bg: rgb(var(--fx-s0));
+  --fx-ink: rgb(var(--fx-t));
+  --fx-muted: rgb(var(--fx-t2));
+  --fx-line: rgb(var(--fx-l) / 0.24);
+  --fx-glass: rgb(var(--fx-s2) / 0.78);
+  --fx-glass-2: rgb(var(--fx-s3) / 0.55);
+  --fx-neon: rgb(var(--fx-a));
+  --fx-ring: 0 0 0 1px rgb(var(--fx-a) / 0.9), 0 0 16px -3px rgb(var(--fx-a) / 0.7);
+  --fx-speed: 0.28s;
+  color-scheme: dark;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip; /* la tarjeta elevada no debe crear desplazamiento lateral en el teléfono */
+  color: var(--fx-ink);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(var(--fx-b) / 0.3), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgb(var(--fx-a2) / 0.14), transparent 60%),
+    var(--fx-bg);
+}
+/* Malla tecnológica fija (sin movimiento). */
+.fx::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(var(--fx-a-soft) / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--fx-a-soft) / 0.06) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(ellipse at 50% 20%, #000 30%, transparent 80%);
+}
+
+/* ---------- Encabezado ---------- */
+.fx > header {
+  position: relative;
+  z-index: 10;
+  background: linear-gradient(180deg, rgb(var(--fx-s) / 0.94), rgb(var(--fx-s) / 0.7)) !important;
+  border-bottom: 1px solid var(--fx-line);
+  box-shadow: 0 1px 0 rgb(var(--fx-a) / 0.25);
+}
+.fx > header h1 {
+  background: linear-gradient(92deg, #fff 0%, rgb(var(--fx-tint)) 55%, rgb(var(--fx-tint)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- Colores: Tailwind claro → cristal oscuro ---------- */
+.fx .bg-white,
+.fx .bg-slate-50 { background: var(--fx-glass) !important; }
+.fx .bg-slate-100,
+.fx .bg-slate-200 { background: var(--fx-glass-2) !important; color: var(--fx-ink); }
+.fx .border,
+.fx [class*="border-slate-"] { border-color: var(--fx-line) !important; }
+.fx .text-slate-950,
+.fx .text-slate-900,
+.fx .text-slate-800,
+.fx .text-slate-700 { color: var(--fx-ink) !important; }
+.fx .text-slate-600,
+.fx .text-slate-500 { color: var(--fx-muted) !important; }
+.fx .text-blue-700,
+.fx .text-blue-800,
+.fx .text-blue-900 { color: rgb(var(--fx-tint)) !important; }
+.fx .bg-blue-50 { background: rgb(var(--fx-b2) / 0.14) !important; border-color: rgb(var(--fx-a-soft) / 0.4) !important; }
+.fx .bg-amber-50,
+.fx .bg-amber-100 { background: rgba(245, 158, 11, 0.13) !important; border-color: rgba(251, 191, 36, 0.35) !important; }
+.fx .text-amber-950,
+.fx .text-amber-900 { color: #fde68a !important; }
+.fx .border-amber-200 { border-color: rgba(251, 191, 36, 0.35) !important; }
+.fx .bg-red-50,
+.fx .bg-red-100 { background: rgba(239, 68, 68, 0.14) !important; border-color: rgba(248, 113, 113, 0.4) !important; }
+.fx .text-red-950,
+.fx .text-red-900,
+.fx .text-red-800,
+.fx .text-red-700 { color: #fecaca !important; }
+.fx .bg-green-100 { background: rgba(34, 197, 94, 0.14) !important; }
+.fx .text-green-950 { color: #bbf7d0 !important; }
+.fx table th,
+.fx table td,
+.fx hr,
+.fx .border-t,
+.fx .border-b { border-color: var(--fx-line) !important; }
+.fx summary { color: var(--fx-ink); }
+.fx .text-3xl.text-blue-700 { color: rgb(var(--fx-tint)) !important; }
+
+/* ---------- Iluminación de bordes (igual para todo lo interactivo) ----------
+ * Se ilumina solo el elemento con el que se interactúa: el que tiene el puntero encima
+ * (computadora), el que tiene el foco del teclado, el que se está presionando o la
+ * tarjeta seleccionada. */
+.fx :is(button, a.rounded-lg, a.rounded-full, a.rounded, summary, input, select, textarea, [data-fx-card]) {
+  transition:
+    border-color var(--fx-speed) ease,
+    box-shadow var(--fx-speed) ease,
+    transform var(--fx-speed) ease,
+    filter var(--fx-speed) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.fx :is(button, a.rounded-lg, a.rounded-full, a.rounded) { border: 1px solid transparent; }
+@media (hover: hover) {
+  .fx :is(button, a.rounded-lg, a.rounded-full, a.rounded, summary, [data-fx-card]):hover {
+    border-color: rgb(var(--fx-a) / 0.9) !important;
+    box-shadow: var(--fx-ring) !important;
+  }
+}
+.fx :is(button, a, summary, [data-fx-card]):focus-visible,
+.fx :is(button, a.rounded-lg, a.rounded-full, a.rounded, summary):active,
+.fx :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus,
+.fx [data-fx-active] {
+  outline: none;
+  border-color: rgb(var(--fx-a) / 0.95) !important;
+  box-shadow: var(--fx-ring) !important;
+}
+.fx input[type="checkbox"]:focus-visible { outline: 2px solid var(--fx-neon); outline-offset: 2px; }
+.fx details[open] > summary { color: rgb(var(--fx-tint)); }
+
+/* ---------- Botones ---------- */
+.fx :is(button, a).bg-blue-600,
+.fx :is(button, a).bg-blue-700,
+.fx :is(button, a).bg-blue-800 {
+  background: linear-gradient(120deg, rgb(var(--fx-b)), rgb(var(--fx-a2)) 60%, rgb(var(--fx-c))) !important;
+  color: #fff !important;
+  border-color: rgb(var(--fx-a-soft) / 0.45) !important;
+}
+.fx :is(button, a).bg-slate-950,
+.fx :is(button, a).bg-slate-900,
+.fx button:not([class*="bg-"]):not(.fx-seg button):not(.fx-logo) {
+  background: rgb(var(--fx-s) / 0.6) !important;
+  border: 1px solid var(--fx-line) !important;
+  color: rgb(var(--fx-t3)) !important;
+}
+.fx a.rounded-full:not(.bg-blue-600) { border-color: var(--fx-line); color: var(--fx-ink) !important; }
+.fx a.rounded-full.bg-blue-600 { color: #fff !important; }
+.fx header a.rounded-lg:not(.bg-blue-600) { background: rgb(var(--fx-s) / 0.5); border-color: var(--fx-line) !important; }
+
+/* ---------- Campos ---------- */
+.fx :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background: rgb(var(--fx-s) / 0.65) !important;
+  color: var(--fx-ink) !important;
+  border: 1px solid var(--fx-line) !important;
+  border-radius: 0.75rem;
+}
+.fx :is(input, select, textarea)::placeholder { color: rgb(var(--fx-t2) / 0.6); }
+.fx input[type="checkbox"] { accent-color: var(--fx-neon); width: 1.15rem; height: 1.15rem; }
+
+/* ---------- Tarjetas ---------- */
+.fx [data-fx-card] {
+  position: relative;
+  border: 1px solid var(--fx-line);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 24px -18px rgba(0, 0, 0, 0.9);
+}
+
+/* Barra de pestañas tipo cápsula. */
+.fx nav[aria-label] {
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(var(--fx-s) / 0.55);
+  border: 1px solid var(--fx-line);
+  scrollbar-width: none;
+}
+
+/* ===== Modo sobrio: profundidad y elevación sutiles, de una sola pieza ===== */
+.fx[data-fx-mode="sobrio"] [data-fx-active] {
+  z-index: 3;
+  transform: translateY(-4px) scale(1.01);
+  box-shadow:
+    var(--fx-ring),
+    0 22px 36px -18px rgba(0, 0, 0, 0.95),
+    0 14px 40px -22px rgb(var(--fx-b) / 0.8) !important;
+}
+/* La sección elevada se distingue: las demás bajan un poco de brillo, sin moverse ni desenfocarse. */
+.fx[data-fx-mode="sobrio"] [data-fx-stage] [data-fx-card]:not([data-fx-active]) { filter: brightness(0.8); }
+/* Entrada breve al cargar (solo sobrio). */
+.fx[data-fx-mode="sobrio"] [data-fx-enter] { animation: fx-enter 0.4s ease-out backwards; animation-delay: var(--fx-delay, 0ms); }
+@keyframes fx-enter { from { opacity: 0; transform: translateY(8px); } }
+/* Piso holográfico estático al fondo (solo sobrio). */
+.fx[data-fx-mode="sobrio"]::after {
+  content: "";
+  position: fixed;
+  left: -50%;
+  right: -50%;
+  bottom: -10vh;
+  height: 45vh;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(var(--fx-a) / 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--fx-a) / 0.22) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(380px) rotateX(68deg);
+  transform-origin: 50% 100%;
+  mask-image: linear-gradient(to top, #000 10%, transparent 85%);
+  opacity: 0.35;
+}
+/* Botones: hundimiento mínimo al presionar (solo sobrio). */
+.fx[data-fx-mode="sobrio"] :is(button, a.rounded-lg, a.rounded-full):active { transform: scale(0.98); }
+
+/* ---------- Controles de experiencia (efectos e idioma) ---------- */
+.fx-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fx-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--fx-l) / 0.28);
+  background: rgb(var(--fx-s) / 0.6);
+}
+.fx .fx-seg button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: rgb(var(--fx-t3)) !important;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fx .fx-seg button[aria-pressed="true"] {
+  background: linear-gradient(120deg, rgb(var(--fx-b)), rgb(var(--fx-a2))) !important;
+  color: #fff !important;
+}
+.fx-seg-label { padding: 0 6px 0 8px; font-size: 0.7rem; color: rgb(var(--fx-t2)); text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* ---------- Logo AxiomAI: profundidad tipo pantalla 3D ----------
+ * Inspirado en las pantallas anamórficas (el panda que sale del marco): el logo vive en un
+ * "marco de pantalla"; al interactuar crece un poco y su parte superior sobrepasa el borde
+ * del marco, proyectando sombra dentro de él. Sin giros ni desplazamientos grandes. */
+.fx-logo {
+  position: relative;
+  width: clamp(112px, 30vw, 168px);
+  aspect-ratio: 560 / 437;
+  flex: none;
+  margin: 12px 4px 6px;
+  padding: 0;
+  border-radius: 18px;
+  border: 1px solid rgb(var(--fx-l) / 0.3) !important;
+  background:
+    linear-gradient(rgb(var(--fx-a) / 0.07) 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(90deg, rgb(var(--fx-a) / 0.07) 1px, transparent 1px) 0 0 / 14px 14px,
+    radial-gradient(ellipse at 50% 100%, rgb(var(--fx-b) / 0.35), rgb(var(--fx-s) / 0.9) 70%) !important;
+  box-shadow: inset 0 0 24px -8px rgb(var(--fx-a) / 0.5);
+  cursor: pointer;
+  touch-action: manipulation;
+  perspective: 600px;
+  z-index: 20;
+}
+.fx-logo-stage {
+  position: absolute;
+  inset: 6% 6% 4%;
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: 50% 100%;
+}
+.fx-logo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.fx-logo-depth,
+.fx-logo-shine,
+.fx-logo-base { display: none; }
+.fx-logo-face {
+  filter: drop-shadow(0 0 8px rgb(var(--fx-a) / 0.55));
+  transition: filter 0.3s ease;
+}
+/* Sombra que el logo proyecta sobre el "piso" del marco. */
+.fx-logo-shadow {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 4%;
+  height: 10%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.75), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+/* Modo sobrio: relieve leve en reposo; "sale del marco" al interactuar. */
+.fx[data-fx-mode="sobrio"] .fx-logo-depth {
+  display: block;
+  transform: translateZ(calc(var(--fx-d) * -1.4px));
+  filter: brightness(calc(0.5 - var(--fx-d) * 0.05)) saturate(1.3);
+}
+.fx[data-fx-mode="sobrio"] .fx-logo-stage { transform: rotateX(6deg); }
+.fx[data-fx-mode="sobrio"] .fx-logo:is([data-pop], :focus-visible) .fx-logo-stage { transform: rotateX(4deg) translate3d(0, -9%, 26px) scale(1.12); }
+.fx[data-fx-mode="sobrio"] .fx-logo:is([data-pop], :focus-visible) .fx-logo-shadow { opacity: 1; transform: scaleX(0.85); }
+.fx[data-fx-mode="sobrio"] .fx-logo:is([data-pop], :focus-visible) .fx-logo-face { filter: drop-shadow(0 0 10px rgb(var(--fx-a) / 0.8)) drop-shadow(0 12px 10px rgba(0, 0, 0, 0.6)); }
+@media (hover: hover) {
+  .fx[data-fx-mode="sobrio"] .fx-logo:hover .fx-logo-stage { transform: rotateX(4deg) translate3d(0, -9%, 26px) scale(1.12); }
+  .fx[data-fx-mode="sobrio"] .fx-logo:hover .fx-logo-shadow { opacity: 1; transform: scaleX(0.85); }
+  .fx[data-fx-mode="sobrio"] .fx-logo:hover .fx-logo-face { filter: drop-shadow(0 0 10px rgb(var(--fx-a) / 0.8)) drop-shadow(0 12px 10px rgba(0, 0, 0, 0.6)); }
+}
+/* En los dos modos: al interactuar se ilumina el borde del marco del logo. */
+.fx .fx-logo[data-pop] { border-color: rgb(var(--fx-a) / 0.95) !important; box-shadow: var(--fx-ring), inset 0 0 24px -8px rgb(var(--fx-a) / 0.6) !important; }
+
+/* ---------- Movimiento reducido del dispositivo: sin movimiento en ningún modo ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .fx *,
+  .fx *::before,
+  .fx *::after { animation: none !important; transition-duration: 0s !important; }
+  .fx [data-fx-card],
+  .fx [data-fx-active],
+  .fx :is(button, a):active,
+  .fx .fx-logo-stage { transform: none !important; }
+}
+
+/* Tarjeta del resumen que corresponde a la vista abierta. */
+.fx .fx-tile-current { border-color: rgb(var(--fx-a) / 0.95) !important; box-shadow: var(--fx-ring) !important; }
+
+/* Cuadros independientes (.fx-card): la sección que los contiene no se oscurece. */
+.fx[data-fx-mode="sobrio"] [data-fx-stage] [data-fx-card][data-fx-host] { filter: none; }
+.fx[data-fx-mode="sobrio"] [data-fx-host] [data-fx-card]:not([data-fx-active]):not([data-fx-host]) { filter: brightness(0.85); }
+.fx[data-fx-mode="sobrio"] [data-fx-active] [data-fx-card]:not([data-fx-active]) { filter: none; }

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { neon } from "@neondatabase/serverless";
+import { axiraReplyEnabled } from "../../lib/axira-channels.mjs";
 import { getMessengerPageToken } from "../../lib/messenger-page-token.mjs";
 import {
   after,
@@ -460,6 +461,22 @@ async function processIncomingMessage(
   message: IncomingSocialMessage
 ) {
   if (wasProcessedRecently(message.messageId)) {
+    return;
+  }
+
+  // Interruptor del CRM: si el dueño pausó a Axira en este canal, se registra el
+  // mensaje para el equipo pero no se contesta solo.
+  const paused = process.env.DATABASE_URL
+    ? !(await axiraReplyEnabled(neon(process.env.DATABASE_URL), message.channel))
+    : false;
+  if (paused) {
+    console.info("META_AXIRA_PAUSED", { channel: message.channel });
+    try {
+      await registerSocialProspect(message, "(Axira en pausa en este canal: sin respuesta automática)");
+    } catch {
+      console.error("META_CRM_RECORD_FAILED", { channel: message.channel, messageId: message.messageId });
+    }
+    markAsProcessed(message.messageId);
     return;
   }
 
