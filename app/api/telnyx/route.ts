@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import { sendSmsAlert } from "../../lib/send-sms-alert";
 import { sendEmailAlert } from "../../lib/send-email-alert";
+import { cleanCallerName as cleanInsightName, cleanCompany as cleanInsightCompany } from "../../lib/insight-clean.mjs";
 
 export const runtime = "nodejs";
 
@@ -15,78 +16,6 @@ function textValue(value: unknown): string | null {
   const cleaned = value.trim();
 
   return cleaned || null;
-}
-
-function cleanCallerName(value: unknown): string | null {
-  const text = textValue(value);
-
-  if (!text) return null;
-
-  if (
-    /not provided|not specified|unknown|cannot be determined/i.test(text)
-  ) {
-    const fallback =
-      text.match(
-        /(?:caller's name is|caller name is|name is at least)\s*[:"]*\s*["']?([^"',.;\n]+)/i
-      ) ?? null;
-
-    if (fallback?.[1]) {
-      return fallback[1].trim();
-    }
-
-    return null;
-  }
-
-  const match =
-    text.match(
-      /(?:caller's full name is|caller(?:'s)? name is|full name is)\s*:?\s*["']?([^"',.;\n]+)/i
-    ) ?? null;
-
-  if (match?.[1]) {
-    return match[1].trim();
-  }
-
-  if (text.length <= 80 && !text.includes(".")) {
-    return text.replace(/^["']|["']$/g, "").trim();
-  }
-
-  return text;
-}
-
-function cleanBusinessName(value: unknown): string | null {
-  const text = textValue(value);
-
-  if (!text) return null;
-
-  if (
-    /not provided|not specified|unknown|no (?:specific )?(?:company|business) name/i.test(
-      text
-    )
-  ) {
-    return null;
-  }
-
-  const quotedMatch = text.match(
-    /(?:company or business name is|business name is|company name is)\s*:?\s*["']([^"']+)["']/i
-  );
-
-  if (quotedMatch?.[1]) {
-    return quotedMatch[1].trim();
-  }
-
-  const match = text.match(
-    /(?:company or business name is|business name is|company name is)\s*:?\s*([^,.;\n]+)/i
-  );
-
-  if (match?.[1]) {
-    return match[1].replace(/^["']|["']$/g, "").trim();
-  }
-
-  if (text.length <= 120 && !text.includes(".")) {
-    return text.replace(/^["']|["']$/g, "").trim();
-  }
-
-  return text;
 }
 
 function cleanNextAction(value: unknown): string | null {
@@ -317,7 +246,12 @@ export async function POST(request: NextRequest) {
       results?.[4]?.result
     );
 
-    const extractedCallerCompany = cleanBusinessName(
+    /*
+      Nombre y negocio: solo el dato corto. Si Telnyx devuelve una
+      oración o no lo sabe, queda null y la base CONSERVA el dato que
+      ya tenía (COALESCE). Nunca se reemplaza un dato bueno con uno peor.
+    */
+    const extractedCallerCompany = cleanInsightCompany(
       results?.[5]?.result
     );
 
@@ -333,7 +267,7 @@ export async function POST(request: NextRequest) {
         ? null
         : extractedCallerCompany;
 
-    const callerName = cleanCallerName(
+    const callerName = cleanInsightName(
       results?.[6]?.result
     );
 
