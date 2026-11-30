@@ -12,7 +12,7 @@ test("acepta una llamada entrante a la línea del Autopilot y lee los resultados
   assert.equal(r.ok, true);
   assert.deepEqual(
     [r.record.direction, r.record.caller_phone, r.record.next_action, r.record.call_outcome, r.record.call_classification, r.record.call_reason, r.record.caller_company, r.record.caller_name],
-    ["inbound", "+17875551234", "Call Back", "Information Provided", "New Prospect", "Quiere información de los planes.", "Taller Ruiz", "Ana Ruiz"]);
+    ["inbound", "+17875551234", "Devolver la llamada", "Information Provided", "New Prospect", "Quiere información de los planes.", "Taller Ruiz", "Ana Ruiz"]);
 });
 
 test("ignora llamadas de otras líneas (CRM actual, Mi Autopart)", () => {

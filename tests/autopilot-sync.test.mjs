@@ -32,3 +32,14 @@ test("other assistants and other lines are ignored", () => {
   assert.equal(recordFromConversation(conv({ assistant_id: "assistant-e31d1efe-369e-4092-a25d-724eeec07e85" }), ins("completed", full)).reason, "assistant");
   assert.equal(recordFromConversation(conv({ telnyx_agent_target: "+17875000289" }), ins("completed", full)).reason, "line");
 });
+
+import { cleanCallerName, cleanCompany, cleanNextAction } from "../app/lib/autopilot-calls.mjs";
+test("cleans verbose insight answers", () => {
+  assert.equal(cleanCallerName("The caller's full name is Rolando. However, since only the first name is provided, and no last name is given, the name i"), "Rolando");
+  assert.equal(cleanCallerName("Rolando Oquendo"), "Rolando Oquendo");
+  assert.equal(cleanCallerName("Not provided"), null);
+  assert.equal(cleanCompany('El nombre de la empresa del usuario es Axiamaí, pero luego menciona "a x e o"'), "Axiamaí");
+  assert.equal(cleanCompany("AxiomAI Solutions"), null);
+  assert.equal(cleanNextAction("La acción más adecuada después de la llamada es: Human Follow-up. Un representante..."), "Seguimiento por una persona");
+  assert.equal(cleanNextAction("Based on the conversation, the most appropriate next action is: No Action Required, or more"), "No requiere acción");
+});

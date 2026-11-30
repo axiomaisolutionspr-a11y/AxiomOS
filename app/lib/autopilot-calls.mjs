@@ -16,6 +16,54 @@ const text = (v, max) => {
 };
 const unknown = (v) => !v || /not provided|not specified|unknown|cannot be determined|no determinado/i.test(v);
 
+
+// ── Limpieza de lo que escriben los insights (a veces devuelven oraciones largas, en inglés o español) ──
+const unquote = (v) => v.replace(/^["'“”«»\s]+|["'“”«»\s.]+$/g, "").trim();
+const sentence = (v) => v.length > 60 || /[.!?]\s|\b(however|sin embargo|but|pero)\b/i.test(v);
+
+/** Nombre corto de quien llamó, o null si Telnyx no lo sabe. */
+export function cleanCallerName(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const v = value.trim();
+  const m = v.match(/(?:caller'?s (?:full )?name is|caller name is|full name is|first name is|name is|se llama|nombre (?:completo )?(?:del (?:usuario|llamante|cliente) )?es)\s*:?\s*["'“]?([A-Za-zÀ-ÿ'’ -]{2,60}?)["'”]?(?=[.,;\n]|$| y | and |\s\()/i);
+  if (m?.[1]) return unquote(m[1]) || null;
+  if (unknown(v)) return null;
+  return sentence(v) ? null : unquote(v).slice(0, 120) || null;
+}
+
+/** Nombre corto del negocio, o null. Nunca devuelve AxiomAI (somos nosotros). */
+export function cleanCompany(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const v = value.trim();
+  if (/not provided|not specified|unknown|no (?:specific )?(?:company|business) name|no (?:se )?(?:proporcion|mencion)/i.test(v)) return null;
+  const m = v.match(/(?:company or business name is|business name is|company name is|nombre de (?:la )?(?:empresa|compañía|negocio)(?: del usuario)? es)\s*:?\s*["'“]?([^"'”,.;\n]{2,80})/i);
+  const out = m?.[1] ? unquote(m[1]) : (sentence(v) ? null : unquote(v));
+  if (!out || /^axiom\s*ai(?: solutions)?$/i.test(out)) return null;
+  return out.slice(0, 160);
+}
+
+const ACTIONS = [
+  [/human follow[- ]?up|seguimiento humano/i, "Seguimiento por una persona"],
+  [/call ?back|devolver la llamada/i, "Devolver la llamada"],
+  [/schedule (?:an )?appointment|agendar (?:una )?cita/i, "Agendar cita"],
+  [/send information|enviar información/i, "Enviar información"],
+  [/transfer/i, "Transferir"],
+  [/no (?:action|follow[- ]?up) (?:required|needed)?|ninguna acción/i, "No requiere acción"],
+];
+/** Próximo paso corto en español. */
+export function cleanNextAction(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  for (const [re, label] of ACTIONS) if (re.test(value)) return label;
+  return value.trim().slice(0, 400);
+}
+
+const OUTCOMES = { "information provided": "Información dada", "caller hung up": "Colgó", "message taken": "Mensaje tomado",
+  transferred: "Transferida", "appointment scheduled": "Cita agendada", resolved: "Resuelta", other: "Otro" };
+const CLASSES = { "new prospect": "Prospecto nuevo", "existing client": "Cliente actual", appointment: "Cita", support: "Soporte",
+  sales: "Ventas", spam: "Spam", other: "Otro" };
+export const outcomeLabel = (v) => (v ? OUTCOMES[v.trim().toLowerCase()] ?? v : null);
+export const classificationLabel = (v) => (v ? CLASSES[v.trim().toLowerCase()] ?? v : null);
+
 /** Reglas de la línea: limpia lo que Telnyx devuelve en el orden del grupo de insights. */
 export function parseInsight(webhook) {
   if (webhook?.event_type !== "conversation_insight_result") return { ok: false, reason: "event" };
@@ -31,7 +79,7 @@ export function parseInsight(webhook) {
   const caller = text(meta.telnyx_end_user_target, 40) ?? text(outbound ? to : from, 40);
 
   const r = Array.isArray(payload.results) ? payload.results.map((x) => x?.result) : [];
-  const name = text(r[6], 120), company = text(r[5], 160);
+  const name = cleanCallerName(r[6]), company = cleanCompany(r[5]);
   return {
     ok: true,
     record: {
@@ -39,13 +87,13 @@ export function parseInsight(webhook) {
       line_phone: AUTOPILOT_LINE,
       caller_phone: caller,
       direction: outbound ? "outbound" : "inbound",
-      next_action: text(r[0], 400),
+      next_action: cleanNextAction(r[0]),
       call_summary: text(r[1], 2000),
       call_outcome: text(r[2], 40),
       call_classification: text(r[3], 40),
       call_reason: unknown(r[4]) ? null : text(r[4], 600),
-      caller_company: unknown(company) ? null : company,
-      caller_name: unknown(name) ? null : name,
+      caller_company: company,
+      caller_name: name,
     },
   };
 }
@@ -75,7 +123,10 @@ export async function recentCalls(db, limit = 20, tenant = AUTOPILOT_TENANT) {
       FROM axiomos_commercial.call_records WHERE tenant_id = $1 ORDER BY received_at DESC LIMIT $2`,
     params: [tenant, Math.min(Math.max(1, limit), 50)],
   }]);
-  return rows;
+  // Limpia también las filas guardadas antes de estas reglas.
+  return rows.map((r) => ({ ...r, caller_name: cleanCallerName(r.caller_name), caller_company: cleanCompany(r.caller_company),
+    next_action: cleanNextAction(r.next_action), call_outcome: outcomeLabel(r.call_outcome),
+    call_classification: classificationLabel(r.call_classification) }));
 }
 
 /** Diagnóstico sin datos personales: resultado de cada entrega del webhook. Nunca falla la petición. */
@@ -134,8 +185,11 @@ export function recordFromConversation(conversation, insightsBody) {
     for (const ins of Array.isArray(item.conversation_insights) ? item.conversation_insights : []) {
       const col = INSIGHT_COLUMNS[ins?.insight_id];
       if (!col || record[col] != null) continue;
-      const value = text(ins.result, LIMITS[col]);
-      record[col] = NULL_IF_UNKNOWN.has(col) && unknown(value) ? null : value;
+      const value = text(ins.result, 4000);
+      record[col] = col === "caller_name" ? cleanCallerName(value)
+        : col === "caller_company" ? cleanCompany(value)
+        : col === "next_action" ? cleanNextAction(value)
+        : NULL_IF_UNKNOWN.has(col) && unknown(value) ? null : text(value, LIMITS[col]);
       found++;
     }
   }
