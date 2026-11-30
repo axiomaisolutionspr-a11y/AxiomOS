@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOfferState, offerMoney, OFFER_CHANNELS, OFFER_PRODUCTS, puertoRicoLocalDateTime } from "../../lib/axira-offers-policy.js";
 import { listOffers } from "../../lib/axira-offers-store.js";
-import { recentCalls } from "../../lib/autopilot-calls.mjs";
+import { recentCalls, syncFromTelnyx } from "../../lib/autopilot-calls.mjs";
 import { neonCatalogDb } from "../../lib/axira-catalog-store.js";
 import { commercialIdentityDatabase, commercialMember, commercialOfferWriterDatabase } from "../../lib/commercial-identity";
 import { commercialIdentityAuth } from "../../lib/commercial-identity-auth";
@@ -93,7 +93,12 @@ export default async function AutopilotQaPage({ searchParams }: {
     call_reason: string | null; call_classification: string | null; call_outcome: string | null; next_action: string | null;
     call_summary: string | null; received_at: string };
   let calls: CallRow[] | null = null;
+  let callSync: { saved: number; pending: number; error: string | null } | null = null;
   if (isQa) {
+    // Trae de Telnyx (solo lectura) las llamadas nuevas del asistente del Autopilot y las guarda en la base de QA.
+    const telnyxKey = process.env.TELNYX_API_KEY_AUTOPILOT_QA?.trim();
+    const writer = commercialOfferWriterDatabase();
+    if (telnyxKey && writer) callSync = await syncFromTelnyx(neonCatalogDb(writer), telnyxKey);
     try { calls = await recentCalls(neonCatalogDb(sql), 20) as CallRow[]; }
     catch (cause) { console.error("AUTOPILOT_CALLS_READ_UNAVAILABLE", (cause as {code?: string})?.code ?? "unknown"); }
   }
@@ -152,6 +157,9 @@ export default async function AutopilotQaPage({ searchParams }: {
         <p className="mt-2 text-sm text-slate-600">{es
           ? "Llamadas normales y de WhatsApp que contestó Axira en la línea del Autopilot. Separadas del CRM actual."
           : "Phone and WhatsApp calls Axira answered on the Autopilot line. Kept apart from the current CRM."}</p>
+        {!callSync ? <p className="mt-2 text-xs text-amber-700">{es ? "Sincronización con Telnyx apagada: falta la clave de API en el proyecto de prueba." : "Telnyx sync off: the API key is missing in the test project."}</p>
+          : callSync.error ? <p className="mt-2 text-xs text-amber-700">{es ? `No se pudo consultar Telnyx (${callSync.error}). Se muestran las llamadas ya guardadas.` : `Could not reach Telnyx (${callSync.error}). Showing saved calls.`}</p>
+          : callSync.pending > 0 ? <p className="mt-2 text-xs text-slate-600">{es ? `${callSync.pending} llamada(s) reciente(s) aún procesándose en Telnyx; recarga en un minuto.` : `${callSync.pending} recent call(s) still processing in Telnyx; reload in a minute.`}</p> : null}
         {calls.length === 0 ? <p className="mt-4 text-slate-700">{es ? "Todavía no hay llamadas. Llama al 787-454-8757 para probar." : "No calls yet. Call 787-454-8757 to try it."}</p>
           : <ul className="mt-4 grid gap-3">{calls.map(c => <li key={c.id} data-fx-card className="rounded-xl border border-slate-200 p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">

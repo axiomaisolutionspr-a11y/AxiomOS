@@ -86,3 +86,109 @@ export async function logDelivery(db, outcome, signed, eventType, tenant = AUTOP
     }]);
   } catch { /* el diagnóstico nunca bloquea */ }
 }
+
+// ── Sincronización por la API de Telnyx (no depende de que llegue el webhook) ──
+/** Asistente "Axira - Autopilot" (solo atiende la línea 787-454-8757). */
+export const AUTOPILOT_ASSISTANT_ID = "assistant-6c906e0d-5fb2-484b-a79b-bfcc7bbe0fcd";
+const TELNYX_API = "https://api.telnyx.com/v2";
+
+/** Plantillas de insights de la cuenta (IDs fijos de Telnyx) → columna de call_records. */
+export const INSIGHT_COLUMNS = {
+  "1419ed0d-a624-4409-9e6f-609d5d2d9de3": "next_action",
+  "8e094e1e-c618-48ec-9985-0ef0ec5dd2b1": "next_action", // "Name Action": mismas instrucciones
+  "ccb54a39-eb06-4f71-9030-d4fc6718eef7": "call_summary",
+  "40a274eb-0363-421d-9661-294fa482a7fe": "call_outcome",
+  "702ee855-e015-4194-a641-6665d71cec00": "call_classification",
+  "48fa416b-edc9-418d-9ad3-3f2c512d8d9e": "call_reason",
+  "091cd650-8307-42ec-a2c3-063742c2215c": "caller_company",
+  "c4e771e0-8356-4738-80c9-9d051c72a4e4": "caller_name",
+};
+const LIMITS = { next_action: 400, call_summary: 2000, call_outcome: 40, call_classification: 40,
+  call_reason: 600, caller_company: 160, caller_name: 120 };
+const NULL_IF_UNKNOWN = new Set(["call_reason", "caller_company", "caller_name"]);
+
+/**
+ * Convierte una conversación de Telnyx y sus insights en una fila.
+ * Devuelve { ok:false, reason } si no es de la línea o si los insights aún no están listos.
+ */
+export function recordFromConversation(conversation, insightsBody) {
+  const id = text(conversation?.id, 100);
+  if (!id || id.length < 8) return { ok: false, reason: "conversation" };
+  const meta = conversation?.metadata ?? {};
+  if (meta.assistant_id && meta.assistant_id !== AUTOPILOT_ASSISTANT_ID) return { ok: false, reason: "assistant" };
+  const agent = meta.telnyx_agent_target;
+  // Si Telnyx dice el número del agente y no es la línea del Autopilot, no se guarda.
+  if (digits(agent).length >= 10 && !sameLine(agent)) return { ok: false, reason: "line" };
+
+  const items = Array.isArray(insightsBody?.data) ? insightsBody.data : [];
+  const done = items.filter((x) => x?.status === "completed");
+  if (!done.length) return { ok: false, reason: items.some((x) => x?.status === "failed") ? "insights_failed" : "pending" };
+
+  const record = { conversation_id: id, line_phone: AUTOPILOT_LINE, direction: "inbound",
+    caller_phone: text(meta.telnyx_end_user_target, 40) };
+  if (sameLine(meta.from) && meta.to && !sameLine(meta.to)) record.direction = "outbound";
+  let found = 0;
+  for (const item of done) {
+    for (const ins of Array.isArray(item.conversation_insights) ? item.conversation_insights : []) {
+      const col = INSIGHT_COLUMNS[ins?.insight_id];
+      if (!col || record[col] != null) continue;
+      const value = text(ins.result, LIMITS[col]);
+      record[col] = NULL_IF_UNKNOWN.has(col) && unknown(value) ? null : value;
+      found++;
+    }
+  }
+  if (!found) return { ok: false, reason: "no_known_insights" };
+  return { ok: true, record };
+}
+
+async function telnyxGet(path, apiKey, fetchImpl, signal) {
+  const res = await fetchImpl(`${TELNYX_API}${path}`, {
+    headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" }, signal, cache: "no-store",
+  });
+  if (!res.ok) { const e = new Error(`telnyx_${res.status}`); e.status = res.status; throw e; }
+  return res.json();
+}
+
+/**
+ * Busca en Telnyx las conversaciones recientes del asistente del Autopilot y guarda las que falten.
+ * Solo lee de Telnyx. Solo escribe en call_records (base de QA).
+ */
+export async function syncFromTelnyx(db, apiKey, { fetchImpl = fetch, days = 3, max = 15, timeoutMs = 6000, now = Date.now() } = {}) {
+  const summary = { checked: 0, saved: 0, pending: 0, skipped: 0, error: null };
+  if (!db || !apiKey) { summary.error = "not_configured"; return summary; }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const since = new Date(now - days * 86400000).toISOString();
+    const qs = new URLSearchParams({
+      "metadata->assistant_id": `eq.${AUTOPILOT_ASSISTANT_ID}`,
+      created_at: `gte.${since}`, order: "created_at.desc", limit: String(Math.min(Math.max(1, max), 50)),
+    });
+    const list = await telnyxGet(`/ai/conversations?${qs}`, apiKey, fetchImpl, controller.signal);
+    const conversations = (Array.isArray(list?.data) ? list.data : [])
+      .filter((c) => c?.metadata?.telnyx_conversation_channel !== "web_chat");
+    if (!conversations.length) return summary;
+
+    const ids = conversations.map((c) => String(c.id));
+    const [have] = await inTenant(db, AUTOPILOT_TENANT, [{
+      text: "SELECT conversation_id FROM axiomos_commercial.call_records WHERE tenant_id = $1 AND conversation_id = ANY($2::text[])",
+      params: [AUTOPILOT_TENANT, ids],
+    }]);
+    const known = new Set(have.map((r) => r.conversation_id));
+    for (const conv of conversations) {
+      if (known.has(String(conv.id))) continue;
+      summary.checked++;
+      const insights = await telnyxGet(`/ai/conversations/${encodeURIComponent(conv.id)}/conversations-insights`, apiKey, fetchImpl, controller.signal);
+      const parsed = recordFromConversation(conv, insights);
+      if (!parsed.ok) { if (parsed.reason === "pending") summary.pending++; else summary.skipped++; continue; }
+      if ((await saveCall(db, parsed.record)) === "saved") summary.saved++;
+    }
+  } catch (cause) {
+    const byStatus = { 401: "unauthorized", 403: "forbidden", 404: "not_found", 422: "bad_query", 429: "rate_limited" };
+    summary.error = cause?.name === "AbortError" ? "timeout" : (cause?.status ? (byStatus[cause.status] ?? "http_error") : "failed");
+  } finally {
+    clearTimeout(timer);
+  }
+  await logDelivery(db, summary.error ? `sync_${summary.error}` : (summary.saved ? "sync_saved" : "sync_ok"), true, "api_sync");
+  return summary;
+}
