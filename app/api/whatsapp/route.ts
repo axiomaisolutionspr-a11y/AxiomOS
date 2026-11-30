@@ -1,3 +1,4 @@
+import { axiraReplyEnabled } from "../../lib/axira-channels.mjs";
 import {
   NextRequest,
   NextResponse,
@@ -1048,6 +1049,12 @@ export async function POST(
             // Archivos y notas de voz se registran para el equipo; no se finge
             // que Brain pudo verlos ni se envía una respuesta generada sin texto.
             if (!isConversationalText) continue;
+            // Interruptor del CRM: si el dueño pausó a Axira en WhatsApp, el mensaje
+            // queda guardado y registrado, pero no se envía respuesta automática.
+            if (!(await axiraReplyEnabled(sql, "whatsapp"))) {
+              console.info("WHATSAPP_AXIRA_PAUSED");
+              continue;
+            }
             // CRM: entregar contexto empresarial por un campo separado;
             // de otra forma, el recorte del historial elimina las notas.
             let businessContext = "";

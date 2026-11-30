@@ -1,0 +1,101 @@
+/* CRM principal con el look del Demo Autopilot (tema Holo). Solo apariencia:
+   mismos botones, mismo orden y mismos datos. Las variables --fx-* salen de _fx/futuro*.css
+   y cambian con Efectos (3D/Sobrio), Color (barra) y Fondo (Oscuro/Claro). */
+
+.crm-workspace.fx { --blue: rgb(var(--fx-a)); --ink: var(--fx-ink); --muted: var(--fx-muted); background-color: var(--fx-bg); font-family: inherit; }
+
+/* Encabezado */
+.crm-workspace.fx > .simple-header { color: var(--fx-ink); }
+.crm-workspace.fx .simple-brand { gap: 14px; }
+.crm-workspace.fx .simple-brand .fx-logo { flex-shrink: 0; }
+.crm-workspace.fx .simple-brand > span { color: var(--fx-ink); }
+.crm-workspace.fx .simple-brand strong { color: var(--fx-muted); }
+.crm-workspace.fx .simple-mode { color: rgb(var(--fx-tint)); border-color: var(--fx-line); background: var(--fx-glass-2); }
+
+/* Barra de apariencia */
+.crm-workspace.fx .crm-fx-controls { margin: 0 0 16px; justify-content: flex-end; }
+
+/* Superficies (cristal) */
+.crm-workspace.fx :is(.simple-client, .simple-request, .simple-form, .simple-empty, .simple-search, .simple-messages article, .simple-demo, .axira-channels, .simple-status:not(:empty)) {
+  background: var(--fx-glass);
+  border-color: var(--fx-line);
+  color: var(--fx-ink);
+  backdrop-filter: blur(10px);
+}
+.crm-workspace.fx .simple-messages article.outgoing { background: rgb(var(--fx-a) / 0.16); border-color: rgb(var(--fx-a) / 0.4); }
+.crm-workspace.fx .simple-client:hover { border-color: rgb(var(--fx-a) / 0.7); box-shadow: var(--fx-ring); }
+
+/* Textos */
+.crm-workspace.fx :is(.simple-heading h1, .simple-person-heading h1, .simple-client-copy strong, .simple-request > p, .simple-form h2, .simple-empty h2, .next-action-card strong) { color: var(--fx-ink); }
+.crm-workspace.fx :is(.simple-heading > span, .simple-client-copy > span, .simple-person-heading p, .simple-person-heading > div > span, .simple-help, .simple-results, .simple-form label > span, .simple-messages small, .next-action-card small, .simple-footer, .simple-history > p, .client-next) { color: var(--fx-muted) !important; }
+.crm-workspace.fx :is(.simple-heading > p, .simple-request > span, .next-action-card span, .client-company, .simple-client-copy small, .simple-messages strong, .client-next b) { color: rgb(var(--fx-tint)) !important; }
+.crm-workspace.fx :is(.simple-back, .simple-history > summary, .simple-footer details a, .simple-footer details button, .simple-open) { color: rgb(var(--fx-tint)); }
+.crm-workspace.fx .client-next { border-top-color: var(--fx-line); }
+.crm-workspace.fx .simple-footer { border-top-color: var(--fx-line); }
+.crm-workspace.fx .simple-history { border-top-color: var(--fx-line); }
+
+/* Avatares */
+.crm-workspace.fx .simple-avatar { background: rgb(var(--fx-a) / 0.16); color: rgb(var(--fx-tint)); box-shadow: inset 0 0 0 1px rgb(var(--fx-a) / 0.35); }
+
+/* Pestañas y filtros */
+.crm-workspace.fx .simple-tabs button,
+.crm-workspace.fx .focus-filters button,
+.crm-workspace.fx .simple-clear { background: var(--fx-glass-2); border-color: var(--fx-line); color: var(--fx-muted); }
+.crm-workspace.fx .simple-tabs button.active,
+.crm-workspace.fx .focus-filters button.active { background: rgb(var(--fx-a)); border-color: rgb(var(--fx-a)); color: #fff; box-shadow: 0 0 18px -4px rgb(var(--fx-a) / 0.8); }
+.crm-workspace.fx .simple-search input { color: var(--fx-ink); }
+.crm-workspace.fx .simple-search { color: var(--fx-muted); }
+
+/* Campos */
+.crm-workspace.fx :is(.simple-form input, .simple-form select, .simple-form textarea, .simple-filters select, .simple-demo select) {
+  background: rgb(var(--fx-s0) / 0.6); border-color: var(--fx-line); color: var(--fx-ink);
+}
+.crm-workspace.fx .simple-filters label { color: var(--fx-muted); }
+
+/* Botones */
+.crm-workspace.fx .simple-button.primary { background: rgb(var(--fx-a)); border-color: rgb(var(--fx-a)); color: #fff; box-shadow: 0 0 20px -6px rgb(var(--fx-a) / 0.9); }
+.crm-workspace.fx .simple-button.secondary { background: var(--fx-glass-2); border-color: var(--fx-line); color: var(--fx-ink); }
+.crm-workspace.fx .simple-button.secondary:hover:not(:disabled) { border-color: rgb(var(--fx-a) / 0.7); background: rgb(var(--fx-a) / 0.12); }
+
+/* Etiquetas de prioridad sobre cristal */
+.crm-workspace.fx .client-topline em { background: rgb(var(--fx-a) / 0.16); color: rgb(var(--fx-tint)); }
+.crm-workspace.fx .client-topline em[data-priority="Seguimiento vencido"] { background: rgb(255 140 60 / 0.18); color: #ffb37a; }
+.crm-workspace.fx .client-topline em[data-priority="Oportunidad activa"] { background: rgb(60 220 150 / 0.16); color: #7ff0bf; }
+
+/* Próximo paso */
+.crm-workspace.fx .next-action-card { background: linear-gradient(100deg, rgb(var(--fx-a) / 0.14), var(--fx-glass)); border-color: var(--fx-line); border-left-color: rgb(var(--fx-a)); }
+
+/* Zona de borrar sobre fondo oscuro */
+.crm-workspace.fx .simple-delete-zone { background: rgb(180 35 24 / 0.12); border-color: rgb(240 120 110 / 0.35); }
+.crm-workspace.fx .simple-delete-zone p { color: #ffb4ab; }
+
+/* ---------- Panel: Axira por canal ---------- */
+.axira-channels { margin: 0 0 22px; padding: 22px 24px; border: 1px solid #d5e0f1; border-radius: 20px; background: #fff; }
+.axira-channels-head > span { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #396db3; }
+.crm-workspace.fx .axira-channels-head > span { color: rgb(var(--fx-tint)); }
+.axira-channels-head h2 { margin: 6px 0 4px; font-size: 21px; }
+.axira-channels-head p { margin: 0 0 14px; font-size: 14px; opacity: .8; }
+.axira-channels ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.axira-channels li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgb(127 150 190 / 0.25); }
+.crm-workspace.fx .axira-channels li { background: var(--fx-glass-2); border-color: var(--fx-line); }
+.crm-workspace.fx .axira-channels li[data-on="true"] { box-shadow: inset 3px 0 0 rgb(var(--fx-a)); }
+.axira-ch-name { display: flex; flex-direction: column; min-width: 0; }
+.axira-ch-name strong { font-size: 16px; }
+.axira-ch-name small { font-size: 12px; opacity: .72; }
+.axira-ch-ctl { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 96px; }
+.axira-ch-label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; opacity: .7; }
+.axira-ch-badge { font-style: normal; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; text-align: center; background: rgb(127 150 190 / 0.18); }
+.axira-channels li[data-state="Activa"] .axira-ch-ctl:nth-child(2) .axira-ch-badge { background: rgb(60 220 150 / 0.18); color: #3fcf95; }
+.axira-switch { position: relative; width: 52px; height: 30px; border-radius: 999px; border: 1px solid rgb(127 150 190 / 0.5) !important; background: rgb(127 150 190 / 0.25) !important; padding: 0 !important; min-height: 0 !important; transition: background .2s; }
+.axira-switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.axira-switch[aria-checked="true"] { background: rgb(var(--fx-a, 20 100 237)) !important; border-color: rgb(var(--fx-a, 20 100 237)) !important; box-shadow: 0 0 14px -3px rgb(var(--fx-a, 20 100 237) / 0.9); }
+.axira-switch[aria-checked="true"] i { transform: translateX(22px); }
+.axira-channels-note { margin: 12px 0 0; font-size: 13px; opacity: .8; }
+.axira-channels-msg:empty { display: none; }
+.axira-channels-msg { margin: 10px 0 0; font-size: 14px; }
+@media (max-width: 680px) {
+  .axira-channels { padding: 18px 16px; }
+  .axira-channels li { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .axira-ch-name { grid-column: 1 / -1; }
+  .axira-ch-ctl { align-items: flex-start; }
+}

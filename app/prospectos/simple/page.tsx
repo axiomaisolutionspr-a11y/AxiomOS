@@ -1,10 +1,16 @@
 import { neon } from "@neondatabase/serverless";
+import { cookies } from "next/headers";
 import CRMWorkspace from "./CRMWorkspace";
+import { crmLook } from "../_fx/crm-look";
+import { loadChannelStates } from "../../lib/axira-channels.mjs";
 import { Channel, Contact, STAGES, cleanNotes, nextAction, phoneKey, summaryFromNotes } from "../../lib/crm/model";
 export const dynamic = "force-dynamic";
 export default async function SimpleCRMPage() {
   if (!process.env.DATABASE_URL) return <main style={{padding:32}}><h1>Tu CRM está protegido</h1><p>Esta vista necesita la conexión del CRM para mostrar tus contactos.</p><a href="/prospectos/demo">Abrir el demo con datos ficticios</a></main>;
+  const jar = await cookies();
+  const look = crmLook((n) => jar.get(n)?.value);
   let contacts: Contact[];
+  let channels;
   try {
     const sql = neon(process.env.DATABASE_URL);
     const [prospects,calls,whatsapp] = await Promise.all([
@@ -12,6 +18,7 @@ export default async function SimpleCRMPage() {
       sql`SELECT id::text AS id, prospect_id::text AS prospect_id, created_at, call_summary, call_reason, next_action FROM call_leads WHERE prospect_id IS NOT NULL ORDER BY created_at DESC LIMIT 1000`,
       sql`SELECT id::text AS id, phone, role, message, created_at FROM whatsapp_messages ORDER BY created_at DESC, id DESC LIMIT 1000`,
     ]);
+    channels = await loadChannelStates(sql);
     contacts = prospects.map(p => {
       const reviewed = p.last_reviewed_at ? new Date(p.last_reviewed_at).getTime() : 0;
       const key = phoneKey(p.caller_phone || String(p.prospect_key || "").replace(/^phone:/,""));
@@ -34,6 +41,6 @@ export default async function SimpleCRMPage() {
     contacts = [];
     return loadError();
   }
-  return <CRMWorkspace mode="live" initialContacts={contacts} />;
+  return <CRMWorkspace mode="live" initialContacts={contacts} look={look} channels={channels} />;
 }
 function loadError() { return <main style={{padding:32}}><h1>No pudimos cargar tus contactos</h1><p>Puedes continuar en el CRM actual o abrir la demostración.</p><a href="/prospectos/anterior">CRM actual</a> · <a href="/prospectos/demo">Ver demo</a></main>; }

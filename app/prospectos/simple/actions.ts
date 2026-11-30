@@ -109,3 +109,25 @@ export async function deleteSimpleContact(
     return {ok:false,error:"No se pudo eliminar. El registro permanece intacto."};
   }
 }
+
+/** Enciende o pausa que Axira conteste sola en un canal. Solo cambia ese ajuste. */
+export async function setAxiraChannel(channel: string, enabled: boolean): Promise<{ok:boolean; error?:string}> {
+  const pin = process.env.AXIOMOS_CRM_ACCESS_PIN;
+  const cookie = (await cookies()).get("axiomos_crm_session")?.value;
+  if (!pin || !cookie) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
+  const expected = createHash("sha256").update(`axiomos-crm:${pin}`).digest("hex");
+  if (cookie.length !== expected.length || !timingSafeEqual(Buffer.from(cookie),Buffer.from(expected))) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
+  const { SWITCHABLE } = await import("../../lib/axira-channels.mjs");
+  if (!SWITCHABLE.includes(channel) || channel === "instagram") return {ok:false,error:"Este canal todavía no se puede cambiar desde aquí."};
+  if (!process.env.DATABASE_URL) return {ok:false,error:"No se pudo conectar con el CRM."};
+  try {
+    const sql = neon(process.env.DATABASE_URL);
+    await sql`INSERT INTO axira_channel_settings (channel, auto_reply, updated_at) VALUES (${channel}, ${Boolean(enabled)}, NOW())
+      ON CONFLICT (channel) DO UPDATE SET auto_reply = EXCLUDED.auto_reply, updated_at = NOW()`;
+    revalidatePath("/prospectos/simple");
+    return {ok:true};
+  } catch (error) {
+    console.error("AXIRA_CHANNEL_SAVE_FAILED", { error: error instanceof Error ? error.message : String(error) });
+    return {ok:false,error:"No se pudo guardar el cambio. Axira sigue como estaba."};
+  }
+}
