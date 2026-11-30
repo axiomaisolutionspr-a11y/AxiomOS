@@ -55,10 +55,12 @@ const COLUMNS = ["conversation_id", "line_phone", "caller_phone", "direction", "
 
 /** Guarda la llamada (una sola vez por conversación). */
 export async function saveCall(db, record, tenant = AUTOPILOT_TENANT) {
-  const params = [tenant, ...COLUMNS.map((c) => record[c] ?? null)];
+  // Hora real de la llamada si Telnyx la da; si no, la hora en que se guarda.
+  const at = typeof record.received_at === "string" && !Number.isNaN(Date.parse(record.received_at)) ? record.received_at : null;
+  const params = [tenant, ...COLUMNS.map((c) => record[c] ?? null), at];
   const [rows] = await inTenant(db, tenant, [{
-    text: `INSERT INTO axiomos_commercial.call_records (tenant_id, ${COLUMNS.join(", ")})
-      VALUES (${params.map((_, i) => `$${i + 1}`).join(", ")})
+    text: `INSERT INTO axiomos_commercial.call_records (tenant_id, ${COLUMNS.join(", ")}, received_at)
+      VALUES (${params.slice(0, -1).map((_, i) => `$${i + 1}`).join(", ")}, COALESCE($${params.length}::timestamptz, now()))
       ON CONFLICT (tenant_id, conversation_id) DO NOTHING RETURNING id::text`,
     params,
   }]);
@@ -125,7 +127,7 @@ export function recordFromConversation(conversation, insightsBody) {
   if (!done.length) return { ok: false, reason: items.some((x) => x?.status === "failed") ? "insights_failed" : "pending" };
 
   const record = { conversation_id: id, line_phone: AUTOPILOT_LINE, direction: "inbound",
-    caller_phone: text(meta.telnyx_end_user_target, 40) };
+    caller_phone: text(meta.telnyx_end_user_target, 40), received_at: text(conversation.created_at, 40) };
   if (sameLine(meta.from) && meta.to && !sameLine(meta.to)) record.direction = "outbound";
   let found = 0;
   for (const item of done) {
