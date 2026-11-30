@@ -2,15 +2,16 @@
 // Panel "Axira por canal": un botón por conexión para que Axira conteste sola.
 // Solo enciende/pausa lo que de verdad existe; lo demás muestra su estado real (Próximamente, etc.).
 import { useState } from "react";
-import { setAxiraChannel } from "./actions";
+import { setAxiraChannel, setAxiraFollowUp } from "./actions";
 
 export type ChannelState = {
   id: string; label: string; note: string; switchable: boolean;
   status: string; on: boolean; updated: string | null; followUp: string;
+  followUpSwitchable?: boolean; followUpOn?: boolean;
 };
 
 const DEMO: ChannelState[] = [
-  { id: "whatsapp", label: "WhatsApp", note: "Ejemplo del demo.", switchable: true, status: "Activa", on: true, updated: null, followUp: "Próximamente" },
+  { id: "whatsapp", label: "WhatsApp", note: "Ejemplo del demo.", switchable: true, status: "Activa", on: true, updated: null, followUp: "Apagado", followUpSwitchable: true, followUpOn: false },
   { id: "llamadas", label: "Llamadas", note: "Ejemplo del demo.", switchable: false, status: "Activa", on: true, updated: null, followUp: "Próximamente" },
   { id: "messenger", label: "Messenger", note: "Ejemplo del demo.", switchable: true, status: "Activa", on: true, updated: null, followUp: "Próximamente" },
   { id: "texto", label: "Texto (SMS)", note: "Ejemplo del demo.", switchable: false, status: "Próximamente", on: false, updated: null, followUp: "Próximamente" },
@@ -42,11 +43,30 @@ export default function AxiraChannels({ mode, initial }: { mode: "live" | "demo"
     } else setMsg(res.error || "No se pudo guardar.");
   }
 
+  async function toggleFollowUp(row: ChannelState) {
+    if (!row.followUpSwitchable || busy) return;
+    const next = !row.followUpOn;
+    const apply = () => setRows((all) => all.map((r) => (r.id === row.id ? { ...r, followUpOn: next, followUp: next ? "Activo" : "Apagado" } : r)));
+    if (mode === "demo") {
+      apply();
+      setMsg(`Demo: seguimiento de ${row.label} ${next ? "activado" : "apagado"}. No se cambió nada real.`);
+      return;
+    }
+    if (next && !window.confirm(`¿Activar el seguimiento automático en ${row.label}?\n\nSi un cliente deja de contestar por 4 horas, Axira le escribe UNA vez para retomar la conversación. Solo de 8 a.m. a 8 p.m., dentro de las 24 horas que permite WhatsApp, y nunca a quien pidió no recibir mensajes o está como Perdido.`)) return;
+    setBusy(`${row.id}:fu`); setMsg("");
+    const res = await setAxiraFollowUp(row.id, next).catch(() => ({ ok: false, error: "No se pudo conectar." }));
+    setBusy(null);
+    if (res.ok) {
+      apply();
+      setMsg(`${row.label}: seguimiento ${next ? "activado" : "apagado"}.`);
+    } else setMsg(res.error || "No se pudo guardar.");
+  }
+
   return <section className="axira-channels fx-card" aria-label="Axira por canal">
     <div className="axira-channels-head">
       <span>AXIRA POR CANAL</span>
       <h2>¿Dónde contesta Axira?</h2>
-      <p>Enciende o pausa que Axira conteste sola en cada conexión. Los mensajes siempre se guardan en el CRM.</p>
+      <p>Enciende o pausa que Axira conteste sola en cada conexión. Con “Seguimiento”, Axira le escribe una vez al cliente que dejó de contestar. Los mensajes siempre se guardan en el CRM.</p>
     </div>
     <ul>
       {rows.map((r) => <li key={r.id} data-on={r.on} data-state={r.status}>
@@ -60,7 +80,10 @@ export default function AxiraChannels({ mode, initial }: { mode: "live" | "demo"
         </div>
         <div className="axira-ch-ctl">
           <span className="axira-ch-label">Seguimiento</span>
-          <em className="axira-ch-badge">{r.followUp}</em>
+          {r.followUpSwitchable
+            ? <button type="button" role="switch" aria-checked={Boolean(r.followUpOn)} disabled={busy === `${r.id}:fu`} className="axira-switch"
+                aria-label={`Seguimiento automático de Axira en ${r.label}`} onClick={() => toggleFollowUp(r)}><i /></button>
+            : <em className="axira-ch-badge">{r.followUp}</em>}
         </div>
       </li>)}
     </ul>
