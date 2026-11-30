@@ -102,3 +102,8 @@
   .axira-ch-name { grid-column: 1 / -1; }
   .axira-ch-ctl { align-items: flex-start; }
 }
+/* Los botones del modo 3D (futuro-3d.css) pintan todo botón con !important;
+   estas reglas son más específicas para que el interruptor muestre su estado. */
+.crm-workspace.fx button.axira-switch[role="switch"] { background: #475569 !important; border: 1px solid #64748b !important; box-shadow: none !important; }
+.crm-workspace.fx button.axira-switch[role="switch"][aria-checked="true"] { background: #16a34a !important; border-color: #22c55e !important; box-shadow: 0 0 14px -3px rgb(34 197 94 / 0.9) !important; }
+.crm-workspace.fx button.axira-switch[role="switch"]:active { transform: none; }
