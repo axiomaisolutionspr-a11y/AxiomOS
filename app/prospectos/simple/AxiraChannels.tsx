@@ -77,6 +77,7 @@ export default function AxiraChannels({ mode, initial }: { mode: "live" | "demo"
             ? <button type="button" role="switch" aria-checked={r.on} disabled={busy === r.id} className="axira-switch"
                 aria-label={`Axira contesta en ${r.label}`} onClick={() => toggle(r)}><i /></button>
             : <em className="axira-ch-badge">{r.status}</em>}
+          {r.switchable && <small className="axira-ch-state" data-on={r.on}>{r.on ? "ENCENDIDO" : "APAGADO"}</small>}
         </div>
         <div className="axira-ch-ctl">
           <span className="axira-ch-label">Seguimiento</span>
@@ -84,6 +85,7 @@ export default function AxiraChannels({ mode, initial }: { mode: "live" | "demo"
             ? <button type="button" role="switch" aria-checked={Boolean(r.followUpOn)} disabled={busy === `${r.id}:fu`} className="axira-switch"
                 aria-label={`Seguimiento automático de Axira en ${r.label}`} onClick={() => toggleFollowUp(r)}><i /></button>
             : <em className="axira-ch-badge">{r.followUp}</em>}
+          {r.followUpSwitchable && <small className="axira-ch-state" data-on={Boolean(r.followUpOn)}>{r.followUpOn ? "ENCENDIDO" : "APAGADO"}</small>}
         </div>
       </li>)}
     </ul>
