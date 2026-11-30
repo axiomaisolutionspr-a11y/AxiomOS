@@ -1,5 +1,5 @@
 import { verifyTelnyxWebhook } from "../../../lib/telnyx-webhook-auth.mjs";
-import { parseInsight, saveCall } from "../../../lib/autopilot-calls.mjs";
+import { logDelivery, parseInsight, saveCall } from "../../../lib/autopilot-calls.mjs";
 import { neonCatalogDb } from "../../../lib/axira-catalog-store.js";
 import { commercialOfferWriterDatabase } from "../../../lib/commercial-identity";
 
@@ -29,24 +29,31 @@ export async function POST(request: Request) {
   let body: string;
   try { body = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return new Response(null, { status: 400 }); }
 
+  const signed = request.headers.has("telnyx-signature-ed25519");
+  let webhook: { event_type?: unknown } | null = null;
+  try { webhook = JSON.parse(body); } catch { webhook = null; }
+  const eventType = typeof webhook?.event_type === "string" ? webhook.event_type : null;
   if (!verifyTelnyxWebhook(body, request.headers, publicKey)) {
-    console.warn("AUTOPILOT_CALL_REJECTED", { reason: "signature", signed: request.headers.has("telnyx-signature-ed25519") });
+    console.warn("AUTOPILOT_CALL_REJECTED", { reason: "signature", signed });
+    await logDelivery(writer, signed ? "bad_signature" : "unsigned", signed, eventType);
     return reply(401, { ok: false });
   }
-  let webhook: unknown;
-  try { webhook = JSON.parse(body); } catch { return new Response(null, { status: 400 }); }
+  if (!webhook) { await logDelivery(writer, "bad_json", signed, null); return new Response(null, { status: 400 }); }
 
   const parsed = parseInsight(webhook);
   if (!parsed.ok) {
     console.info("AUTOPILOT_CALL_IGNORED", { reason: parsed.reason });
+    await logDelivery(writer, `ignored_${parsed.reason}`, signed, eventType);
     return reply(200, { ok: true, saved: false, reason: parsed.reason });
   }
   try {
     const result = await saveCall(writer, parsed.record);
     console.info("AUTOPILOT_CALL_STORED", { result });
+    await logDelivery(writer, result, signed, eventType);
     return reply(200, { ok: true, saved: result === "saved" });
   } catch (cause) {
     console.error("AUTOPILOT_CALL_STORE_FAILED", (cause as { code?: string })?.code ?? "unknown");
+    await logDelivery(writer, "store_failed", signed, eventType);
     return reply(500, { ok: false });
   }
 }

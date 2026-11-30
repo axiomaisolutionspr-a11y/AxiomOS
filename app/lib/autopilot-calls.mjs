@@ -75,3 +75,14 @@ export async function recentCalls(db, limit = 20, tenant = AUTOPILOT_TENANT) {
   }]);
   return rows;
 }
+
+/** Diagnóstico sin datos personales: resultado de cada entrega del webhook. Nunca falla la petición. */
+export async function logDelivery(db, outcome, signed, eventType, tenant = AUTOPILOT_TENANT) {
+  if (!db) return;
+  try {
+    await inTenant(db, tenant, [{
+      text: "INSERT INTO axiomos_commercial.call_webhook_log (tenant_id, outcome, signed, event_type) VALUES ($1, $2, $3, $4)",
+      params: [tenant, String(outcome).slice(0, 30), Boolean(signed), typeof eventType === "string" ? eventType.slice(0, 60) : null],
+    }]);
+  } catch { /* el diagnóstico nunca bloquea */ }
+}
