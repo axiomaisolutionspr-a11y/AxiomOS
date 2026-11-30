@@ -131,3 +131,25 @@ export async function setAxiraChannel(channel: string, enabled: boolean): Promis
     return {ok:false,error:"No se pudo guardar el cambio. Axira sigue como estaba."};
   }
 }
+
+/** Enciende o apaga el seguimiento automático de Axira en un canal (hoy solo WhatsApp). */
+export async function setAxiraFollowUp(channel: string, enabled: boolean): Promise<{ok:boolean; error?:string}> {
+  const pin = process.env.AXIOMOS_CRM_ACCESS_PIN;
+  const cookie = (await cookies()).get("axiomos_crm_session")?.value;
+  if (!pin || !cookie) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
+  const expected = createHash("sha256").update(`axiomos-crm:${pin}`).digest("hex");
+  if (cookie.length !== expected.length || !timingSafeEqual(Buffer.from(cookie),Buffer.from(expected))) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
+  const { FOLLOW_UP_CHANNELS } = await import("../../lib/axira-channels.mjs");
+  if (!FOLLOW_UP_CHANNELS.includes(channel)) return {ok:false,error:"El seguimiento todavía no está disponible en este canal."};
+  if (!process.env.DATABASE_URL) return {ok:false,error:"No se pudo conectar con el CRM."};
+  try {
+    const sql = neon(process.env.DATABASE_URL);
+    await sql`INSERT INTO axira_channel_settings (channel, follow_up, updated_at) VALUES (${channel}, ${Boolean(enabled)}, NOW())
+      ON CONFLICT (channel) DO UPDATE SET follow_up = EXCLUDED.follow_up, updated_at = NOW()`;
+    revalidatePath("/prospectos/simple");
+    return {ok:true};
+  } catch (error) {
+    console.error("AXIRA_FOLLOWUP_SAVE_FAILED", { error: error instanceof Error ? error.message : String(error) });
+    return {ok:false,error:"No se pudo guardar el cambio. El seguimiento sigue como estaba."};
+  }
+}

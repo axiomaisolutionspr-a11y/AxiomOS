@@ -5,6 +5,9 @@
 /** Canales que se pueden pausar desde el CRM (el código del canal revisa el interruptor). */
 export const SWITCHABLE = ["whatsapp", "messenger", "instagram"];
 
+/** Canales con seguimiento automático disponible. */
+export const FOLLOW_UP_CHANNELS = ["whatsapp"];
+
 /** Lista que ve el dueño. `status` explica la situación real de cada conexión. */
 export const CHANNELS = [
   { id: "whatsapp", label: "WhatsApp", switchable: true, note: "Axira contesta los mensajes de WhatsApp del 787-450-3679." },
@@ -30,18 +33,31 @@ export async function axiraReplyEnabled(sql, channel) {
 export async function loadChannelStates(sql) {
   let saved = new Map();
   let ready = false;
+  let followUpReady = false;
   if (sql) {
     try {
-      const rows = await sql`SELECT channel, auto_reply, TO_CHAR(updated_at AT TIME ZONE 'America/Puerto_Rico', 'DD/MM HH12:MI AM') AS updated FROM axira_channel_settings`;
+      // to_jsonb tolera que la columna follow_up todavía no exista.
+      const rows = await sql`SELECT channel, auto_reply, (to_jsonb(s)->>'follow_up') AS follow_up, TO_CHAR(updated_at AT TIME ZONE 'America/Puerto_Rico', 'DD/MM HH12:MI AM') AS updated FROM axira_channel_settings s`;
       saved = new Map(rows.map((r) => [r.channel, r]));
       ready = true;
     } catch { ready = false; }
+    if (ready) {
+      try {
+        const t = await sql`SELECT to_regclass('public.axira_followups') IS NOT NULL AS ok`;
+        followUpReady = t[0]?.ok === true;
+      } catch { followUpReady = false; }
+    }
   }
   return CHANNELS.map((c) => ({
     id: c.id, label: c.label, note: c.note, switchable: c.switchable && ready && !c.pending,
     status: c.fixed ?? c.pending ?? (saved.get(c.id)?.auto_reply === false ? "En pausa" : "Activa"),
     on: c.fixed ? c.fixed === "Activa" : c.pending ? false : saved.get(c.id)?.auto_reply !== false,
     updated: saved.get(c.id)?.updated ?? null,
-    followUp: "Próximamente",
+    // Seguimiento automático: por ahora solo WhatsApp. Apagado por defecto.
+    followUpSwitchable: FOLLOW_UP_CHANNELS.includes(c.id) && followUpReady,
+    followUpOn: FOLLOW_UP_CHANNELS.includes(c.id) && saved.get(c.id)?.follow_up === "true",
+    followUp: FOLLOW_UP_CHANNELS.includes(c.id) && followUpReady
+      ? (saved.get(c.id)?.follow_up === "true" ? "Activo" : "Apagado")
+      : "Próximamente",
   }));
 }
