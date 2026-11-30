@@ -3,7 +3,7 @@
 // Regla: devolver solo el dato corto, o null. Con null, la base conserva el dato que ya tenía
 // (COALESCE en prospects), así un cliente real nunca pierde un nombre bueno por uno peor.
 
-const UNKNOWN = /not provided|not specified|not mentioned|unknown|cannot be determined|no (?:se )?(?:proporcion|mencion|indic)|no determinado|desconocido/i;
+const UNKNOWN = /not (?:explicitly |clearly )?(?:provided|specified|mentioned|stated)|unknown|cannot be determined|no (?:se )?(?:proporcion|mencion|indic)|no determinado|desconocido/i;
 
 const unquote = (v) => v.replace(/^["'“”«»\s]+|["'“”«»\s.]+$/g, "").trim();
 /** ¿Parece una oración/explicación y no un dato? */
@@ -48,4 +48,24 @@ export function cleanCompany(value) {
   } else out = unquote(v);
   if (!out || UNKNOWN.test(out) || /^axioma?\s*-?\s*ai(?: solutions)?$/i.test(out)) return null;
   return out.slice(0, 160);
+}
+
+/** @type {Array<[RegExp, string]>} */
+const ACTIONS = [
+  [/human follow[- ]?up|seguimiento humano/i, "Seguimiento por una persona"],
+  [/call ?back|devolver la llamada|llamar al prospecto/i, "Devolver la llamada"],
+  [/schedule (?:an )?appointment|agendar (?:una )?cita/i, "Agendar cita"],
+  [/send information|enviar información/i, "Enviar información"],
+  [/transfer/i, "Transferir"],
+  [/no (?:action|follow[- ]?up) (?:required|needed)?|ninguna acción/i, "No requiere acción"],
+];
+
+/** Próximo paso corto y en español. Telnyx a veces lo da en inglés o con una explicación larga. */
+export function cleanNextAction(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  for (const [re, label] of ACTIONS) if (re.test(value)) return label;
+  const bold = value.match(/\*\*([^*]{3,80})\*\*/);
+  let out = (bold?.[1] ?? value).replace(/\*+/g, "").replace(/\s*\((?:try|call|send|the|this)[^)]*\)/gi, "").trim();
+  out = out.split(/\n|(?<=\.)\s/)[0].trim();
+  return out ? out.slice(0, 160) : null;
 }
