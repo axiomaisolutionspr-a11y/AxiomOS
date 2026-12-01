@@ -1,0 +1,80 @@
+/* Axira Asiste — panel lateral. Estilo propio (cristal oscuro + cian AxiomAI) para verse igual en modo 3D y sobrio. */
+.asiste-backdrop{position:fixed;inset:0;z-index:80;background:rgba(2,8,20,.55);backdrop-filter:blur(3px);display:flex;justify-content:flex-end}
+.asiste-panel{width:min(560px,100vw);height:100%;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(180deg,#071529 0%,#0a1d38 100%);color:#e6eefb;border-left:1px solid #1f3d66;box-shadow:-18px 0 50px rgba(0,0,0,.45);padding:22px 22px 60px;font-size:15px;line-height:1.5;outline:none;animation:asiste-in .22s ease-out}
+@keyframes asiste-in{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.asiste-panel{animation:none}}
+.asiste-panel h2,.asiste-panel h3{color:#fff;margin:0}
+.asiste-panel h2{font-size:20px;line-height:1.3;margin:4px 0 6px}
+.asiste-panel h3{font-size:14px;letter-spacing:.3px;margin:16px 0 6px;color:#9fd8ff}
+.asiste-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;position:sticky;top:-22px;background:#071529;padding:22px 0 12px;margin-top:-22px;z-index:2;border-bottom:1px solid #18355c}
+.asiste-kicker{font-size:11px;letter-spacing:2px;font-weight:700;color:#4fd1ff}
+.asiste-private{margin:0;font-size:12.5px;color:#9db1cf}
+.asiste-close{flex-shrink:0;width:44px;height:44px;border-radius:12px;border:1px solid #2a4a75;background:#0d2546;color:#fff;font-size:24px;line-height:1}
+.asiste-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
+.asiste-tabs button{border:1px solid #2a4a75;background:#0d2546;color:#c8d7ee;border-radius:10px;min-height:42px;padding:8px 12px;font-size:14px;font-weight:600}
+.asiste-tabs button.active{background:#1464ed;border-color:#1464ed;color:#fff}
+.asiste-usage{font-size:12px;color:#8ea6c9;margin:10px 0 0}
+.asiste-notice:not(:empty){margin:12px 0;padding:10px 14px;border-left:3px solid #4fd1ff;background:#0d2546;border-radius:8px;color:#dff4ff}
+.asiste-section{margin-top:10px}
+.asiste-help{font-size:13px;color:#9db1cf;margin:6px 0 12px}
+.asiste-panel .simple-button{min-height:44px;padding:9px 14px;font-size:14px}
+.asiste-panel .simple-button.secondary{background:#0d2546;color:#d7e6fb;border-color:#2a4a75}
+.asiste-panel .simple-button.secondary:hover:not(:disabled){background:#123160}
+.asiste-panel .simple-button.danger-outline{background:transparent;color:#ff9b9b;border:1px solid #7a3340}
+.asiste-ask{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.asiste-ask label{font-weight:600;font-size:14px;display:flex;flex-direction:column;gap:6px}
+.asiste-panel textarea,.asiste-panel input:not([type=checkbox]):not([type=radio]),.asiste-panel select{width:100%;background:#050f20;color:#fff;border:1px solid #2a4a75;border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px}
+.asiste-panel textarea{resize:vertical}
+.asiste-modes{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+.asiste-modes label{flex-direction:row;align-items:center;font-weight:600;gap:6px}
+.asiste-modes small{color:#8ea6c9;font-weight:400}
+.asiste-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.asiste-chips button,.asiste-rewrite button{border:1px solid #23446f;background:#0b2141;color:#bfe7ff;border-radius:999px;padding:7px 12px;font-size:13px;min-height:36px}
+.asiste-chips button:hover:not(:disabled),.asiste-rewrite button:hover:not(:disabled){border-color:#4fd1ff}
+.asiste-select{border:1px solid #1f3d66;border-radius:12px;padding:6px 12px;margin:10px 0;background:#081a33}
+.asiste-select summary{cursor:pointer;min-height:40px;padding:8px 0;font-size:14px;color:#9fd8ff}
+.asiste-select ul{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+.asiste-select li label{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:6px 0;border-bottom:1px solid #13294a}
+.asiste-select .in{color:#9be7c4;font-weight:700;white-space:nowrap}.asiste-select .out{color:#9fc4ff;font-weight:700;white-space:nowrap}
+.asiste-answer{border:1px solid #1f3d66;background:#0a1f3c;border-radius:14px;padding:14px 16px;margin:14px 0}
+.asiste-answer>header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:#9db1cf}
+.asiste-answer q{font-style:italic}
+.asiste-summary{font-size:15.5px;color:#fff;margin:10px 0}
+.asiste-answer ul,.asiste-answer ol{margin:4px 0;padding-left:20px}
+.asiste-answer li{margin:4px 0}
+.asiste-facts li{list-style:"✓  "}
+.asiste-ref{margin-left:6px;border:1px solid #2f5d93;background:#0f2a50;color:#9fd8ff;border-radius:6px;font-size:11px;padding:1px 6px}
+.asiste-unverified{border-left:3px solid #f5b94a;padding-left:10px;margin-top:10px}
+.asiste-unverified h3{color:#ffd27a}
+.asiste-warn{border-left:3px solid #ff6b6b;padding:6px 10px;margin:10px 0;background:#2a1020;border-radius:6px;color:#ffd5d5}
+.asiste-warn h3{color:#ffb4b4;margin-top:0}
+.asiste-prio{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;border-radius:999px;padding:2px 9px;text-transform:uppercase}
+.prio-critica.asiste-prio{background:#ff4d5e;color:#fff}.prio-alta.asiste-prio{background:#ff9f2e;color:#1a0d00}
+.prio-media.asiste-prio{background:#2f80ff;color:#fff}.prio-baja.asiste-prio{background:#3b4e6b;color:#dce6f5}
+.asiste-review{border:1px solid #33507a;border-radius:12px;padding:10px 12px;margin:10px 0;background:#081a33}
+.asiste-review dl,.asiste-confirm dl{margin:6px 0;display:grid;grid-template-columns:minmax(110px,36%) 1fr;gap:6px 10px;font-size:14px}
+.asiste-review dt,.asiste-confirm dt{color:#9db1cf}.asiste-review dd,.asiste-confirm dd{margin:0}
+.asiste-draft{border:1px dashed #3a6aa5;border-radius:12px;padding:10px 12px;margin:10px 0;background:#071a34}
+.asiste-draft p{white-space:pre-wrap;margin:6px 0 10px}
+.asiste-editor,.asiste-confirm{position:sticky;bottom:-60px;margin:16px -22px -60px;padding:16px 22px 28px;background:#0b2346;border-top:2px solid #4fd1ff;box-shadow:0 -12px 30px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:10px;z-index:3}
+.asiste-editor small{color:#9db1cf}
+.asiste-editor>label{display:flex;gap:8px;align-items:center;font-size:14px}
+.asiste-rewrite{display:flex;flex-wrap:wrap;gap:6px}
+.asiste-confirm pre{white-space:pre-wrap;font-family:inherit;margin:0;background:#050f20;border:1px solid #2a4a75;border-radius:8px;padding:8px 10px}
+.asiste-cases{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}
+.asiste-cases li{border:1px solid #1f3d66;border-left-width:4px;border-radius:12px;padding:12px 14px;background:#0a1f3c;display:flex;flex-direction:column;gap:4px}
+.asiste-cases li.prio-critica{border-left-color:#ff4d5e}.asiste-cases li.prio-alta{border-left-color:#ff9f2e}.asiste-cases li.prio-media{border-left-color:#2f80ff}
+.asiste-cases p{margin:0}.asiste-cases blockquote{margin:2px 0;padding-left:10px;border-left:2px solid #2f5d93;color:#bcd0ec;font-size:14px}
+.asiste-action{font-size:13.5px;color:#9be7c4}
+.asiste-cases .simple-button{align-self:flex-start;margin-top:6px}
+.asiste-history{margin-top:18px;border-top:1px solid #18355c}
+.asiste-history summary{cursor:pointer;min-height:44px;padding:10px 0;color:#9fd8ff}
+.asiste-history ul{list-style:none;padding:0}.asiste-history li{padding:8px 0;border-bottom:1px solid #13294a}.asiste-history p{margin:2px 0;color:#bcd0ec;font-size:14px}
+/* Entradas dentro del CRM */
+.asiste-entry{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-radius:20px;padding:20px 24px;margin:0 0 22px;background:linear-gradient(120deg,#0a1d3a,#102f5c);color:#fff;border:1px solid #2a5b9a}
+.asiste-entry span{font-size:11px;letter-spacing:2px;color:#4fd1ff;font-weight:700}.asiste-entry h2{margin:4px 0;font-size:21px;color:#fff}.asiste-entry p{margin:0;color:#c3d4ec;font-size:14px;max-width:440px}
+.simple-button.asiste-open{background:linear-gradient(120deg,#0e5bd8,#11a3d8);color:#fff;border-color:transparent}
+.asiste-msg-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.asiste-msg-actions button{border:1px solid #9bb7e0;background:transparent;color:#2c5f9e;border-radius:999px;font-size:12px;padding:4px 10px;min-height:32px}
+.crm-workspace.fx .asiste-msg-actions button{border-color:#2f5d93;color:#9fd8ff}
+@media(max-width:600px){.asiste-panel{width:100vw;padding:16px 14px 60px;border-left:0}.asiste-head{top:-16px;padding-top:16px;margin-top:-16px}.asiste-editor,.asiste-confirm{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}.asiste-review dl,.asiste-confirm dl{grid-template-columns:1fr}.asiste-entry{padding:18px}}
