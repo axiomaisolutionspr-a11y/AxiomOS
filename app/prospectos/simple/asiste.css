@@ -81,3 +81,6 @@
 
 /* El efecto 3D del CRM no aplica dentro del panel: las tarjetas se salían del borde. */
 .asiste-panel [data-fx-card]{transform:none!important}
+/* Los avisos ("Borrador guardado", "Corrección guardada"…) quedan visibles aunque estés más abajo en el panel. */
+.asiste-panel>.asiste-notice:not(:empty){position:sticky;top:64px;z-index:2;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.asiste-editor .asiste-notice:not(:empty){margin:0 0 10px}

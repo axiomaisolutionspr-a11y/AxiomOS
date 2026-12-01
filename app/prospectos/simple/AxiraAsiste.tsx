@@ -63,22 +63,35 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, [busy, onClose]);
 
-  async function ask(text: string, task: "consulta" | "revision" = "consulta", modeOverride?: "consulta" | "redaccion") {
+  async function ask(text: string, task: "consulta" | "revision" = "consulta", modeOverride?: "consulta" | "redaccion", opts: { reveal?: boolean } = {}) {
     const q = text.trim();
-    if (!q || busy) return;
-    if (demo) { setNotice("En el demo Axira Asiste no consulta la inteligencia artificial. Ábrelo en el CRM real."); return; }
+    if (!q || busy) return null;
+    if (demo) { setNotice("En el demo Axira Asiste no consulta la inteligencia artificial. Ábrelo en el CRM real."); return null; }
     setBusy(true); setNotice("");
     try {
       const r = isClient && prospectId
         ? await askAxira({ prospectId, question: q, mode: modeOverride ?? askMode, selectedIds: selected, task })
         : await askBusiness(q);
-      if (!r.ok) { setNotice(r.error); return; }
+      if (!r.ok) { setNotice(r.error); return null; }
       setAnswers(a => [{ question: q, advice: r.advice, refs: r.refs, consultationId: r.consultationId, cached: r.cached, injection: r.injection }, ...a]);
       if (r.warning) setNotice(r.warning);
       setQuestion("");
       setUsage(u => (u && !r.cached ? { ...u, used: u.used + 1 } : u));
-    } catch { setNotice("No se pudo completar la consulta. Intenta otra vez."); }
+      // En el celular la respuesta quedaba debajo de las sugerencias y no se veía.
+      if (opts.reveal !== false) requestAnimationFrame(() => panelRef.current?.querySelector(".asiste-answer")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      return r;
+    } catch { setNotice("No se pudo completar la consulta. Intenta otra vez."); return null; }
     finally { setBusy(false); }
+  }
+
+  // "Más corta", "Más humana", etc.: el texto nuevo reemplaza el del editor (antes quedaba escondido detrás).
+  async function rewrite(instruction: string) {
+    if (!editing) return;
+    const r = await ask(instruction, "consulta", "redaccion", { reveal: false });
+    const text = r?.advice.borradores?.[0]?.texto?.trim();
+    if (!r || !text) { if (r) setNotice("Axira no propuso otro texto. Puedes editarlo a mano."); return; }
+    setEditing(e => (e ? { ...e, text: text.slice(0, 1000), consultationId: r.consultationId } : e));
+    setNotice("Texto actualizado en el editor. Revísalo antes de enviarlo.");
   }
 
   async function saveDraft(): Promise<string | null> {
@@ -146,7 +159,8 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
       </nav>}
 
       {usage && <p className="asiste-usage">{usage.enabled ? `Consultas este mes: ${usage.used} de ${usage.limit || "∞"}` : "Módulo desactivado"}</p>}
-      <div className="asiste-notice" role="status" aria-live="polite">{notice}</div>
+      {/* Con el editor abierto el aviso se muestra dentro del editor, que tapa la parte de arriba en el celular. */}
+      {!(editing && !preview) && <div className="asiste-notice" role="status" aria-live="polite">{notice}</div>}
 
       {!isClient && tab === "centro" && <section className="asiste-section" aria-label="Casos que necesitan atención">
         <p className="asiste-help">Detectado automáticamente con reglas (sin costo de IA). Toca un caso para abrir el cliente y consultarlo con Axira.</p>
@@ -217,11 +231,12 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
 
       {editing && !preview && <div className="asiste-editor" role="group" aria-label="Editar respuesta">
         <h3>Respuesta para {contact?.name}</h3>
+        <div className="asiste-notice" role="status" aria-live="polite">{notice}</div>
         <textarea rows={6} maxLength={1000} value={editing.text} onChange={e => setEditing({ ...editing, text: e.target.value })} aria-label="Texto de la respuesta" />
         <small>{editing.text.length}/1000 · Puedes editarla libremente. Cualquier cambio exige volver a autorizar.</small>
         <div className="asiste-rewrite">{REWRITE.map(([label, instr]) => <button key={label} type="button" disabled={busy}
-          onClick={() => void ask(`${instr}:\n"""${editing.text}"""`, "consulta", "redaccion")}>{label}</button>)}
-          <button type="button" disabled={busy} onClick={() => void ask("Regenera la respuesta para el cliente con otra redacción.", "consulta", "redaccion")}>Regenerar</button></div>
+          onClick={() => void rewrite(`${instr}:\n"""${editing.text}"""`)}>{label}</button>)}
+          <button type="button" disabled={busy} onClick={() => void rewrite("Regenera la respuesta para el cliente con otra redacción.")}>Regenerar</button></div>
         <div className="simple-actions">
           <button type="button" className="simple-button primary" disabled={busy || !editing.text.trim()} onClick={() => void openPreview()}>Revisar y enviar…</button>
           <button type="button" className="simple-button secondary" disabled={busy || !editing.text.trim()} onClick={async () => { setBusy(true); const id = await saveDraft(); setBusy(false); if (id) setNotice("Borrador guardado. No se envió nada."); }}>Guardar borrador</button>

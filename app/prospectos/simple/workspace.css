@@ -22,3 +22,14 @@ body:has(.crm-workspace) .axiom-robotics-portal{display:none!important}
 
 .simple-inbox-link{display:flex;justify-content:flex-end;margin:0 0 12px}
 @media(max-width:680px){.simple-inbox-link .simple-button{width:100%}}
+/* Tema claro: las tarjetas oscuras (Resumen y Axira Asiste) reciben fondo blanco del tema; el texto debe ser oscuro. */
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-command,.fx[data-fx-theme="claro"][data-fx-mode] .asiste-entry{background:linear-gradient(135deg,#fff 0%,#eef5ff 100%)!important;color:#0f172a!important;border:1px solid #cfe0f7}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-command::after{border-color:rgba(37,99,235,.14);box-shadow:0 0 0 35px rgba(37,99,235,.03),0 0 0 70px rgba(37,99,235,.02)}
+.fx[data-fx-theme="claro"][data-fx-mode] :is(.crm-command-copy>span,.asiste-entry span){color:#0369a1!important}
+.fx[data-fx-theme="claro"][data-fx-mode] :is(.crm-command-copy h2,.asiste-entry h2){color:#0f172a!important}
+.fx[data-fx-theme="claro"][data-fx-mode] :is(.crm-command-copy p,.asiste-entry p){color:#475569!important}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-metrics button{color:#0f172a;background:rgba(255,255,255,.85);border-color:#cfe0f7}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-metrics svg{color:#0369a1}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-metrics span,.fx[data-fx-theme="claro"][data-fx-mode] .crm-pipeline{color:#475569}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-pipeline>div{background:#dbe7f7}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-pipeline strong{color:#0f172a}
