@@ -6,13 +6,15 @@
 @keyframes axl-in{from{opacity:0;transform:translateY(24px) scale(.94)}to{opacity:1;transform:none}}
 
 .axl-stage{--axl-level:0;position:relative;height:min(300px,34vh);flex:none;overflow:hidden;background:#06122b;isolation:isolate}
-.axl-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;
-  transform:scale(calc(1.04 + var(--axl-level) * .018));transform-origin:50% 30%;animation:axl-breathe 6s ease-in-out infinite;
+.axl-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;
+  transform:scale(calc(1.02 + var(--axl-level) * .006));transform-origin:50% 30%;animation:axl-breathe 6s ease-in-out infinite;
   filter:saturate(1.05) contrast(1.03)}
 @keyframes axl-breathe{0%,100%{translate:0 0}50%{translate:0 -3px}}
+.axl-video{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;opacity:0;transition:opacity .35s ease;pointer-events:none}
+.axl[data-state="speaking"] .axl-video{opacity:1}
 .axl-holo{position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;
   background:radial-gradient(120% 70% at 50% 110%,rgba(30,140,255,.55),transparent 60%),linear-gradient(180deg,rgba(40,120,255,.10),rgba(4,10,26,.0) 40%,rgba(4,10,26,.0) 60%,rgba(20,90,220,.25))}
-.axl-scan{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.18;
+.axl-scan{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.10;
   background:repeating-linear-gradient(0deg,rgba(140,220,255,.35) 0 1px,transparent 1px 4px);animation:axl-scan 7s linear infinite}
 @keyframes axl-scan{to{background-position:0 120px}}
 .axl-ring{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:0;
@@ -64,7 +66,7 @@
 @media (max-width:560px){
   .axl{left:8px;right:8px;bottom:8px;width:auto;max-height:60dvh}
   .axl-stage{height:min(26dvh,220px)}
-  .axl-photo{object-position:50% 8%}
+  .axl-photo,.axl-video{object-position:50% 10%}
   .axl-log{max-height:22dvh}
 }
 @media (prefers-reduced-motion:reduce){.axl,.axl-photo,.axl-scan,.axl-live i{animation:none}}
