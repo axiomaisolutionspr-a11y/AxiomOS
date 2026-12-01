@@ -107,3 +107,6 @@
 .crm-workspace.fx button.axira-switch[role="switch"] { background: #475569 !important; border: 1px solid #64748b !important; box-shadow: none !important; }
 .crm-workspace.fx button.axira-switch[role="switch"][aria-checked="true"] { background: #16a34a !important; border-color: #22c55e !important; box-shadow: 0 0 14px -3px rgb(34 197 94 / 0.9) !important; }
 .crm-workspace.fx button.axira-switch[role="switch"]:active { transform: none; }
+.simple-template { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgb(127 150 190 / .25); }
+.simple-template h3 { margin: 0 0 6px; font-size: 15px; }
+.simple-template p { margin: 0 0 8px; }
