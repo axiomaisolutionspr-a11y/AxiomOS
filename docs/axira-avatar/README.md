@@ -1,0 +1,53 @@
+# Axira Avatar Engine
+
+Motor propio de AxiomAI para que un avatar con cara real hable con la boca sincronizada a su voz, sin deformar la cara, a costo $0 por minuto.
+
+- **Producto:** módulo reutilizable para el CRM, la página web o la app de cualquier cliente (multi-avatar).
+- **Estado:** versión 2 (reemplaza el motor de PR #146). Se prueba en Preview antes de publicarlo.
+- **Costo de operación:** $0. Todo corre en el navegador del usuario (canvas 2D y la voz del propio navegador).
+
+## Cómo funciona en una línea
+Texto → **fonética con coarticulación** (keyframes de forma de boca) → **reloj de sincronía** (se alinea con la voz en cada frase y cada palabra) → **render** (foto fija + parche de labios y mandíbula mezclado suavemente; la nariz y los ojos nunca se redibujan).
+
+## Dónde está cada cosa
+| Pieza | Archivo |
+|---|---|
+| Contratos (interfaces) | `app/lib/avatar-engine/types.ts` |
+| Fonética ES/EN → keyframes | `app/lib/avatar-engine/phonetics.mjs` |
+| Reloj de sincronía | `app/lib/avatar-engine/lipsync-player.ts` |
+| Render (foto + visemas) | `app/lib/avatar-engine/photo-renderer.ts` |
+| Voz del navegador | `app/lib/avatar-engine/browser-voice.ts` |
+| Configuración y calibración | `app/lib/avatar-engine/config.ts` |
+| Componente React | `app/components/avatar/AvatarCanvas.tsx` |
+| Panel de calibración interno | `/prospectos/avatar` (protegido con el PIN del CRM) |
+| Paquete del avatar Axira | `public/avatars/axira/` (`manifest.json` + imágenes) |
+| Constructor de avatares | `tools/avatar-builder/build_face.py` |
+| Pruebas | `tests/avatar-phonetics.test.mjs` y el script de QA descrito en `TEST_RESULTS.md` |
+
+## Usarlo en otro producto
+```tsx
+import AvatarCanvas, { type AvatarHandle } from "@/app/components/avatar/AvatarCanvas";
+import { BrowserVoice } from "@/app/lib/avatar-engine/browser-voice";
+
+const face = useRef<AvatarHandle>(null);
+const voice = new BrowserVoice();
+voice.speak(texto, { lang: "es", rate: 1, chunkChars: 110 }, {
+  onChunkStart: c => { face.current?.setVoice(voice.voiceName); face.current?.start(c, "es", 1); },
+  onBoundary: i => face.current?.boundary(i),
+  onChunkEnd: () => face.current?.end(),
+  onDone: () => face.current?.stop(),
+});
+<AvatarCanvas ref={face} dir="/avatars/axira/" alt="Axira" />
+```
+Para otro avatar: crear su carpeta `public/avatars/<id>/` con el constructor (ver `FACIAL_LANDMARKS.md`) y pasar `dir="/avatars/<id>/"`.
+
+## Documentos
+- [ARCHITECTURE.md](ARCHITECTURE.md): capas y contratos.
+- [RESEARCH.md](RESEARCH.md): auditoría, causas raíz y tecnologías evaluadas.
+- [LIP_SYNC_ENGINE.md](LIP_SYNC_ENGINE.md): fonética, coarticulación y reloj.
+- [FACIAL_LANDMARKS.md](FACIAL_LANDMARKS.md): cómo se construye un avatar sin deformar la nariz.
+- [CALIBRATION.md](CALIBRATION.md): panel interno y parámetros.
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md): problemas comunes.
+- [TEST_RESULTS.md](TEST_RESULTS.md): mediciones reales.
+- [LICENSES.md](LICENSES.md): licencias y derechos de imagen.
+- [CHANGELOG.md](CHANGELOG.md): historial y cómo revertir.

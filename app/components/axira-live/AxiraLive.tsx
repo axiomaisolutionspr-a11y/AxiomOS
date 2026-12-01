@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
-import AxiraFace, { AXIRA_FACE, type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
+import AvatarCanvas, { AXIRA_AVATAR, type AvatarHandle } from "../avatar/AvatarCanvas";
+import { BrowserVoice } from "../../lib/avatar-engine/browser-voice";
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -46,20 +46,8 @@ export function unlockSpeech() {
   } catch { /* ignore */ }
 }
 
-function chunks(text: string) {
-  const sentences = text.match(/[^.!?…]+[.!?…]*\s*/g) || [text];
-  const out: string[] = [];
-  let cur = "";
-  for (const s of sentences) {
-    if ((cur + s).length > 180 && cur) { out.push(cur.trim()); cur = ""; }
-    cur += s;
-  }
-  if (cur.trim()) out.push(cur.trim());
-  return out;
-}
-
-export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = AXIRA_FACE }: {
-  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; face?: FaceSet;
+export default function AxiraLive({ open, onClose, ask, greeting, subtitle, avatar = AXIRA_AVATAR }: {
+  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; avatar?: string;
 }) {
   const [lang, setLang] = useState<"es" | "en">("es");
   const [state, setState] = useState<State>("idle");
@@ -77,7 +65,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const t = COPY[lang];
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const faceRef = useRef<AxiraFaceHandle | null>(null);
+  const faceRef = useRef<AvatarHandle | null>(null);
+  const voiceRef = useRef<BrowserVoice | null>(null);
   const mouthRef = useRef(0);
   const logRef = useRef<HTMLDivElement | null>(null);
   const recRef = useRef<Recognition | null>(null);
@@ -117,7 +106,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const stopSpeaking = useCallback(() => {
     speakingRef.current = false;
     faceRef.current?.stop();
-    try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+    voiceRef.current?.cancel();
   }, []);
 
   const stopListening = useCallback(() => {
@@ -129,31 +118,27 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const listenRef = useRef<() => void>(() => {});
 
   const speak = useCallback((text: string) => {
-    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    const clean = speakableText(text);
     const done = () => {
       speakingRef.current = false;
+      faceRef.current?.stop();
       if (!openRef.current) return;
       setState("idle");
       if (handsFree && viaVoiceRef.current && canListen) setTimeout(() => { if (openRef.current && stateRef.current === "idle") listenRef.current(); }, 350);
     };
-    if (muted || !synth || !clean) { done(); return; }
+    const voice = (voiceRef.current ||= new BrowserVoice());
+    if (muted || !voice.supported() || !text.trim()) { done(); return; }
     stopSpeaking();
-    const voice = pickVoice(synth.getVoices(), lang) as SpeechSynthesisVoice | null;
-    const parts = chunks(clean);
+    const p = faceRef.current?.params();
+    const rate = p?.speechRate ?? 1;
     speakingRef.current = true;
     setState("speaking");
-    parts.forEach((part, i) => {
-      const u = new SpeechSynthesisUtterance(part);
-      u.lang = voice?.lang || (lang === "en" ? "en-US" : "es-US");
-      if (voice) u.voice = voice;
-      u.rate = 1.02; u.pitch = 1.05;
-      // Lip sync: the mouth follows the text of this sentence and re-aligns on every word the voice reaches.
-      u.onstart = () => faceRef.current?.start(part, lang, u.rate);
-      u.onboundary = (e) => { if (!e.name || e.name === "word") faceRef.current?.boundary(e.charIndex); };
-      const finish = () => { faceRef.current?.end(); if (i === parts.length - 1) done(); };
-      u.onend = finish; u.onerror = finish;
-      try { synth.speak(u); } catch { finish(); }
+    // The voice engine reports when each short chunk starts, every word it reaches and when it ends;
+    // the avatar's lip-sync clock follows those events (see docs/axira-avatar/LIP_SYNC_ENGINE.md).
+    voice.speak(text, { lang, rate, chunkChars: p?.chunkChars ?? 110 }, {
+      onChunkStart: (chunk) => { faceRef.current?.setVoice(voice.voiceName); faceRef.current?.start(chunk, lang, rate); },
+      onBoundary: (i) => faceRef.current?.boundary(i),
+      onChunkEnd: () => faceRef.current?.end(),
+      onDone: done,
     });
   }, [lang, muted, handsFree, canListen, stopSpeaking]);
 
@@ -237,7 +222,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   return (
     <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
       <div className="axl-stage" ref={stageRef}>
-        <AxiraFace ref={faceRef} face={face} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
+        <AvatarCanvas ref={faceRef} dir={avatar} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />
         <span className="axl-scan" aria-hidden="true" />
