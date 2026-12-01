@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { axiraReplyEnabled } from "../../lib/axira-channels.mjs";
 import { getMessengerPageToken } from "../../lib/messenger-page-token.mjs";
+import { messengerProfileName } from "../../lib/messenger-profile.mjs";
 import {
   after,
   NextRequest,
@@ -412,6 +413,13 @@ async function registerSocialProspect(
     .slice(0, 6000);
 
   const sql = neon(databaseUrl);
+  const genericName = `Prospecto de ${source}`;
+  let realName: string | null = null;
+  if (message.channel === "messenger") {
+    const { token } = await getMessengerPageToken(sql).catch(() => ({ token: null }));
+    realName = await messengerProfileName(message.senderId, token);
+    if (!realName) console.info("META_PROFILE_NAME_UNAVAILABLE", { channel: message.channel });
+  }
 
   await sql`
     INSERT INTO prospects (
@@ -429,7 +437,7 @@ async function registerSocialProspect(
     )
     VALUES (
       ${prospectKey},
-      ${`Prospecto de ${source}`},
+      ${realName || genericName},
       ${null},
       ${null},
       ${"Nuevo"},
@@ -450,6 +458,13 @@ async function registerSocialProspect(
           ELSE prospects.crm_notes
             || E'\n\n'
             || EXCLUDED.crm_notes
+        END,
+      caller_name =
+        CASE
+          WHEN ${realName}::text IS NOT NULL
+            AND (prospects.caller_name IS NULL OR prospects.caller_name LIKE 'Prospecto de %')
+          THEN ${realName}::text
+          ELSE prospects.caller_name
         END,
       last_seen_at = NOW(),
       updated_at = NOW()
