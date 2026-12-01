@@ -57,8 +57,11 @@ function chunks(text: string) {
   return out;
 }
 
-export default function AxiraLive({ open, onClose, ask, greeting, subtitle, avatar = "/images/axira-avatar.webp" }: {
-  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; avatar?: string;
+export type AxiraMedia = { idle: string; talk?: { mp4: string; webm?: string } };
+export const AXIRA_MEDIA: AxiraMedia = { idle: "/axira/axira-idle.jpg", talk: { mp4: "/axira/axira-talk.mp4", webm: "/axira/axira-talk.webm" } };
+
+export default function AxiraLive({ open, onClose, ask, greeting, subtitle, media = AXIRA_MEDIA }: {
+  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; media?: AxiraMedia;
 }) {
   const [lang, setLang] = useState<"es" | "en">("es");
   const [state, setState] = useState<State>("idle");
@@ -76,6 +79,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, avat
   const t = COPY[lang];
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoOk, setVideoOk] = useState(true);
   const logRef = useRef<HTMLDivElement | null>(null);
   const recRef = useRef<Recognition | null>(null);
   const levelRef = useRef(0);
@@ -108,6 +113,14 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, avat
     const synth = window.speechSynthesis;
     if (synth) { synth.getVoices(); synth.onvoiceschanged = () => synth.getVoices(); }
   }, []);
+
+  // Real video of Axira talking while she speaks; still frame otherwise.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !open) return;
+    if (state === "speaking") { v.play().catch(() => { /* autoplay blocked or interrupted: the still frame stays */ }); }
+    else { v.pause(); }
+  }, [state, open]);
 
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" }); }, [turns, interim]);
 
@@ -231,7 +244,13 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, avat
     <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
       <div className="axl-stage" ref={stageRef}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="axl-photo" src={avatar} alt="Axira, asistente virtual de AxiomAI" />
+        <img className="axl-photo" src={media.idle} alt="Axira, asistente virtual de AxiomAI" />
+        {media.talk && videoOk && (
+          <video ref={videoRef} className="axl-video" muted loop playsInline preload="auto" poster={media.idle} aria-hidden="true" onError={() => setVideoOk(false)}>
+            {media.talk.webm && <source src={media.talk.webm} type="video/webm" />}
+            <source src={media.talk.mp4} type="video/mp4" onError={() => setVideoOk(false)} />
+          </video>
+        )}
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />
         <span className="axl-scan" aria-hidden="true" />
