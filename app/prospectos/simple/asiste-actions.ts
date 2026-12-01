@@ -43,6 +43,14 @@ function db(): Q | null {
   return (text, params = []) => sql.query(text, params) as Promise<Row[]>;
 }
 
+/** Mismo nombre que muestra el CRM: si no hay nombre real, usa el de perfil de WhatsApp (sin verificar). */
+function displayName(rawName: unknown, notes: unknown) {
+  const name = cleanCallerName(rawName) || "";
+  if (name && name !== "Contacto de WhatsApp" && name !== "Contacto sin identificar") return name;
+  const profile = String(notes ?? "").match(/Nombre de perfil\s*\(sin verificar\):\s*([^\n\r]+)/i)?.[1]?.trim();
+  return profile ? `${profile.slice(0, 80)} (sin verificar)` : name || "Contacto sin identificar";
+}
+
 const fail = (error: string) => ({ ok: false as const, error });
 const NOT_INSTALLED = "Axira Asiste todavía no está instalado en esta base de datos.";
 const isMissing = (e: unknown) => /axira_asiste|does not exist/i.test(e instanceof Error ? e.message : String(e));
@@ -74,7 +82,7 @@ async function loadContact(q: Q, id: string) {
   ];
   const lastUser = wa.find(w => w.role === "user")?.created_at ?? null;
   return {
-    contact: { id: p.id, name: cleanCallerName(p.caller_name) || "Contacto sin identificar", company: cleanCompany(p.caller_company) || "",
+    contact: { id: p.id, name: displayName(p.caller_name, p.crm_notes), company: cleanCompany(p.caller_company) || "",
       stage: STAGES.includes(p.crm_stage) ? p.crm_stage : "Nuevo", assignee: p.assigned_to || "", followUpAt: p.follow_up_at ? new Date(p.follow_up_at).toISOString() : null,
       notes: cleanNotes(String(p.crm_notes || "")), phone: p.caller_phone || "" },
     messages,
@@ -141,7 +149,7 @@ export async function askAxira(input: { prospectId: string; question: string; mo
 /** Carga liviana de todos los clientes para el Centro de Atención (sin IA, sin costo). */
 async function loadAll(q: Q) {
   const [prospects, wa, calls] = await Promise.all([
-    q(`SELECT id::text AS id, caller_name, caller_phone, prospect_key, crm_stage, follow_up_at FROM prospects ORDER BY last_seen_at DESC LIMIT 200`),
+    q(`SELECT id::text AS id, caller_name, caller_phone, prospect_key, crm_stage, follow_up_at, crm_notes FROM prospects ORDER BY last_seen_at DESC LIMIT 200`),
     q(`SELECT id::text AS id, phone, role, message, created_at FROM whatsapp_messages ORDER BY created_at DESC, id DESC LIMIT 2000`),
     q(`SELECT id::text AS id, prospect_id::text AS prospect_id, created_at, call_summary, call_reason FROM call_leads WHERE prospect_id IS NOT NULL ORDER BY created_at DESC LIMIT 1000`),
   ]);
@@ -151,7 +159,7 @@ async function loadAll(q: Q) {
       ...(key ? wa.filter(w => phoneKey(String(w.phone)) === key) : []).map(w => ({ id: `wa-${w.id}`, text: String(w.message ?? ""), at: new Date(w.created_at).toISOString(), channel: "WhatsApp" as Channel, incoming: w.role === "user" })),
       ...calls.filter(c => c.prospect_id === p.id).map(c => ({ id: `call-${c.id}`, text: String(c.call_summary || c.call_reason || "Llamada"), at: new Date(c.created_at).toISOString(), channel: "Llamada" as Channel, incoming: true })),
     ];
-    return { id: p.id, name: cleanCallerName(p.caller_name) || "Contacto sin identificar", stage: STAGES.includes(p.crm_stage) ? p.crm_stage : "Nuevo",
+    return { id: p.id, name: displayName(p.caller_name, p.crm_notes), stage: STAGES.includes(p.crm_stage) ? p.crm_stage : "Nuevo",
       followUpAt: p.follow_up_at ? new Date(p.follow_up_at).toISOString() : null, messages };
   });
 }
