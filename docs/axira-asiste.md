@@ -28,6 +28,20 @@ Estado: **en QA (rama `feat/axira-asiste-20261201`)**. No está certificado. Pro
 - Caché de 30 minutos: la misma pregunta con el mismo contexto no se cobra dos veces.
 - Una consulta típica usa unos 3,000 a 8,000 tokens de entrada y menos de 1,500 de salida.
 
+## Relación con la rama anterior (23-nov)
+Las ramas `feature/axira-asiste-copilot-qa-20261123` y `feature/axira-asiste-demo-comercial-qa-20261123` tenían un prototipo de QA. Funcionaba solo con datos escritos a mano o del demo, sin base de datos y sin envíos, y nunca se fusionó. Este módulo lo reemplaza y conserva sus principios:
+- Axira Asiste (equipo) y Axira Agente (clientes) están separados.
+- Esquema JSON estricto y `store:false`.
+- Falla cerrado si falta la configuración.
+- Opción de una clave de IA exclusiva (`AXIRA_ASISTE_OPENAI_API_KEY`) con límite de gasto propio.
+
+Lo que el prototipo dejaba pendiente se resolvió así:
+- Aislamiento por empresa con `tenant_id`.
+- Lectura del historial solo desde el servidor.
+- Protección de datos sensibles.
+- Aprobación registrada.
+- Cuota y auditoría.
+
 ## Activarlo en otra empresa (plug & play)
 1. Aplicar `database/migrations/20261201_axira_asiste.sql` en su base de datos (aditivo).
 2. Definir `AXIOMOS_TENANT_ID` (por ejemplo `miautopart`) y, si se quiere, `AXIRA_ASISTE_MODEL`.

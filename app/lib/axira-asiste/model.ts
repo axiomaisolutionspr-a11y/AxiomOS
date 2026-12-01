@@ -25,7 +25,8 @@ function outputText(data: OpenAIOutput) {
 
 export async function askModel(instructions: string, context: string, question: string, refs: Record<string, string>): Promise<ModelResult> {
   const model = process.env.AXIRA_ASISTE_MODEL || process.env.OPENAI_MODEL || "gpt-5.6-luna";
-  const apiKey = process.env.OPENAI_API_KEY;
+  // Si existe una clave exclusiva para Axira Asiste (recomendado: con límite de gasto propio), se usa esa.
+  const apiKey = process.env.AXIRA_ASISTE_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
   if (!apiKey) return { ok: false, error: "La conexión de inteligencia artificial no está configurada en este ambiente.", model, inputTokens: 0, outputTokens: 0 };
   let response: Response;
   try {
