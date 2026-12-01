@@ -28,7 +28,7 @@ export default function AxiraLiveWeb() {
       {!open && (
         <button type="button" className="axl-launch" onClick={() => { unlockSpeech(); setOpen(true); }} aria-label="Habla con Axira, asistente virtual">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/axira/axira-idle.jpg" alt="" />
+          <img src="/axira/face/base.jpg" alt="" />
           <span>Habla con Axira<small>Asistente virtual · voz</small></span>
         </button>
       )}

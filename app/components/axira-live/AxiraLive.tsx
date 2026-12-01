@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
+import AxiraFace, { AXIRA_FACE, type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -57,11 +58,8 @@ function chunks(text: string) {
   return out;
 }
 
-export type AxiraMedia = { idle: string; talk?: { mp4: string; webm?: string } };
-export const AXIRA_MEDIA: AxiraMedia = { idle: "/axira/axira-idle.jpg", talk: { mp4: "/axira/axira-talk.mp4", webm: "/axira/axira-talk.webm" } };
-
-export default function AxiraLive({ open, onClose, ask, greeting, subtitle, media = AXIRA_MEDIA }: {
-  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; media?: AxiraMedia;
+export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = AXIRA_FACE }: {
+  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; face?: FaceSet;
 }) {
   const [lang, setLang] = useState<"es" | "en">("es");
   const [state, setState] = useState<State>("idle");
@@ -79,8 +77,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, medi
   const t = COPY[lang];
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [videoOk, setVideoOk] = useState(true);
+  const faceRef = useRef<AxiraFaceHandle | null>(null);
+  const mouthRef = useRef(0);
   const logRef = useRef<HTMLDivElement | null>(null);
   const recRef = useRef<Recognition | null>(null);
   const levelRef = useRef(0);
@@ -100,7 +98,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, medi
     let raf = 0;
     const tick = () => {
       const el = stageRef.current;
-      if (speakingRef.current) levelRef.current = Math.max(levelRef.current, 0.25 + Math.random() * 0.25);
+      if (speakingRef.current) levelRef.current = Math.max(levelRef.current, mouthRef.current);
       levelRef.current *= 0.88;
       el?.style.setProperty("--axl-level", levelRef.current.toFixed(3));
       raf = requestAnimationFrame(tick);
@@ -114,18 +112,11 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, medi
     if (synth) { synth.getVoices(); synth.onvoiceschanged = () => synth.getVoices(); }
   }, []);
 
-  // Real video of Axira talking while she speaks; still frame otherwise.
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v || !open) return;
-    if (state === "speaking") { v.play().catch(() => { /* autoplay blocked or interrupted: the still frame stays */ }); }
-    else { v.pause(); }
-  }, [state, open]);
-
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" }); }, [turns, interim]);
 
   const stopSpeaking = useCallback(() => {
     speakingRef.current = false;
+    faceRef.current?.stop();
     try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
   }, []);
 
@@ -157,9 +148,12 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, medi
       u.lang = voice?.lang || (lang === "en" ? "en-US" : "es-US");
       if (voice) u.voice = voice;
       u.rate = 1.02; u.pitch = 1.05;
-      u.onboundary = () => setLevel(0.9);
-      if (i === parts.length - 1) { u.onend = done; u.onerror = done; }
-      synth.speak(u);
+      // Lip sync: the mouth follows the text of this sentence and re-aligns on every word the voice reaches.
+      u.onstart = () => faceRef.current?.start(part, lang, u.rate);
+      u.onboundary = (e) => { if (!e.name || e.name === "word") faceRef.current?.boundary(e.charIndex); };
+      const finish = () => { faceRef.current?.end(); if (i === parts.length - 1) done(); };
+      u.onend = finish; u.onerror = finish;
+      try { synth.speak(u); } catch { finish(); }
     });
   }, [lang, muted, handsFree, canListen, stopSpeaking]);
 
@@ -243,14 +237,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, medi
   return (
     <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
       <div className="axl-stage" ref={stageRef}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="axl-photo" src={media.idle} alt="Axira, asistente virtual de AxiomAI" />
-        {media.talk && videoOk && (
-          <video ref={videoRef} className="axl-video" muted loop playsInline preload="auto" poster={media.idle} aria-hidden="true" onError={() => setVideoOk(false)}>
-            {media.talk.webm && <source src={media.talk.webm} type="video/webm" />}
-            <source src={media.talk.mp4} type="video/mp4" onError={() => setVideoOk(false)} />
-          </video>
-        )}
+        <AxiraFace ref={faceRef} face={face} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />
         <span className="axl-scan" aria-hidden="true" />
