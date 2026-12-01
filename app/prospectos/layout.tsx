@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import PoweredBy from "../components/PoweredBy";
+import CrmInstall from "./CrmInstall";
 
 export const metadata: Metadata = {
   title: "AxiomAI CRM",
@@ -22,6 +23,7 @@ export default function CRMLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
+      <CrmInstall />
       <PoweredBy />
     </>
   );
