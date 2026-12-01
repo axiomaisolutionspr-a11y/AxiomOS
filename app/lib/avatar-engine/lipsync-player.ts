@@ -128,8 +128,14 @@ export class LipSyncPlayer {
     const dur = keyframesDuration(this.keys);
     if (this.clock) return weightsAt(this.keys, pos); // exact timing: no "keep talking" guess
     if (pos < dur - 60) return weightsAt(this.keys, pos);
+    // Voice still going past the predicted end: soft neutral motion for a short while only, then
+    // rest, so the mouth never keeps "talking" after the sound has stopped (measured on Windows/Chrome:
+    // the end event arrives ~150 ms after the audio).
+    const over = pos - (dur - 60);
+    if (over > 260) return { rest: 1 };
     const wobble = 0.5 + 0.5 * Math.sin(now / 95);
-    return { rest: 0.55, e: 0.25 * wobble, half: 0.2 * (1 - wobble) + 0.2 * wobble };
+    const k = 1 - over / 260;
+    return { rest: 1 - 0.45 * k, e: 0.25 * wobble * k, half: 0.2 * k };
   }
 
   get language() { return this.lang; }
