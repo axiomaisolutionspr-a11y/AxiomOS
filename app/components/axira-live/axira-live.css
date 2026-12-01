@@ -70,7 +70,7 @@
 @media (prefers-reduced-motion:reduce){.axl,.axl-photo,.axl-scan,.axl-live i{animation:none}}
 
 /* Botón flotante del sitio web */
-.axl-launch{position:fixed;right:18px;bottom:18px;z-index:2147482999;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;
+.axl-launch{position:fixed;left:266px;bottom:14px;z-index:2147482999;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;
   border:1px solid rgba(80,170,255,.5);background:rgba(4,10,26,.92);color:#e8f3ff;cursor:pointer;font:700 13px/1.2 system-ui,sans-serif;
   box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 24px rgba(37,140,255,.3);backdrop-filter:blur(8px)}
 .axl-launch img{width:42px;height:42px;border-radius:50%;object-fit:cover;object-position:50% 15%;border:2px solid #3aa0ff;box-shadow:0 0 12px rgba(58,160,255,.7)}
