@@ -34,7 +34,7 @@ type BrainRequestBody = {
 
 type BrainMode = "analysis" | "social";
 
-type SocialChannel = "Messenger" | "Instagram";
+type SocialChannel = "Messenger" | "Instagram" | "una conversación de voz en la página web";
 
 type OpenAIResponse = {
   output_text?: unknown;
@@ -340,6 +340,7 @@ function getBrainMode(value: unknown): BrainMode {
 }
 
 function getSocialChannel(value: unknown): SocialChannel {
+  if (value === "voz") return "una conversación de voz en la página web";
   return value === "instagram" ? "Instagram" : "Messenger";
 }
 
@@ -702,7 +703,7 @@ Para conversaciones normales de WhatsApp:
     const latestCustomerMessage = history[latestUserIndex]?.text ?? "";
     const priorMessages = history.slice(0, latestUserIndex);
     if (isUnverifiedOfferQuestion(latestCustomerMessage, priorMessages)) {
-      const offerChannel = mode === "social" ? socialChannel.toLowerCase() : channel;
+      const offerChannel = mode === "social" ? (body.channel === "voz" ? "web" : socialChannel.toLowerCase()) : channel;
       const catalog = await loadCurrentOffers(offerChannel);
       const reply = catalog.status === "ok"
         ? formatOffersReply(catalog, { language: offerLanguage(body.language, latestCustomerMessage),
