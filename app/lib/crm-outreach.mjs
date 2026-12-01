@@ -50,3 +50,42 @@ export function bridgeTexml(clientE164, businessE164, timeoutSeconds = 30) {
   const t = Math.max(10, Math.min(60, Math.round(timeoutSeconds)));
   return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial callerId="${businessE164}" timeout="${t}"><Number>${clientE164}</Number></Dial></Response>`;
 }
+
+// --- Plantilla de seguimiento (para escribir después de las 24 horas) ---
+// Categoría UTILITY: solo da seguimiento a una consulta que el cliente ya hizo, sin promoción.
+// En EE.UU. y PR (+1) Meta no entrega plantillas de MARKETING, por eso no lleva ofertas ni precios.
+export const FOLLOWUP_TEMPLATE = {
+  name: "seguimiento_consulta_axiomai",
+  language: "es",
+  category: "UTILITY",
+  body: "Hola {{1}}, le escribimos de AxiomAI Solutions para darle seguimiento a la consulta que nos hizo. ¿Desea que le ayudemos a continuar? Puede responder a este mensaje.",
+  example: ["Javier"],
+};
+
+/** El texto tal como lo recibe el cliente (para guardarlo en la conversación). */
+export function renderFollowupTemplate(name) {
+  return FOLLOWUP_TEMPLATE.body.replace("{{1}}", templateName(name));
+}
+
+/** Primer nombre limpio para la plantilla; Meta no acepta saltos de línea ni variables vacías. */
+export function templateName(value) {
+  const first = String(value ?? "")
+    .replace(/\(sin verificar\)/gi, "")
+    .replace(/[\r\n\t{}]/g, " ")
+    .trim()
+    .split(/\s+/)[0] ?? "";
+  const clean = first.replace(/[^\p{L}'’-]/gu, "");
+  return clean.length >= 2 && clean.length <= 30 ? clean : "cliente";
+}
+
+/** Traduce el estado de Meta a algo que el dueño entienda. */
+export function templateStatusLabel(status) {
+  switch (String(status || "").toUpperCase()) {
+    case "APPROVED": return "Aprobada";
+    case "PENDING": case "IN_APPEAL": return "En revisión de Meta";
+    case "REJECTED": return "Rechazada por Meta";
+    case "PAUSED": return "Pausada por Meta";
+    case "DISABLED": return "Desactivada por Meta";
+    default: return "No creada";
+  }
+}

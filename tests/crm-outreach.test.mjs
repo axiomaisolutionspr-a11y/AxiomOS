@@ -32,3 +32,17 @@ test("puente: TeXML con el número de la empresa y sin inyección", () => {
   assert.throws(() => bridgeTexml("+17875551234", "7875000289"));
   assert.match(bridgeTexml("+17875551234", "+17875000289", 999), /timeout="60"/);
 });
+
+import { FOLLOWUP_TEMPLATE, renderFollowupTemplate, templateName, templateStatusLabel } from "../app/lib/crm-outreach.mjs";
+test("plantilla de seguimiento: utilidad, sin promoción, con nombre limpio", () => {
+  assert.equal(FOLLOWUP_TEMPLATE.category, "UTILITY");
+  assert.doesNotMatch(FOLLOWUP_TEMPLATE.body, /\$|oferta|descuento|promoci/i);
+  assert.equal((FOLLOWUP_TEMPLATE.body.match(/\{\{\d\}\}/g) || []).length, FOLLOWUP_TEMPLATE.example.length);
+  assert.equal(templateName("Lisandra Ortiz Rosdo (sin verificar)"), "Lisandra");
+  assert.equal(templateName("☠ (sin verificar)"), "cliente");
+  assert.equal(templateName("{{evil}}\nX"), "evil");
+  assert.equal(templateName(""), "cliente");
+  assert.match(renderFollowupTemplate("Javier Pérez"), /^Hola Javier, le escribimos/);
+  assert.equal(templateStatusLabel("APPROVED"), "Aprobada");
+  assert.equal(templateStatusLabel(null), "No creada");
+});
