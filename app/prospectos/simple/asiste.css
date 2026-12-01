@@ -1,6 +1,6 @@
 /* Axira Asiste — panel lateral. Estilo propio (cristal oscuro + cian AxiomAI) para verse igual en modo 3D y sobrio. */
 .asiste-backdrop{position:fixed;inset:0;z-index:80;background:rgba(2,8,20,.55);backdrop-filter:blur(3px);display:flex;justify-content:flex-end}
-.asiste-panel{width:min(560px,100vw);height:100%;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(180deg,#071529 0%,#0a1d38 100%);color:#e6eefb;border-left:1px solid #1f3d66;box-shadow:-18px 0 50px rgba(0,0,0,.45);padding:22px 22px 60px;font-size:15px;line-height:1.5;outline:none;animation:asiste-in .22s ease-out}
+.asiste-panel{width:min(560px,100vw);height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:linear-gradient(180deg,#071529 0%,#0a1d38 100%);color:#e6eefb;border-left:1px solid #1f3d66;box-shadow:-18px 0 50px rgba(0,0,0,.45);padding:22px 22px 60px;font-size:15px;line-height:1.5;outline:none;animation:asiste-in .22s ease-out}
 @keyframes asiste-in{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.asiste-panel{animation:none}}
 .asiste-panel h2,.asiste-panel h3{color:#fff;margin:0}
@@ -78,3 +78,6 @@
 .asiste-msg-actions button{border:1px solid #9bb7e0;background:transparent;color:#2c5f9e;border-radius:999px;font-size:12px;padding:4px 10px;min-height:32px}
 .crm-workspace.fx .asiste-msg-actions button{border-color:#2f5d93;color:#9fd8ff}
 @media(max-width:600px){.asiste-panel{width:100vw;padding:16px 14px 60px;border-left:0}.asiste-head{top:-16px;padding-top:16px;margin-top:-16px}.asiste-editor,.asiste-confirm{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}.asiste-review dl,.asiste-confirm dl{grid-template-columns:1fr}.asiste-entry{padding:18px}}
+
+/* El efecto 3D del CRM no aplica dentro del panel: las tarjetas se salían del borde. */
+.asiste-panel [data-fx-card]{transform:none!important}

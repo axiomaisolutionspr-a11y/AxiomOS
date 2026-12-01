@@ -131,7 +131,7 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
   const toggle = (id: string) => setSelected(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id].slice(-20)));
   const msgById = (id?: string) => messages.find(m => m.id === id);
 
-  return <div className="asiste-backdrop" onClick={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+  return <div className="asiste-backdrop" data-fx-off onClick={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
     <aside className="asiste-panel" role="dialog" aria-modal="true" aria-labelledby="asiste-title" tabIndex={-1} ref={panelRef}>
       <header className="asiste-head">
         <div><span className="asiste-kicker">AXIRA ASISTE · USO INTERNO</span>
