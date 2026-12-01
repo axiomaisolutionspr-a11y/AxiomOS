@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
-import { connectPageFromCode, saveMessengerPageToken } from "../../../../lib/messenger-page-token.mjs";
+import { connectPageFromCode, saveMessengerPageToken, subscribeMessengerWebhook } from "../../../../lib/messenger-page-token.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,6 +44,10 @@ export async function GET(request: NextRequest) {
     }
     await saveMessengerPageToken(neon(databaseUrl), { pageId: String(result.pageId), token: String(result.token) });
     console.info("META_OAUTH_PAGE_TOKEN_SAVED", { pageId: result.pageId });
+    // Reconnecting is the owner's explicit action: make sure Meta keeps sending Messenger webhooks.
+    const webhook = await subscribeMessengerWebhook(String(result.token));
+    if (webhook.ok) console.info("META_OAUTH_WEBHOOK_SUBSCRIBED", { pageId: result.pageId });
+    else console.warn("META_OAUTH_WEBHOOK_SUBSCRIBE_FAILED", { reason: webhook.reason, errorCode: webhook.errorCode ?? null });
     const response = finish(request, returnTo, { meta: "connected", page: String(result.pageName || "Página") });
     response.cookies.set("axiomai_meta_connected", "1", { httpOnly: true, secure: true, sameSite: "lax", maxAge: 86400, path: "/" });
     return response;

@@ -155,3 +155,46 @@ export async function messengerTokenStatus(sql, env = process.env, fetchImpl = f
     return { source, valid: false, reason: "network" };
   }
 }
+
+// Messenger only delivers webhooks for pages subscribed to this app. A page token can stay valid
+// while the subscription is gone (e.g., after Meta invalidates the old token), so check both.
+export const MESSENGER_WEBHOOK_FIELDS = ["messages", "messaging_postbacks"];
+
+function webhookBase(env) {
+  const pageId = env.META_PAGE_ID?.trim();
+  const version = env.META_GRAPH_API_VERSION || "v25.0";
+  return pageId ? { pageId, url: `https://graph.facebook.com/${version}/${encodeURIComponent(pageId)}/subscribed_apps` } : null;
+}
+
+// Read-only: is this app subscribed to the page's message webhooks? Never returns the token.
+export async function messengerWebhookStatus(token, env = process.env, fetchImpl = fetch) {
+  const base = webhookBase(env);
+  if (!token || !base) return { subscribed: false, reason: "not_configured" };
+  const appId = String(env.META_APP_ID || "1110045808187610");
+  try {
+    const result = await graphJson(fetchImpl, new URL(base.url), token);
+    if (!result.ok) return { subscribed: false, reason: "meta_rejected", errorCode: result.data?.error?.code ?? null };
+    const app = (result.data.data || []).find((item) => String(item?.id) === appId);
+    const fields = Array.isArray(app?.subscribed_fields) ? app.subscribed_fields.map(String) : [];
+    const missing = MESSENGER_WEBHOOK_FIELDS.filter((field) => !fields.includes(field));
+    return { subscribed: Boolean(app) && missing.length === 0, fields, missing };
+  } catch {
+    return { subscribed: false, reason: "network" };
+  }
+}
+
+// Subscribes the page to this app's message webhooks. Only call it from an owner action (reconnect).
+export async function subscribeMessengerWebhook(token, env = process.env, fetchImpl = fetch) {
+  const base = webhookBase(env);
+  if (!token || !base) return { ok: false, reason: "not_configured" };
+  const url = new URL(base.url);
+  url.searchParams.set("subscribed_fields", MESSENGER_WEBHOOK_FIELDS.join(","));
+  try {
+    const response = await fetchImpl(url, { method: "POST", headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data?.success === true) return { ok: true };
+    return { ok: false, reason: "meta_rejected", errorCode: data?.error?.code ?? null };
+  } catch {
+    return { ok: false, reason: "network" };
+  }
+}
