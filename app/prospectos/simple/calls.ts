@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { revalidatePath } from "next/cache";
+import { bridgeTexml, toE164 } from "../../lib/crm-outreach.mjs";
 
 function e164(value: string) {
   const clean = value.trim();
@@ -198,6 +199,69 @@ export async function startSimpleCall(
       ok: false,
       error: submitted
         ? "No pudimos confirmar si Telnyx inició la llamada. Revisa el historial antes de intentar otra vez."
+        : "No se pudo consultar el contacto. Intenta otra vez.",
+    };
+  }
+}
+
+/**
+ * Llamada desde el número de la empresa: Telnyx llama primero al dueño y, cuando contesta,
+ * conecta con el cliente mostrando el número de la empresa (no el teléfono personal).
+ */
+export async function startBridgeCall(
+  data: FormData
+): Promise<{ ok: boolean; error?: string }> {
+  const crm = await authenticatedCrmSession();
+  if (!crm.ok) return { ok: false, error: "Tu sesión venció. Vuelve a entrar al CRM." };
+
+  const callPin = process.env.AXIOMOS_CRM_CALL_PIN;
+  if (!callPin) return { ok: false, error: "El PIN de llamada no está configurado." };
+  const callSession = crm.cookieStore.get("axiomos_crm_call_session")?.value;
+  const isAuthorized =
+    matchesSecret(callSession, hash(`axiomos-call:${callPin}`)) ||
+    (await hasDatabaseCallAuthorization(crm.session));
+  if (!isAuthorized) return { ok: false, error: "Autoriza las llamadas con tu PIN antes de continuar." };
+
+  const id = String(data.get("id") || "");
+  if (!/^\d+$/.test(id)) return { ok: false, error: "El contacto no es válido." };
+
+  const apiKey = process.env.TELNYX_API_KEY;
+  const appId = process.env.TELNYX_TEXML_APP_ID;
+  const business = toE164(process.env.TELNYX_FROM_NUMBER || "");
+  const agent = toE164(process.env.AXIOMOS_CRM_AGENT_PHONE || "+17872320132");
+  const db = process.env.DATABASE_URL;
+  if (!apiKey || !appId || !business || !agent || !db) {
+    return { ok: false, error: "La conexión de llamadas no está completa en esta versión." };
+  }
+
+  let submitted = false;
+  try {
+    const sql = neon(db);
+    const rows = await sql`SELECT caller_phone FROM prospects WHERE id = ${id} LIMIT 1`;
+    if (!rows[0]) return { ok: false, error: "No se encontró el contacto." };
+    const client = toE164(String(rows[0].caller_phone || ""));
+    if (!client) return { ok: false, error: "Revisa el teléfono registrado del cliente." };
+    if (client === agent) return { ok: false, error: "Ese es tu propio número; no hace falta el puente." };
+
+    submitted = true;
+    const response = await fetch(`https://api.telnyx.com/v2/texml/calls/${encodeURIComponent(appId)}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ From: business, To: agent, Texml: bridgeTexml(client, business) }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      console.error("CRM_BRIDGE_CALL_REJECTED", { status: response.status });
+      return { ok: false, error: `Telnyx rechazó la llamada (${response.status}).` };
+    }
+    console.info("CRM_BRIDGE_CALL_QUEUED", { prospectId: id });
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: submitted
+        ? "No pudimos confirmar si Telnyx inició la llamada. Espera un momento antes de intentar otra vez."
         : "No se pudo consultar el contacto. Intenta otra vez.",
     };
   }
