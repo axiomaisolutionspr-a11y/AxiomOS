@@ -23,7 +23,7 @@
 ## Capas y contratos (`types.ts`)
 | Capa | Contrato | Implementación actual | Se puede cambiar por |
 |---|---|---|---|
-| Voz | `VoiceEngine.speak(text, opts, hooks)`, `cancel()`, `supported()` | `BrowserVoice` (gratis, local) | Azure Speech (eventos de visema con reloj de audio), Kokoro (Apache 2.0, servidor propio) |
+| Voz | `VoiceEngine.speak(text, opts, hooks)`, `cancel()`, `supported()` | `AutoVoice`: `AzureVoice` (visemas con reloj de audio, si hay llave) → `BrowserVoice` (gratis, local) | Azure Speech (eventos de visema con reloj de audio), Kokoro (Apache 2.0, servidor propio) |
 | Fonética | `buildKeyframes(text, lang)` | reglas ES (fonética casi 1:1) y EN (ortografía común) | fonemas reales que entregue el motor de voz |
 | Sincronía | `LipSyncPlayer.start / boundary / end / stop / sample` | reloj por frase + salto en cada palabra + velocidad aprendida | reloj de audio (`AudioContext.currentTime`) cuando la voz entregue audio |
 | Render | `setSampler`, `setParams`, `attach` | `PhotoVisemeRenderer` (canvas 2D) | render 3D/blendshapes ARKit si se crea un avatar 3D |

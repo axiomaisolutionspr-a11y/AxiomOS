@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AvatarCanvas, { AXIRA_AVATAR, type AvatarHandle } from "../avatar/AvatarCanvas";
-import { BrowserVoice } from "../../lib/avatar-engine/browser-voice";
+import { AutoVoice } from "../../lib/avatar-engine/azure-voice";
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -66,7 +66,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, avat
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const faceRef = useRef<AvatarHandle | null>(null);
-  const voiceRef = useRef<BrowserVoice | null>(null);
+  const voiceRef = useRef<AutoVoice | null>(null);
   const mouthRef = useRef(0);
   const logRef = useRef<HTMLDivElement | null>(null);
   const recRef = useRef<Recognition | null>(null);
@@ -125,7 +125,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, avat
       setState("idle");
       if (handsFree && viaVoiceRef.current && canListen) setTimeout(() => { if (openRef.current && stateRef.current === "idle") listenRef.current(); }, 350);
     };
-    const voice = (voiceRef.current ||= new BrowserVoice());
+    const voice = (voiceRef.current ||= new AutoVoice());
     if (muted || !voice.supported() || !text.trim()) { done(); return; }
     stopSpeaking();
     const p = faceRef.current?.params();
@@ -137,6 +137,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, avat
     voice.speak(text, { lang, rate, chunkChars: p?.chunkChars ?? 110 }, {
       onChunkStart: (chunk) => { faceRef.current?.setVoice(voice.voiceName); faceRef.current?.start(chunk, lang, rate); },
       onBoundary: (i) => faceRef.current?.boundary(i),
+      onTimedStart: (clock, keys) => faceRef.current?.startTimed(clock, keys),
+      onTimedKeys: (keys) => faceRef.current?.setTimedKeys(keys),
       onChunkEnd: () => faceRef.current?.end(),
       onDone: done,
     });

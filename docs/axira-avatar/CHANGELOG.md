@@ -1,5 +1,8 @@
 # Historial
 
+## v2.1 — 1 dic 2026
+- Voz precisa opcional con Azure Speech (plan gratis F0): visemas con el reloj real del audio; si no hay llave o falla, vuelve sola a la voz del navegador. Ruta `/api/avatar/speech-token` (la llave nunca sale del servidor). Ver AZURE_SETUP.md.
+
 ## v2.0 — 1 dic 2026 (rama `feat/axira-avatar-engine`, en Preview)
 - Motor modular nuevo: `app/lib/avatar-engine/*` + `AvatarCanvas`. Reemplaza `AxiraFace.tsx` y `axira-visemes.mjs`.
 - Avatar reconstruido con alineación ORB + RANSAC sobre ojos y nariz; el parche cubre solo labios y mandíbula, así que la nariz ya no se deforma (medido: 0 píxeles cambiados).

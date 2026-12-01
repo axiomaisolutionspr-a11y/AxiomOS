@@ -34,3 +34,10 @@ No se usa: la voz del navegador no expone su audio. Cuando se conecte una voz co
 
 ## 5. Cómo conectar un motor de voz con reloj de audio (Azure / Kokoro)
 Implementar `VoiceEngine` y llamar `start(texto)` cuando arranque el audio y `boundary(i)` con los tiempos de palabra del servicio, o reemplazar `sample()` por los visemas con tiempo del servicio leyendo `AudioContext.currentTime`. El render y el componente no cambian.
+
+## 6. Voz precisa con Azure (reloj de audio) — implementado, se activa con la llave
+- `AutoVoice` (`azure-voice.ts`) intenta Azure primero y, si no está configurado o falla, usa la voz gratis del navegador sin que el usuario note nada.
+- Azure envía un **evento de visema** por cada sonido con su instante exacto dentro del audio. `azure-visemes.mjs` los convierte en keyframes (tabla de 22 visemas → 9 formas). El reloj es la posición real del audio que se está reproduciendo (`SpeakerAudioDestination.currentTime`), así que **no hay estimado ni acumulación**.
+- La llave queda en el servidor. `/api/avatar/speech-token` entrega al navegador un token de 10 minutos, solo a páginas del mismo sitio.
+- Si Azure rechaza (cuota gratis agotada, sin internet) o el teléfono bloquea el audio por 3 s, se pasa a la voz del navegador por 10 minutos.
+- Voces por defecto: `es-PR-KarinaNeural` y `en-US-JennyNeural`. Se cambian con `AZURE_SPEECH_VOICE_ES` / `AZURE_SPEECH_VOICE_EN`.

@@ -9,7 +9,7 @@ import { loadManifest, resolveParams } from "../../lib/avatar-engine/config";
 import { LipSyncPlayer } from "../../lib/avatar-engine/lipsync-player";
 import { PhotoVisemeRenderer } from "../../lib/avatar-engine/photo-renderer";
 import { OPENNESS } from "../../lib/avatar-engine/phonetics.mjs";
-import type { AvatarManifest, AvatarParams, Lang, RenderStats, SyncStats } from "../../lib/avatar-engine/types";
+import type { AvatarManifest, AvatarParams, Lang, RenderStats, SyncStats, TimedKeys } from "../../lib/avatar-engine/types";
 
 export type AvatarHandle = {
   start: (text: string, lang: Lang, rate: number) => void;
@@ -17,6 +17,9 @@ export type AvatarHandle = {
   end: () => void;
   stop: () => void;
   setVoice: (key: string) => void;
+  /** Audio-clock mode (voices that give exact viseme timing, e.g. Azure). */
+  startTimed: (clock: () => number, keys: TimedKeys) => void;
+  setTimedKeys: (keys: TimedKeys) => void;
   /** Measurement: drift (ms) of the mouth vs. the word at charIndex. */
   probe: (charIndex: number) => number | null;
   params: () => AvatarParams | null;
@@ -92,6 +95,8 @@ const AvatarCanvas = forwardRef<AvatarHandle, { dir?: string; className?: string
       end: () => playerRef.current.end(),
       stop: () => playerRef.current.stop(),
       setVoice: (k) => playerRef.current.setVoice(k),
+      startTimed: (clock, keys) => playerRef.current.startTimed(keys as never, clock),
+      setTimedKeys: (keys) => playerRef.current.setTimedKeys(keys as never),
       probe: (i) => playerRef.current.probe(i),
       params: () => paramsRef.current,
       stats: () => rendererRef.current ? { render: { ...rendererRef.current.stats }, sync: { ...playerRef.current.stats }, weights: rendererRef.current.currentWeights() } : null,

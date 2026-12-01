@@ -30,6 +30,7 @@ export class LipSyncPlayer {
   private learned = 1;
   private voiceKey = "default";
   private lang: Lang = "es";
+  private clock: (() => number) | null = null; // audio clock (ms) when the voice engine provides real audio
   stats: SyncStats = { utterances: 0, boundaries: 0, lastDriftMs: 0, maxDriftMs: 0, learnedSpeed: 1 };
   offsetMs = 0;
 
@@ -52,16 +53,30 @@ export class LipSyncPlayer {
     this.stats.utterances++;
   }
 
+  /**
+   * Audio-clock mode: the voice engine already knows exactly when each mouth shape happens in the
+   * audio (e.g. Azure viseme events) and gives the playback position. No estimation, no drift.
+   */
+  startTimed(keys: Keys, clock: () => number) {
+    this.keys = keys; this.clock = clock; this.active = true; this.words = 0;
+    this.t0 = this.startAt = performance.now(); this.pos0 = this.firstPos = 0; this.rate = 1;
+    this.stats.utterances++;
+  }
+
+  /** Updated timed keyframes (the voice engine synthesized more audio). */
+  setTimedKeys(keys: Keys) { if (this.clock) this.keys = keys; }
+
   private speed() { return this.learned * this.rate; }
 
   /** Current timeline position (ms). */
   position(now = performance.now()) {
+    if (this.clock) return this.clock() - this.offsetMs;
     return this.pos0 + (now - this.t0) * this.speed() - this.offsetMs;
   }
 
   /** The voice reached the word starting at `charIndex`. */
   boundary(charIndex: number) {
-    if (!this.active) return;
+    if (!this.active || this.clock) return;
     const now = performance.now();
     const target = timeAtIndex(this.keys, charIndex);
     const predicted = this.position(now) + this.offsetMs;
@@ -86,6 +101,7 @@ export class LipSyncPlayer {
 
   /** The chunk finished (or was cut). */
   end() {
+    if (this.clock) { this.clock = null; this.active = false; return; }
     if (!this.active) return;
     const total = performance.now() - this.startAt;
     const dur = keyframesDuration(this.keys) - this.firstPos;
@@ -98,7 +114,7 @@ export class LipSyncPlayer {
     this.active = false;
   }
 
-  stop() { this.active = false; }
+  stop() { this.active = false; this.clock = null; }
   isActive() { return this.active; }
 
   /**
@@ -110,6 +126,7 @@ export class LipSyncPlayer {
     if (!this.active) return { rest: 1 };
     const pos = this.position(now);
     const dur = keyframesDuration(this.keys);
+    if (this.clock) return weightsAt(this.keys, pos); // exact timing: no "keep talking" guess
     if (pos < dur - 60) return weightsAt(this.keys, pos);
     const wobble = 0.5 + 0.5 * Math.sin(now / 95);
     return { rest: 0.55, e: 0.25 * wobble, half: 0.2 * (1 - wobble) + 0.2 * wobble };

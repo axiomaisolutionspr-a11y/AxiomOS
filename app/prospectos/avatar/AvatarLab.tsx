@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import AvatarCanvas, { AXIRA_AVATAR, type AvatarHandle } from "../../components/avatar/AvatarCanvas";
-import { BrowserVoice } from "../../lib/avatar-engine/browser-voice";
+import { AutoVoice } from "../../lib/avatar-engine/azure-voice";
 import { DEFAULT_PARAMS, clampParams, clearLocalParams, loadManifest, resolveParams, saveLocalParams } from "../../lib/avatar-engine/config";
 import type { AvatarManifest, AvatarParams, Lang } from "../../lib/avatar-engine/types";
 
@@ -36,7 +36,7 @@ const SLIDERS: Slider[] = [
 
 export default function AvatarLab() {
   const face = useRef<AvatarHandle | null>(null);
-  const voice = useRef<BrowserVoice | null>(null);
+  const voice = useRef<AutoVoice | null>(null);
   const [manifest, setManifest] = useState<AvatarManifest | null>(null);
   const [p, setP] = useState<AvatarParams>(DEFAULT_PARAMS);
   const [lang, setLang] = useState<Lang>("es");
@@ -67,11 +67,13 @@ export default function AvatarLab() {
   };
 
   const speak = (t = text) => {
-    const v = (voice.current ||= new BrowserVoice());
+    const v = (voice.current ||= new AutoVoice());
     face.current?.stop(); v.cancel();
     v.speak(t, { lang, rate: p.speechRate, chunkChars: p.chunkChars }, {
       onChunkStart: c => { face.current?.setVoice(v.voiceName); face.current?.start(c, lang, p.speechRate); setVoiceInfo(v.voiceName.replace("|", " · ")); },
       onBoundary: i => face.current?.boundary(i),
+      onTimedStart: (clock, keys) => { face.current?.startTimed(clock, keys); setVoiceInfo(v.voiceName.replace("|", " · ")); },
+      onTimedKeys: keys => face.current?.setTimedKeys(keys),
       onChunkEnd: () => face.current?.end(),
       onDone: () => face.current?.stop(),
     });

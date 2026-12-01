@@ -4,7 +4,7 @@ Motor propio de AxiomAI para que un avatar con cara real hable con la boca sincr
 
 - **Producto:** módulo reutilizable para el CRM, la página web o la app de cualquier cliente (multi-avatar).
 - **Estado:** versión 2 (reemplaza el motor de PR #146). Se prueba en Preview antes de publicarlo.
-- **Costo de operación:** $0. Todo corre en el navegador del usuario (canvas 2D y la voz del propio navegador).
+- **Costo de operación:** $0. Todo corre en el navegador del usuario (canvas 2D y la voz del propio navegador). Opcional: voz Azure con sincronía exacta usando el plan gratis F0 (ver [AZURE_SETUP.md](AZURE_SETUP.md)).
 
 ## Cómo funciona en una línea
 Texto → **fonética con coarticulación** (keyframes de forma de boca) → **reloj de sincronía** (se alinea con la voz en cada frase y cada palabra) → **render** (foto fija + parche de labios y mandíbula mezclado suavemente; la nariz y los ojos nunca se redibujan).
@@ -17,6 +17,7 @@ Texto → **fonética con coarticulación** (keyframes de forma de boca) → **r
 | Reloj de sincronía | `app/lib/avatar-engine/lipsync-player.ts` |
 | Render (foto + visemas) | `app/lib/avatar-engine/photo-renderer.ts` |
 | Voz del navegador | `app/lib/avatar-engine/browser-voice.ts` |
+| Voz Azure + selección automática | `app/lib/avatar-engine/azure-voice.ts`, `azure-visemes.mjs`, `app/api/avatar/speech-token/route.ts` |
 | Configuración y calibración | `app/lib/avatar-engine/config.ts` |
 | Componente React | `app/components/avatar/AvatarCanvas.tsx` |
 | Panel de calibración interno | `/prospectos/avatar` (protegido con el PIN del CRM) |
@@ -27,13 +28,15 @@ Texto → **fonética con coarticulación** (keyframes de forma de boca) → **r
 ## Usarlo en otro producto
 ```tsx
 import AvatarCanvas, { type AvatarHandle } from "@/app/components/avatar/AvatarCanvas";
-import { BrowserVoice } from "@/app/lib/avatar-engine/browser-voice";
+import { AutoVoice } from "@/app/lib/avatar-engine/azure-voice"; // Azure si está configurado; si no, voz del navegador
 
 const face = useRef<AvatarHandle>(null);
-const voice = new BrowserVoice();
+const voice = new AutoVoice();
 voice.speak(texto, { lang: "es", rate: 1, chunkChars: 110 }, {
   onChunkStart: c => { face.current?.setVoice(voice.voiceName); face.current?.start(c, "es", 1); },
   onBoundary: i => face.current?.boundary(i),
+  onTimedStart: (clock, keys) => face.current?.startTimed(clock, keys),
+  onTimedKeys: keys => face.current?.setTimedKeys(keys),
   onChunkEnd: () => face.current?.end(),
   onDone: () => face.current?.stop(),
 });
@@ -51,3 +54,4 @@ Para otro avatar: crear su carpeta `public/avatars/<id>/` con el constructor (ve
 - [TEST_RESULTS.md](TEST_RESULTS.md): mediciones reales.
 - [LICENSES.md](LICENSES.md): licencias y derechos de imagen.
 - [CHANGELOG.md](CHANGELOG.md): historial y cómo revertir.
+- [AZURE_SETUP.md](AZURE_SETUP.md): activar la voz precisa gratis.

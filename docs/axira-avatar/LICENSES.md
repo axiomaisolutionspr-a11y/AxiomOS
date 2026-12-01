@@ -7,6 +7,7 @@
 | Imágenes de Axira (`public/avatars/axira`) | Derivadas del video `Axira_y_santa_scene_2.mp4`, uso autorizado por el dueño de AxiomAI | Sí, para productos de AxiomAI |
 | Web Speech API (voz del navegador) | Estándar del navegador; las voces pertenecen al sistema/navegador del usuario | Sí (se reproduce en el equipo del usuario) |
 | React / Next.js | MIT | Sí |
+| Azure Speech SDK (`microsoft-cognitiveservices-speech-sdk`) | MIT | Sí (el servicio se rige por los términos de Azure; plan F0 gratis) |
 
 ## Herramientas que NO se distribuyen
 | Herramienta | Licencia | Uso |

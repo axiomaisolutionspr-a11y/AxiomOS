@@ -59,4 +59,10 @@ export type SpeechHooks = {
   onChunkEnd?: () => void;
   onDone?: () => void;
   onError?: (error: string) => void;
+  /** Engines with real audio: playback started; `clock` returns the audio position in ms. */
+  onTimedStart?: (clock: () => number, keys: TimedKeys) => void;
+  /** Engines with real audio: updated timed keyframes (more of the audio was synthesized). */
+  onTimedKeys?: (keys: TimedKeys) => void;
 };
+
+export type TimedKeys = { t: number; shape: string; w: number; index: number }[];

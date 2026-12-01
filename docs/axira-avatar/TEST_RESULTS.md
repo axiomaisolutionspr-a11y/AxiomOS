@@ -59,6 +59,11 @@ Si se conoce la velocidad de la voz, el error por palabra del modelo es: mediana
 - `evidence/mouth_after.jpg` / `mouth_before.jpg`: zona de la boca cada 100 ms en “Pepe pidió papas…”.
 - `evidence/nose_check.png`: reposo / hablando / diferencia. Solo cambia el parche de labios y mandíbula.
 
+## Voz Azure (v2.1)
+- Pruebas unitarias de la tabla de visemas y keyframes: 3/3 OK (`tests/avatar-azure-visemes.test.mjs`).
+- Sin llave configurada: `/api/avatar/speech-token` responde `enabled:false` y el avatar sigue con la voz del navegador (desfase por palabra en la prueba rápida: 2–140 ms, sin errores).
+- **No medido todavía con Azure real:** hace falta la llave del plan F0. Al activarla se mide en el panel.
+
 ## Lo que no se pudo probar aquí
 - Voces reales de Chrome, Edge, Safari y Android: el entorno de prueba no tiene voces del sistema. Hay que probarlo en Preview desde los equipos reales.
 - iPhone físico.
