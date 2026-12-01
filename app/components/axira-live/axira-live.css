@@ -1,11 +1,11 @@
 /* Axira en vivo: pantallita flotante con Axira holográfica que escucha y habla. */
-.axl{position:fixed;right:18px;bottom:18px;z-index:2147483000;width:340px;max-height:min(88vh,720px);display:flex;flex-direction:column;
+.axl{position:fixed;right:18px;bottom:18px;z-index:2147483000;width:340px;max-height:min(76vh,640px);display:flex;flex-direction:column;
   border-radius:22px;overflow:hidden;background:#040a1a;color:#e8f3ff;border:1px solid rgba(80,170,255,.45);
   box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.04),0 0 40px rgba(37,140,255,.25);
   font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;animation:axl-in .35s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes axl-in{from{opacity:0;transform:translateY(24px) scale(.94)}to{opacity:1;transform:none}}
 
-.axl-stage{--axl-level:0;position:relative;height:300px;flex:none;overflow:hidden;background:#06122b;isolation:isolate}
+.axl-stage{--axl-level:0;position:relative;height:min(300px,34vh);flex:none;overflow:hidden;background:#06122b;isolation:isolate}
 .axl-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;
   transform:scale(calc(1.04 + var(--axl-level) * .018));transform-origin:50% 30%;animation:axl-breathe 6s ease-in-out infinite;
   filter:saturate(1.05) contrast(1.03)}
@@ -62,13 +62,15 @@
 .axl-note{margin:0;font-size:10.5px;color:#7f9cc0}
 
 @media (max-width:560px){
-  .axl{left:8px;right:8px;bottom:8px;width:auto;max-height:calc(100dvh - 16px)}
-  .axl-stage{height:min(42dvh,300px)}
+  .axl{left:8px;right:8px;bottom:8px;width:auto;max-height:60dvh}
+  .axl-stage{height:min(26dvh,220px)}
+  .axl-photo{object-position:50% 8%}
+  .axl-log{max-height:22dvh}
 }
 @media (prefers-reduced-motion:reduce){.axl,.axl-photo,.axl-scan,.axl-live i{animation:none}}
 
 /* Botón flotante del sitio web */
-.axl-launch{position:fixed;right:18px;bottom:18px;z-index:2147482999;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;
+.axl-launch{position:fixed;left:266px;bottom:14px;z-index:2147482999;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;
   border:1px solid rgba(80,170,255,.5);background:rgba(4,10,26,.92);color:#e8f3ff;cursor:pointer;font:700 13px/1.2 system-ui,sans-serif;
   box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 24px rgba(37,140,255,.3);backdrop-filter:blur(8px)}
 .axl-launch img{width:42px;height:42px;border-radius:50%;object-fit:cover;object-position:50% 15%;border:2px solid #3aa0ff;box-shadow:0 0 12px rgba(58,160,255,.7)}
