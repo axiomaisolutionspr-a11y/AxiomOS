@@ -318,6 +318,8 @@ export async function discardAsisteDraft(draftId: string) {
   if ("error" in g) return fail(g.error!);
   if (!store.isUuid(draftId)) return fail("El borrador no es válido.");
   const ok = await store.discardDraft(g.q, { tenant: g.s.tenant, draftId });
+  // La auditoría debe mostrar también los borradores descartados.
+  await store.audit(g.q, { tenant: g.s.tenant, actor: g.s.actor, role: g.s.role, action: "descartar", draftId, channel: "whatsapp", result: ok ? "ok" : "no_disponible" }).catch(() => {});
   return ok ? { ok: true as const } : fail("Este borrador ya no se puede descartar.");
 }
 
