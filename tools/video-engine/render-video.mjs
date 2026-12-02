@@ -51,7 +51,21 @@ function voiceFor(scene, spec, dir, i) {
     if (!words.length || start > words[words.length - 1].i) words.push({ i: start, t: w.t / 1000 });
   }
   words.forEach((w, k) => { w.text = scene.voiceover.slice(w.i, words[k + 1]?.i ?? scene.voiceover.length).trim(); });
+  // cloned voice (character with a reference recording + models installed): same words and timing, their timbre
+  if (spec.voice.clone && neuralReady().voice) {
+    const cloned = path.join(dir, `s${i}_voz_clon.wav`);
+    const c = spawnSync("python3", [path.join(ROOT, "tools/avatar-voice/clone_voice.py"), wav, path.join(ROOT, spec.voice.clone), cloned], { stdio: ["ignore", "ignore", "pipe"] });
+    if (c.status === 0) return { wav: cloned, dur: probeDur(cloned), words: words.filter(w => w.text) };
+    process.stderr.write("Voz clonada no disponible, uso la voz base: " + c.stderr.toString().slice(-300) + "\n");
+  }
   return { wav, dur: probeDur(wav), words: words.filter(w => w.text) };
+}
+
+/** Open models for the neural presenter installed? (tools/avatar-neural/get_models.sh) */
+const MODELS = process.env.MODELS_DIR || "/home/claude/models";
+function neuralReady() {
+  const ok = (f) => fs.existsSync(path.join(MODELS, f));
+  return { voice: ok("openvoice/fp16/converter.onnx"), lips: ok("musetalk/musetalkV15/unet.pth") && ok("mediapipe/face_landmarker.task") };
 }
 
 /** Background clip for one scene. */
@@ -119,6 +133,14 @@ async function talkingClip(layer, scene, spec, voice, dir, i, base) {
   const face = layer.type === "presenter" ? layer.avatar : layer.face;
   const ch = characterById(face); // platform character by id ("rolando", "axira")
   const dirFace = ch ? path.join(ROOT, ch.folder) : resolveSrc(face, base);
+  if (ch?.neural && layer.engine !== "fotos" && neuralReady().lips) {
+    // neural mouth (MuseTalk 1.5, CPU) over the character's real video: real head, eyes and body
+    const out = path.join(dir, `s${i}_neural.mp4`);
+    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-neural/musetalk_cpu.py"), "--video", path.join(ROOT, ch.neural.video), "--audio", voice.wav,
+      "--out", out, "--fps", "25", "--retouch", String(ch.neural.retouch ?? 0)], { stdio: ["ignore", "ignore", "pipe"], timeout: 3 * 3600 * 1000 });
+    if (r.status === 0 && fs.existsSync(out)) return out;
+    process.stderr.write(`Boca neuronal falló, uso el avatar de fotos: ${String(r.stderr).slice(-400)}\n`);
+  }
   if (fs.existsSync(path.join(dirFace, "manifest.json"))) return presenter({ ...layer, avatar: dirFace }, scene, spec, voice, dir, i);
   if (!GPU) throw new Error(`Escena ${i + 1}: para que hable una foto o video ("${face}") hace falta el servidor GPU. Gratis: crea el avatar con tools/avatar-builder (video autorizado de 20 s) y usa su carpeta.`);
   const out = path.join(dir, `s${i}_habla.mp4`);
@@ -192,6 +214,7 @@ export async function renderVideo(specInput, outFile, opts = {}) {
   // a platform character brings its own voice unless the spec chose one
   const chUsed = spec.scenes.flatMap(sc => sc.layers).map(l => characterById(l.face || l.avatar)).find(Boolean);
   if (chUsed && !(specInput.voice && specInput.voice.voice)) spec.voice.voice = chUsed.voice[spec.lang] || spec.voice.voice;
+  if (chUsed?.clone && !(specInput.voice && specInput.voice.clone === false)) spec.voice.clone = chUsed.clone;
 
   // 1) voices and scene lengths
   const voices = spec.scenes.map((sc, i) => { if (!sc.voiceover || spec.voice.engine === "none") return null; log(`voz escena ${i + 1}…`); return voiceFor(sc, spec, dir, i); });

@@ -24,3 +24,10 @@ Los pesos se descargan de huggingface.co y storage.googleapis.com, que están bl
 3. Seguimiento con MediaPipe (en vez de Haar) para recortes y máscaras exactas.
 4. Fotos que hablan: LivePortrait (con MediaPipe) + MuseTalk.
 5. Cuando haya presupuesto: el mismo código corre en un servidor CPU de Hetzner (más rápido) o GPU por uso.
+
+## Resultado (2-dic-2026) — funcionando en CPU, sin GPU ni costo
+- **Voz clonada** (`tools/avatar-voice/clone_voice.py`, OpenVoice V2 ONNX): Kokoro dice el texto y se convierte al timbre de Rolando. Parecido a su voz real: 0.85 (dos mitades de su propia grabación: 0.93; Kokoro sin convertir: 0.50). 8 s de proceso para 8.6 s de audio.
+- **Boca neuronal** (`tools/avatar-neural/musetalk_cpu.py`, MuseTalk 1.5): sobre su video real; seguimiento con MediaPipe (478 puntos) en vez de DWPose/S3FD; máscara propia de mandíbula y boca; color igualado en el borde; **textura real devuelta** (barba de pocos días y poros) fuera de los labios porque el modelo trabaja a 256 px y suaviza. 4.5 s por cuadro en 2 núcleos (6.3 s con retoque) → un video de 10 s tarda ~20 min aquí.
+- Memoria: el UNet (3.4 GB) se carga con `mmap` + `assign` (una sola copia) y solo se decodifican los cuadros necesarios; con eso cabe en 8 GB.
+- PyTorch: el servidor de la edición CPU está bloqueado; se instala la de PyPI (`torch==2.9.1`, funciona en CPU) y `torchvision==0.24.1 --no-deps`.
+- Motor: el personaje `rolando` trae `clone` (voz) y `neural.video` (fuente privada en `assets/characters/rolando/`, fuera de `public/`). Si los modelos están instalados, la capa `talking` usa voz clonada + boca neuronal; si no, vuelve al avatar de fotos. `"engine": "fotos"` fuerza el modo anterior.
