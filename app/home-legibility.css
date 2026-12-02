@@ -1,0 +1,24 @@
+/* Legibilidad del texto de la portada sobre los videos de fondo (dic 2026).
+   Los videos claros (oficina, robot) dejaban el texto blanco casi invisible. */
+.axiom-v6-hero { position: relative; }
+.axiom-v6-hero .axiom-v6-copy { position: relative; z-index: 2; }
+.axiom-v6-hero .axiom-v6-copy::before {
+  content: ""; position: absolute; inset: -24px -32px -24px -32px; z-index: -1; pointer-events: none;
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgba(3, 8, 22, .72) 0%, rgba(3, 8, 22, .62) 55%, rgba(3, 8, 22, .45) 100%);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+}
+.axiom-v6-hero h1,
+.axiom-v6-hero h1 span { text-shadow: 0 2px 4px rgba(0,0,0,.85), 0 0 22px rgba(0,0,0,.55); }
+.axiom-v6-hero .hero-lead,
+.axiom-v6-hero .hero-lead * {
+  color: #f4f8ff !important; font-weight: 500; text-shadow: 0 1px 2px rgba(0,0,0,.95), 0 0 12px rgba(0,0,0,.7);
+}
+.axiom-v6-hero .hero-actions .secondary {
+  background: rgba(6, 14, 34, .86) !important; color: #fff !important; border-color: rgba(140, 200, 255, .45) !important;
+}
+.axiom-v6-hero .hero-actions .primary { color: #04122b !important; font-weight: 700; }
+.axiom-v6-hero .hero-actions ~ * { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+@media (max-width: 700px) {
+  .axiom-v6-hero .axiom-v6-copy::before { inset: -14px -10px; border-radius: 20px; background: rgba(3, 8, 22, .7); }
+}
