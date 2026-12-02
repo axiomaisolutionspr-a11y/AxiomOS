@@ -131,11 +131,41 @@ export function describeCheck(fecha, hora, busy, now = new Date(), lang = "es", 
 
 /* ---------- Base de datos ---------- */
 
+/** Citas activas + bloqueos (almuerzo, vacaciones…) que se cruzan con el rango. */
 export async function loadBusy(sql, from, to) {
   const rows = await sql`
     SELECT starts_at, ends_at FROM crm_appointments
     WHERE status = ANY(${ACTIVE_STATUSES}) AND starts_at < ${to.toISOString()} AND ends_at > ${from.toISOString()}`;
-  return rows;
+  let blocks = [];
+  try {
+    blocks = await sql`SELECT starts_at, ends_at FROM crm_agenda_blocks WHERE starts_at < ${to.toISOString()} AND ends_at > ${from.toISOString()}`;
+  } catch { /* tabla de bloqueos aún no creada */ }
+  return [...rows, ...blocks];
+}
+
+/** Cambia la cita a otro horario libre (sin chocar consigo misma). */
+export async function rescheduleSlot(sql, id, fecha, hora, now = new Date(), lang = "es", cfg = AGENDA) {
+  const date = localToUtc(fecha, hora, cfg);
+  const from = new Date((date?.getTime() ?? now.getTime()) - 86_400_000), to = new Date((date?.getTime() ?? now.getTime()) + 86_400_000 * 3);
+  const busy = (await sql`
+    SELECT starts_at, ends_at FROM crm_appointments
+    WHERE status = ANY(${ACTIVE_STATUSES}) AND id <> ${id} AND starts_at < ${to.toISOString()} AND ends_at > ${from.toISOString()}`);
+  let blocks = [];
+  try { blocks = await sql`SELECT starts_at, ends_at FROM crm_agenda_blocks WHERE starts_at < ${to.toISOString()} AND ends_at > ${from.toISOString()}`; } catch { /* */ }
+  const all = [...busy, ...blocks];
+  const res = checkSlot(date, all, now, cfg);
+  if (!res.ok) {
+    const alt = freeSlots(date ? new Date(date.getTime() - 2 * 3600_000) : now, all, 3, now, cfg);
+    return { ok: false, error: REASON_ES[res.reason] || res.reason, alternativas: alt.map((d) => ({ fecha: localDateString(d, cfg), hora: localTimeString(d, cfg), texto: formatSlot(d, lang, cfg) })) };
+  }
+  const ends = new Date(date.getTime() + cfg.slotMinutes * 60_000);
+  try {
+    await sql`UPDATE crm_appointments SET starts_at=${date.toISOString()}, ends_at=${ends.toISOString()}, status='agendada', updated_at=NOW() WHERE id=${id}`;
+    return { ok: true, texto: formatSlot(date, lang, cfg) };
+  } catch (e) {
+    if (String(e?.message || e).includes("crm_appointments_active_slot")) return { ok: false, error: "ese horario se acaba de ocupar" };
+    throw e;
+  }
 }
 
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
