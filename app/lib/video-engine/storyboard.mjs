@@ -87,8 +87,26 @@ const PRICE = /\$\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:\/|al|por)\s*(?:mes|month))?/
 const URL = /\b[\w-]+\.(?:com|org|net|pr|io|co)(?:\/\S*)?/i;
 
 /** Script → storyboard without AI. Groups sentences into scenes of ~6–28 words. */
-export function planFromScript(script, { maxWords = 28 } = {}) {
-  const sents = sentencesOf(script);
+// Scenes of 10 s or less (like Google Vids): ≈24 words of voiceover at a natural pace (2.6 words/s).
+export const SCENE_MAX_S = 10;
+export const SCENE_MAX_WORDS = 24;
+
+/** Splits a sentence longer than max words at commas/conjunctions (never in the middle of a number). */
+function splitLong(s, max) {
+  if (words(s).length <= max) return [s];
+  const parts = s.split(/(?<=[,;:])\s+|\s+(?=(?:y|pero|porque|para que|and|but|because)\s)/i).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    const last = out[out.length - 1];
+    if (last && words(last).length + words(p).length <= max) out[out.length - 1] = `${last} ${p}`;
+    else out.push(p);
+  }
+  // still too long (no commas): cut by word count
+  return out.flatMap((p) => { const w = words(p); if (w.length <= max) return [p]; const r = []; for (let i = 0; i < w.length; i += max) r.push(w.slice(i, i + max).join(" ")); return r; });
+}
+
+export function planFromScript(script, { maxWords = SCENE_MAX_WORDS } = {}) {
+  const sents = sentencesOf(script).flatMap((s) => splitLong(s, maxWords));
   const groups = [];
   for (const s of sents) {
     const last = groups[groups.length - 1];

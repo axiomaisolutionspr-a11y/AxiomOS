@@ -22,6 +22,18 @@ const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/\{/g, "(").replace(
  *  - words of a title appear one by one (stagger ~80 ms) = kinetic typography
  */
 export const MOTION = { inMs: 380, outMs: 220, stagger: 80, easeOut: 0.45, easeIn: 2.2 };
+/**
+ * Eased slide in ONE event. libass \\move is linear (no easing), but \\t can ease \\frz: rotating the
+ * text around a far origin (\\org, R = 100 000 px) moves it in an almost straight line by R·θ while the
+ * glyph rotation (≤0.06°) is invisible. Starts dx/dy px away and decelerates into (x, y). Measured in libass.
+ */
+const R_FAR = 100000;
+const slideIn = (x, y, dx, dy, ms = MOTION.inMs, accel = MOTION.easeOut) => {
+  const vertical = Math.abs(dy) >= Math.abs(dx), d = vertical ? dy : dx;
+  const org = vertical ? `${Math.round(x - R_FAR)},${Math.round(y)}` : `${Math.round(x)},${Math.round(y + R_FAR)}`;
+  const deg = (-(d / R_FAR) * 180 / Math.PI).toFixed(5);
+  return `\\org(${org})\\frz${deg}\\t(0,${ms},${accel},\\frz0)`;
+};
 const enter = (u, k = 1, delay = 0) => `\\alpha&HFF&\\blur${Math.round(10 * u)}\\fscx${Math.round(92 * k)}\\fscy${Math.round(92 * k)}\\t(${delay},${delay + MOTION.inMs},${MOTION.easeOut},\\alpha&H00&\\blur0\\fscx${Math.round(100 * k)}\\fscy${Math.round(100 * k)})`;
 const exit = (durMs, u) => `\\t(${Math.max(0, durMs - MOTION.outMs)},${durMs},${MOTION.easeIn},\\alpha&HFF&\\blur${Math.round(6 * u)})`;
 /** Kinetic title: every word fades/blurs in after the previous one. */
@@ -71,8 +83,8 @@ function textEvents(spec, layer, t0, t1) {
   // every element: eased entrance + eased exit (no linear fades)
   const line = (style, x, y, text, extra = "") => ev.push(`Dialogue: 1,${assTime(t0)},${assTime(t1)},${style},,0,0,0,,{\\pos(${Math.round(x)},${Math.round(y)})${extra}${layer.anim === "none" ? "" : enter(u)}${exit(dur, u)}}${text}`);
   const anim = (x, y) => {
-    if (layer.anim === "slide-up") return `\\move(${Math.round(x)},${Math.round(y + 50 * u)},${Math.round(x)},${Math.round(y)},0,${MOTION.inMs})`;
-    if (layer.anim === "slide-left") return `\\move(${Math.round(x + 90 * u)},${Math.round(y)},${Math.round(x)},${Math.round(y)},0,${MOTION.inMs})`;
+    if (layer.anim === "slide-up") return slideIn(x, y, 0, 50 * u);
+    if (layer.anim === "slide-left") return slideIn(x, y, 90 * u, 0);
     if (layer.anim === "pop") return `\\t(${MOTION.inMs},${MOTION.inMs + 140},\\fscx104\\fscy104)\\t(${MOTION.inMs + 140},${MOTION.inMs + 280},\\fscx100\\fscy100)`;
     return "";
   };
@@ -110,12 +122,12 @@ function textEvents(spec, layer, t0, t1) {
       ev.push(panel(x - 50 * u, y0 - step * 0.75, pw, step * (items.length - 1) + step * 1.5, 28 * u, t0, t1));
       items.forEach((it, i) => {
         const s = t0 + i * stagger;
-        ev.push(`Dialogue: 1,${assTime(s)},${assTime(t1)},Bullet,,0,0,0,,{\\an4\\move(${Math.round(x + 60 * u)},${Math.round(y0 + i * step)},${Math.round(x)},${Math.round(y0 + i * step)},0,${MOTION.inMs})${enter(u)}${exit(Math.round((t1 - s) * 1000), u)}}{\\1c${assColor(spec.brand.accent)}}●{\\1c${assColor(spec.brand.text)}}  ${wrap(it, vertical ? 24 : 40).map(esc).join("\\N\\h\\h\\h\\h\\h\\h")}`);
+        ev.push(`Dialogue: 1,${assTime(s)},${assTime(t1)},Bullet,,0,0,0,,{\\an4\\pos(${Math.round(x)},${Math.round(y0 + i * step)})${slideIn(x, y0 + i * step, 60 * u, 0)}${enter(u)}${exit(Math.round((t1 - s) * 1000), u)}}{\\1c${assColor(spec.brand.accent)}}●{\\1c${assColor(spec.brand.text)}}  ${wrap(it, vertical ? 24 : 40).map(esc).join("\\N\\h\\h\\h\\h\\h\\h")}`);
       });
       break;
     }
     case "callout":
-      line("Callout", w / 2, pos ? cy : h * 0.5, esc(layer.text), `\\an5${anim(w / 2, h * 0.5)}`);
+      { const yc = pos ? cy : h * 0.5; line("Callout", w / 2, yc, esc(layer.text), `\\an5${anim(w / 2, yc)}`); }
       break;
     case "cta":
       line("CTA", w / 2, pos ? cy : h * (vertical ? 0.47 : 0.68), esc(layer.text), `\\an5\\t(${MOTION.inMs},${MOTION.inMs + 160},\\fscx106\\fscy106)\\t(${MOTION.inMs + 160},${MOTION.inMs + 320},\\fscx100\\fscy100)`);

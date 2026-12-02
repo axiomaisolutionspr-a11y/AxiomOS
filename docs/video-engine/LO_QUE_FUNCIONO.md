@@ -25,11 +25,15 @@ Registro de decisiones probadas con resultados medidos. Antes de cambiar algo de
 - Pop corto (escala 104–116%) en precio, llamada a la acción y palabra hablada.
 - Efectos de sonido en las transiciones (whoosh), al aparecer títulos/llamadas (pop) y subida antes de la llamada final (riser), a volumen bajo (0.18–0.32).
 
+- **Deslizamientos con easing de verdad:** `\move` de libass es lineal. Truco medido: rotar el texto alrededor de un origen lejano (`\org` a 100 000 px) con `\t(0,380,0.45,\frz0)`; el texto se desplaza casi en línea recta y la rotación (≤0.06°) no se ve. Escalas y opacidad no se afectan.
+
 ## 5. Zonas seguras 9:16 (1080×1920) — probado en cuadros
 Fuentes: plantilla oficial de TikTok medida (arriba 240, abajo 660, lados 120 px, columna de iconos de 180 px a la derecha) y Meta Reels (dejar libre el 35% inferior). Regla combinada que usamos: **arriba 288, abajo 672, izquierda 120, derecha 160 px**.
 - Rejilla vertical: títulos `top` a 0.25h, contenido 0.29–0.54h, llamada a la acción 0.47h, **subtítulos 0.58h**, sello "Powered by" justo encima de la franja inferior (h − 672 − alto − 8).
 - Logo vertical en (130, 290), dentro de la zona segura.
 - Comprobación: generar hoja de cuadros con líneas guía rojas (ver `evidence/taller-vertical-zonas-seguras.png`) y confirmar que nada cruza las líneas ni se pisa.
+
+- **Música 20 dB bajo la voz (medido):** voz Kokoro −24 LUFS; música con `volume ≤0.18` y `sidechaincompress threshold=0.006 ratio=20 attack=15 release=350` queda en −44.5 LUFS mientras se habla (antes solo 9 dB de diferencia).
 
 ## 6. Subtítulos estilo redes (CapCut/Hormozi)
 - 3 palabras por grupo en vertical, 4 en horizontal; en vertical en MAYÚSCULAS.
@@ -40,6 +44,11 @@ Fuentes: plantilla oficial de TikTok medida (arriba 240, abajo 660, lados 120 px
 - Panel oscuro detrás de listas: opacidad ≈84% (antes 69% no bastaba sobre fondos con interfaz).
 - Fondo de foto o video detrás de listas o subtítulos largos: **desenfoque automático** (gblur 14) además del oscurecido. Se apaga con `background.blur: 0`.
 - Viñetas largas: corte de línea real (`\N`) con sangría de espacios duros (`\h`), nunca una "\" visible.
+
+## 7b. Control de calidad automático (`app/lib/video-engine/quality.mjs`)
+- Destinos (`destination`): tiktok-ad (21–34 s), tiktok, reels, shorts, whatsapp, youtube, web; fija el formato.
+- Revisa antes y después del render: gancho en <3 s, escenas de 10 s o menos, títulos ≤7 palabras, ≤5 viñetas, tiempo de lectura, ritmo de voz, subtítulos en vertical, llamada a la acción final y sello "Powered by". Da una nota 0–100.
+- El escritor parte el guion en escenas de ≤24 palabras (≈10 s), como Google Vids.
 
 ## 8. Escritor de guiones (storyboard)
 - Guion → escenas: oraciones protegiendo decimales y URLs; titulares cortos; viñetas sin el verbo inicial ("ofrecemos…"); ofertas y contactos en escenas propias; paleta de la marca mezclada para fondos.

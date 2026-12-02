@@ -12,7 +12,7 @@ test("spec: defaults, formats and validation messages in Spanish", () => {
   assert.equal(s.scenes[0].transition, "none"); assert.equal(s.scenes[1].transition, "slideup");
   assert.throws(() => normalizeSpec({ scenes: [] }), /al menos una escena/);
   assert.throws(() => normalizeSpec({ scenes: [{ layers: [{ type: "image" }] }] }), /necesita "src"/);
-  assert.throws(() => normalizeSpec({ scenes: [{ layers: [{ type: "presenter" }] }] }), /presentador necesita voz/);
+  assert.throws(() => normalizeSpec({ scenes: [{ layers: [{ type: "presenter" }] }] }), /presentador o persona hablando necesita voz/);
 });
 
 test("timeline: transitions overlap the previous scene", () => {
@@ -43,4 +43,17 @@ test("ass: long bullets wrap with a real line break, never a visible backslash",
   const line = buildASS(s, s.scenes).split("\n").find(l => l.includes("Diagnóstico"));
   assert.match(line, /(computarizado|Diagnóstico)\\N(\\h){6}(completo|computarizado)/, "wrapped line indented under the text with hard spaces");
   assert.doesNotMatch(line, /\\\\N/);
+});
+
+test("ass: slides are eased (far-origin rotation), never a linear \\move", () => {
+  const s = normalizeSpec({ format: "9:16", scenes: [{ duration: 3, layers: [
+    { type: "text", style: "bullets", items: ["Frenos", "Aceite"] },
+    { type: "text", style: "subtitle", text: "Hola", anim: "slide-up" }] }] });
+  s.scenes[0].start = 0; s.scenes[0].end = 3;
+  const ev = buildASS(s, s.scenes).split("\n").filter((l) => /Bullet|Subtitle/.test(l) && l.startsWith("Dialogue"));
+  assert.ok(ev.length >= 3);
+  for (const l of ev) {
+    assert.doesNotMatch(l, /\\move\(/);
+    assert.match(l, /\\org\(-?\d+,-?\d+\)\\frz-?0\.\d+\\t\(0,\d+,0\.45,\\frz0\)/);
+  }
 });

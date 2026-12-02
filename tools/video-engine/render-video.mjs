@@ -16,6 +16,7 @@ import { alignAudio } from "../../app/lib/avatar-engine/audio-align.mjs";
 import { toSpoken } from "../../app/lib/avatar-engine/spoken.mjs";
 import { buildASS } from "../../app/lib/video-engine/ass.mjs";
 import { normalizeSpec, timeline } from "../../app/lib/video-engine/spec.mjs";
+import { checkQuality } from "../../app/lib/video-engine/quality.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const FONTS = path.join(ROOT, "tools/video-engine/fonts");
@@ -53,6 +54,31 @@ function voiceFor(scene, spec, dir, i) {
 }
 
 /** Background clip for one scene. */
+// ── Optional GPU worker (our own server running open models: Wan 2.2 for animated clips, MuseTalk for
+// lip sync on any face). Not configured → everything below falls back to free CPU paths.
+// Protocol: POST {AXIOM_GPU_WORKER}/{task} with JSON, answer = MP4 bytes. See docs/video-engine/GPU_WORKER.md.
+const GPU = process.env.AXIOM_GPU_WORKER || "";
+function gpuTask(task, body, out) {
+  const r = spawnSync(process.execPath, ["-e", `fetch(process.argv[1],{method:"POST",headers:{"content-type":"application/json"},body:require("fs").readFileSync(0)}).then(async r=>{if(!r.ok)throw new Error(r.status+" "+await r.text());require("fs").writeFileSync(process.argv[2],Buffer.from(await r.arrayBuffer()))}).catch(e=>{console.error(e.message);process.exit(1)})`, `${GPU.replace(/\/$/, "")}/${task}`, out], { input: JSON.stringify(body), maxBuffer: 1 << 28, timeout: 15 * 60 * 1000 });
+  if (r.status !== 0) throw new Error(`Servidor GPU (${task}): ${String(r.stderr).trim() || "sin respuesta"}`);
+  return out;
+}
+const b64 = (f) => fs.readFileSync(f).toString("base64");
+
+/** "generated" background → animated clip (GPU) or a free fallback (still image with Ken Burns / brand gradient). */
+function resolveGenerated(scene, spec, len, dir, i, base, log) {
+  const bg = scene.background;
+  if (GPU) {
+    const out = path.join(dir, `s${i}_generado.mp4`);
+    gpuTask("i2v", { prompt: bg.prompt || "", image: bg.image ? b64(resolveSrc(bg.image, base)) : null, seconds: Math.min(10, Math.ceil(len)), w: spec.w, h: spec.h, fps: spec.fps, seed: bg.seed ?? 7 }, out);
+    return { ...bg, type: "video", src: out };
+  }
+  log(`  escena ${i + 1}: fondo animado por IA pendiente del servidor GPU → ${bg.image ? "imagen con movimiento de cámara" : "degradado de marca"} (gratis).`);
+  return bg.image ? { ...bg, type: "image", src: bg.image, kenburns: true } : { type: "gradient" };
+}
+
+let LOG = (m) => process.stderr.write(m + "\n");
+
 function background(scene, spec, len, out, base) {
   const { w, h, fps } = spec, bg = scene.background, frames = Math.ceil(len * fps);
   const common = ["-t", len.toFixed(3), "-r", String(fps), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out];
@@ -82,10 +108,26 @@ async function presenter(layer, scene, spec, voice, dir, i) {
   return raw;
 }
 
+/**
+ * Person speaking the scene's voice with lip sync.
+ *  - presenter / face = avatar folder (manifest.json): our own engine, free, on CPU (any person who
+ *    recorded an authorized video, built with tools/avatar-builder).
+ *  - face = photo or video: needs the GPU worker (MuseTalk, MIT).
+ */
+async function talkingClip(layer, scene, spec, voice, dir, i, base) {
+  const face = layer.type === "presenter" ? layer.avatar : layer.face;
+  const dirFace = resolveSrc(face, base);
+  if (fs.existsSync(path.join(dirFace, "manifest.json"))) return presenter({ ...layer, avatar: dirFace }, scene, spec, voice, dir, i);
+  if (!GPU) throw new Error(`Escena ${i + 1}: para que hable una foto o video ("${face}") hace falta el servidor GPU. Gratis: crea el avatar con tools/avatar-builder (video autorizado de 20 s) y usa su carpeta.`);
+  const out = path.join(dir, `s${i}_habla.mp4`);
+  return gpuTask("talk", { face: b64(dirFace), faceName: path.basename(dirFace), audio: b64(voice.wav), fps: spec.fps }, out);
+}
+
 /** Composites one scene (background + images + presenter + voice) into a clip. */
 async function sceneClip(scene, spec, len, voice, dir, i, base) {
   const { w, h, fps } = spec, u = Math.min(w, h) / 1080;
   const bgFile = path.join(dir, `s${i}_fondo.mp4`);
+  if (scene.background.type === "generated") scene = { ...scene, background: resolveGenerated(scene, spec, len, dir, i, base, LOG) };
   background(scene, spec, len, bgFile, base);
   const inputs = ["-i", bgFile];
   const chains = [];
@@ -99,8 +141,8 @@ async function sceneClip(scene, spec, len, voice, dir, i, base) {
       chains.push(`[${n}:v]format=rgba,scale=${lw}:-1${pop},fade=in:st=${t0}:d=0.3:alpha=1,fade=out:st=${Math.max(t0, t1 - 0.25)}:d=0.25:alpha=1[im${n}]`);
       chains.push(`${last}[im${n}]overlay=x='${x}+(${lw}-overlay_w)/2':y='${Math.round(l.y * h)}-overlay_h/2':enable='between(t,${t0},${t1})'[v${n}]`);
       last = `[v${n}]`; n++;
-    } else if (l.type === "presenter") {
-      const pv = await presenter(l, scene, spec, voice, dir, i);
+    } else if (l.type === "presenter" || l.type === "talking") {
+      const pv = await talkingClip(l, scene, spec, voice, dir, i, base);
       inputs.push("-i", pv);
       const pos = l.position;
       if (pos === "full") {
@@ -136,6 +178,9 @@ export async function renderVideo(specInput, outFile, opts = {}) {
   fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
   const dir = opts.workDir || fs.mkdtempSync(path.join(path.dirname(path.resolve(outFile)), ".render-"));
   const log = opts.log || ((m) => process.stderr.write(m + "\n"));
+  LOG = log;
+  const pre = checkQuality(spec);
+  for (const x of pre.issues) log(`[calidad ${x.level}] ${x.msg}`);
 
   // 1) voices and scene lengths
   const voices = spec.scenes.map((sc, i) => { if (!sc.voiceover || spec.voice.engine === "none") return null; log(`voz escena ${i + 1}…`); return voiceFor(sc, spec, dir, i); });
@@ -194,10 +239,12 @@ export async function renderVideo(specInput, outFile, opts = {}) {
     lastV = "[t2]"; idx++;
   }
   let af = `[0:a]aresample=48000[voz]`, lastA = "[voz]";
+  // music under speech: measured with Kokoro voice (−24 LUFS) → ducked music −44.5 LUFS = 20.5 dB below
+  // the voice (rule: background ≥20 dB under speech). Volume capped at 0.18 when ducking.
   if (spec.music) {
     inputs.push("-stream_loop", "-1", "-i", resolveSrc(spec.music.src, base));
-    af += `;[${idx}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${spec.music.volume},atrim=0:${total.toFixed(3)},afade=t=in:d=1,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(3)}:d=1.5[mus]`;
-    if (spec.music.duck) af += `;[voz]asplit=2[voz1][voz2];[mus][voz2]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[musd];[voz1][musd]amix=inputs=2:duration=first:normalize=0[mix]`;
+    af += `;[${idx}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${spec.music.duck ? Math.min(spec.music.volume, 0.18) : spec.music.volume},atrim=0:${total.toFixed(3)},afade=t=in:d=1,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(3)}:d=1.5[mus]`;
+    if (spec.music.duck) af += `;[voz]asplit=2[voz1][voz2];[mus][voz2]sidechaincompress=threshold=0.006:ratio=20:attack=15:release=350[musd];[voz1][musd]amix=inputs=2:duration=first:normalize=0[mix]`;
     else af += `;[voz][mus]amix=inputs=2:duration=first:normalize=0[mix]`;
     lastA = "[mix]"; idx++;
   }
@@ -226,6 +273,7 @@ export async function renderVideo(specInput, outFile, opts = {}) {
   ff([...inputs, "-filter_complex", vf.join(";") + ";" + af, "-map", lastV, "-map", "[aout]", "-t", total.toFixed(3), "-r", String(spec.fps), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", opts.preset || "veryfast", "-crf", "20", "-profile:v", "high", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", outFile], "final");
 
   const info = { out: outFile, format: spec.format, w: spec.w, h: spec.h, durationS: +total.toFixed(2), scenes: spec.scenes.map((s, i) => ({ id: s.id, start: +s.start.toFixed(2), length: +s.length.toFixed(2), words: s.words.length, voice: !!voices[i] })), renderS: +((Date.now() - t0) / 1000).toFixed(1) };
+  info.quality = checkQuality(spec, spec.scenes);
   if (!opts.keep) fs.rmSync(dir, { recursive: true, force: true });
   return info;
 }

@@ -31,3 +31,12 @@ test("AI writer contract: strict schema and grounded instructions", () => {
   assert.equal(STORYBOARD_SCHEMA.properties.scenes.items.additionalProperties, false);
   assert.match(storyboardInstructions({ business: "Taller Ramos" }), /No inventes precios/);
 });
+
+test("storyboard: every scene is 10 s or less (≤24 words of voice), long sentences split at commas", async () => {
+  const { planFromScript, SCENE_MAX_WORDS } = await import("../app/lib/video-engine/storyboard.mjs");
+  const long = "En nuestro taller revisamos los frenos, cambiamos el aceite, alineamos las gomas, hacemos diagnóstico computarizado completo y además te damos una inspección gratis de cuarenta puntos para que manejes tranquilo todo el año.";
+  const sb = planFromScript(long + " Llámanos al 787-555-0142.");
+  for (const sc of sb.scenes) assert.ok(sc.voiceover.split(/\s+/).length <= SCENE_MAX_WORDS, sc.voiceover);
+  assert.ok(sb.scenes.length >= 3);
+  assert.ok(sb.scenes.some((sc) => /787-555-0142/.test(sc.voiceover)), "phone number kept whole");
+});
