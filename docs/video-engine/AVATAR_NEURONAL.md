@@ -37,3 +37,8 @@ Los pesos se descargan de huggingface.co y storage.googleapis.com, que están bl
 - **Caché por personaje** (`~/.cache/axiomai-neural/`): puntos de la cara, recortes y latentes del video fuente se calculan una sola vez (12 min la primera vez; luego 10 s).
 - Mezcla por frecuencias: tono y luz amplios del cuadro real en la piel (sin banda gris), forma de boca y mandíbula del modelo, textura fina real (barba, poros); solo los labios (+ margen fino) quedan 100% del modelo. Todo se calcula en una región alrededor de la cara, no en el cuadro completo.
 - Resultado: 2.4–2.6 s por cuadro con retoque (antes 6.6) → 8.6 s de video en ~9 min en 2 núcleos.
+
+## Axira con boca neuronal (2-dic-2026)
+- Probada con su video autorizado (5.6 s, 480×576) y voz Kokoro en español (8.1 s) e inglés (7.5 s): 1.6 y 1.2 s por cuadro.
+- La nariz no se deforma: la máscara empieza debajo de la nariz; ojos, cabeza, pelo y manos son los del video real. La velocidad de la boca la dicta el audio (Whisper), no reglas fijas.
+- Límite: 5.6 s de material se recorren ida y vuelta; con 2–5 min de video maestro la variedad de gestos sería mucho mayor.
