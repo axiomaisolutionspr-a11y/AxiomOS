@@ -100,7 +100,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <i />
                 <img
                   className="axiom-robot-brand-display"
-                  src="/axiomai-logo-transparent.webp"
+                  src="/images/axiomai-logo-header.webp"
+                  loading="lazy"
                   alt=""
                   aria-hidden="true"
                 />
