@@ -1425,3 +1425,29 @@ body[data-home="v2"] .axl-launch {
 .ax2-calc input[type="range"]:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 2px var(--ax-accent), 0 0 0 6px rgba(56, 189, 248, 0.35);
 }
+
+/* Pasos: 3 columnas en tableta y una sola con línea vertical en pantallas angostas */
+@media (max-width: 1000px) and (min-width: 761px) {
+  .ax2 .ax2-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ax2 .ax2-steps .ax2-card {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 760px) {
+  .ax2 .ax2-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ax2 .ax2-steps .ax2-step:not(:last-child)::after {
+    display: block;
+    top: auto;
+    bottom: -19px;
+    left: 55px;
+    right: auto;
+    width: 2px;
+    height: 20px;
+    background: rgba(56, 189, 248, 0.45);
+  }
+}
