@@ -18,7 +18,6 @@ import SiteExperience from "./site-experience";
 import RobotCompanion from "./robot-companion";
 import BrainBotFigure from "./brainbot-figure";
 import CrmPageFlag from "./crm-page-flag";
-import AxiraLiveWeb from "./components/axira-live/AxiraLiveWeb";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -76,7 +75,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <RobotCompanion />
         <CrmPageFlag />
         {children}
-        <AxiraLiveWeb />
 
         <div className="axiom-robotics-portal">
           <button

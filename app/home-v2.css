@@ -1451,3 +1451,10 @@ body[data-home="v2"] .axl-launch {
     background: rgba(56, 189, 248, 0.45);
   }
 }
+
+/* Tarjetas de "Pruébala" (sin avatar mientras se crea el propio) */
+.ax2-try {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
