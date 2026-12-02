@@ -25,7 +25,10 @@ export function nextAction(contact: Pick<Contact, "stage" | "unread" | "followUp
 }
 export function summaryFromNotes(notes: string) {
   const match = [...notes.matchAll(/(?:Solicitud|Solicitud del cliente|Motivo):\s*([^\n]+)/g)].at(-1);
-  return match?.[1]?.slice(0, 220) || "Revisar el historial para conocer lo que necesita.";
+  if (match?.[1]) return match[1].slice(0, 220);
+  const team = [...notes.matchAll(/Nota del equipo:\s*([^\n]+)/g)].at(-1);
+  if (team?.[1]) return team[1].slice(0, 220);
+  return "Todavía no sabemos qué necesita. Escríbele o llámalo para preguntarle.";
 }
 export function cleanNotes(notes: string) {
   return notes.replace(/^.*\[WA_(?:REQUEST|EMAIL_ACCEPTED|SMS_ATTEMPT|SMS_ACCEPTED):[^\]]+\].*\n?/gm, "").trim();
