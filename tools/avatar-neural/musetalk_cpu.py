@@ -95,7 +95,8 @@ def main():
     ap.add_argument("--landmarker", default=os.environ.get("FACE_LANDMARKER", "/home/claude/models/mediapipe/face_landmarker.task"))
     ap.add_argument("--fps", type=int, default=25); ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--margin", type=int, default=10); ap.add_argument("--retouch", type=float, default=0.0)
-    ap.add_argument("--max-frames", type=int, default=0); ap.add_argument("--threads", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--max-frames", type=int, default=0); ap.add_argument("--hq", action="store_true", help="full VAE decoder (10x slower)");
+    ap.add_argument("--cache", default=os.environ.get("NEURAL_CACHE", os.path.expanduser("~/.cache/axiomai-neural"))); ap.add_argument("--threads", type=int, default=os.cpu_count() or 2)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     t0 = time.time()
@@ -116,6 +117,10 @@ def main():
     model.load_state_dict(sd, assign=True); model.eval()
     unet = type("U", (), {"model": model})()
     pe = PositionalEncoding(d_model=384)
+    tiny = None
+    if not a.hq:
+        from diffusers import AutoencoderTiny
+        tiny = AutoencoderTiny.from_pretrained(os.path.join(a.models, "taesd")).eval()
     ap_ = AudioProcessor(feature_extractor_path=os.path.join(a.models, "whisper"))
     whisper = WhisperModel.from_pretrained(os.path.join(a.models, "whisper")).eval()
     feats, n_samples = ap_.get_audio_feature(a.audio)
@@ -123,19 +128,31 @@ def main():
     n_out = len(chunks) if not a.max_frames else min(len(chunks), a.max_frames)
     print(f"modelos y audio listos en {time.time() - t0:.1f}s; cuadros a generar: {n_out}", flush=True)
 
-    frames = frames_of(a.video, a.fps, min(n_out, 300))  # ≤12 s of source, cycled back and forth
-    n_src = min(len(frames), n_out)  # only the frames we will use (cycled back and forth)
-    frames = frames[:n_src]
-    L = landmarks(frames, a.landmarker)
-    L = list(smooth(np.stack(L), 1))
+    # per-character cache: landmarks, crop boxes and VAE latents of the source video are computed once
+    import hashlib
+    st = os.stat(a.video)
+    key = hashlib.sha1(f"{os.path.abspath(a.video)}|{st.st_size}|{st.st_mtime_ns}|{a.fps}|{a.margin}|v2".encode()).hexdigest()[:16]
+    cdir = os.path.join(a.cache, key); os.makedirs(cdir, exist_ok=True)
+    frames = frames_of(a.video, a.fps, 300)  # ≤12 s of source, cycled back and forth
+    n_src = min(len(frames), n_out)
     h, w = frames.shape[1:3]
-    boxes = boxes_from(L, h, w, a.margin)
-    print(f"caras y recortes listos en {time.time() - t0:.1f}s", flush=True)
+    cf = os.path.join(cdir, "prep.pt")
+    prep = torch.load(cf, weights_only=False) if os.path.exists(cf) else None
+    if prep is None or len(prep["lat"]) < n_src:
+        L = landmarks(frames, a.landmarker)
+        L = list(smooth(np.stack(L), 1))
+        boxes = boxes_from(L, h, w, a.margin)
+        lat = []
+        for f, (x1, y1, x2, y2) in zip(frames, boxes):
+            crop = cv2.resize(f[y1:y2, x1:x2], (256, 256), interpolation=cv2.INTER_LANCZOS4)
+            lat.append(vae.get_latents_for_unet(crop))
+        torch.save({"L": np.stack(L), "boxes": boxes, "lat": lat}, cf)
+        print(f"video del personaje preparado y guardado en caché ({len(lat)} cuadros) en {time.time() - t0:.1f}s", flush=True)
+    else:
+        L, boxes, lat = list(prep["L"]), prep["boxes"], prep["lat"]
+        print(f"video del personaje desde la caché en {time.time() - t0:.1f}s", flush=True)
+    frames, L, boxes, lat = frames[:n_src], L[:n_src], boxes[:n_src], lat[:n_src]
 
-    lat = []
-    for f, (x1, y1, x2, y2) in zip(frames, boxes):
-        crop = cv2.resize(f[y1:y2, x1:x2], (256, 256), interpolation=cv2.INTER_LANCZOS4)
-        lat.append(vae.get_latents_for_unet(crop))
     order = list(range(n_src)) + list(range(n_src - 1, -1, -1))  # forward, then backward
     retouch = None
     if a.retouch > 0:
@@ -151,31 +168,45 @@ def main():
         audio = pe(chunks[s:s + len(idx)])
         latb = torch.cat([lat[k] for k in idx], 0)
         pred = unet.model(latb, torch.tensor([0]), encoder_hidden_states=audio).sample
-        faces = vae.decode_latents(pred)  # BGR uint8, 256×256
+        if a.hq:
+            faces = vae.decode_latents(pred)  # BGR uint8, 256×256
+        else:  # TAESD (MIT): same latent space, ~10x faster; its slight tone shift is removed below
+            x = tiny.decode(pred).sample.clamp(-1, 1)
+            faces = ((x + 1) * 127.5).permute(0, 2, 3, 1).numpy().astype(np.uint8)[..., ::-1]
         for k, face in zip(idx, faces):
             x1, y1, x2, y2 = boxes[k]
-            out = frames[k].copy()
-            gen = cv2.resize(face.astype(np.uint8), (x2 - x1, y2 - y1), interpolation=cv2.INTER_LANCZOS4)
-            full = out.copy(); full[y1:y2, x1:x2] = gen
-            m = mouth_mask(out.shape, L[k], max(4, (x2 - x1) * 0.035))
-            # 1) color: match the generated lower face to the real frame on the mask edge
-            g = full.astype(np.float32); o = out.astype(np.float32)
-            ring = (m[..., 0] > 0.15) & (m[..., 0] < 0.7)
-            if ring.any():
-                g += (o[ring].mean(0) - g[ring].mean(0)) * 0.8
-            # 2) texture: the model works at 256 px and smooths the beard/skin; put back the real fine detail
-            #    (stubble, pores) everywhere except around the lips, whose shape changed
-            lips = np.zeros(out.shape[:2], np.float32)
-            cv2.fillPoly(lips, [np.array([L[k][i] for i in LIPS], np.int32)], 1.0)
-            fw = (x2 - x1)
-            lips = cv2.GaussianBlur(cv2.dilate(lips, np.ones((3, 3), np.uint8), iterations=max(1, int(fw * 0.06))), (0, 0), fw * 0.04)[..., None]
+            fw, fh = x2 - x1, y2 - y1
+            # work only on a region around the face (fast), never on the whole 1080×1920 frame
+            rx1, ry1 = max(0, x1 - fw // 3), max(0, y1 - fh // 3)
+            rx2, ry2 = min(w, x2 + fw // 3), min(h, y2 + fh // 4)
+            frame = frames[k].copy()
+            o = frame[ry1:ry2, rx1:rx2].astype(np.float32)
+            g = o.copy()
+            g[y1 - ry1:y2 - ry1, x1 - rx1:x2 - rx1] = cv2.resize(face.astype(np.uint8), (fw, fh), interpolation=cv2.INTER_LANCZOS4)
+            P = L[k] - np.array([rx1, ry1], np.float32)
+            m = mouth_mask(o.shape, P, max(4, fw * 0.035))
+            lips = np.zeros(o.shape[:2], np.float32)
+            cv2.fillPoly(lips, [np.array([P[i] for i in LIPS], np.int32)], 1.0)
+            # protect only the lips themselves (+ a thin margin): mustache and beard around them stay real
+            lips = cv2.GaussianBlur(cv2.dilate(lips, np.ones((3, 3), np.uint8), iterations=max(1, int(fw * 0.02))), (0, 0), fw * 0.015)[..., None]
+            skin = 1 - np.clip(lips * 1.2, 0, 1)
+            # 1) tone: broad light and color (low frequencies) come from the real frame on the skin, so the
+            #    regenerated area never looks grayer or flatter; the mouth keeps the model's own tone
+            sL = max(6.0, fw * 0.10)
+            lo_g, lo_o = cv2.GaussianBlur(g, (0, 0), sL), cv2.GaussianBlur(o, (0, 0), sL)
+            g = g + (lo_o - lo_g) * np.maximum(skin, 0.6)
+            ring = (m[..., 0] > 0.15) & (m[..., 0] < 0.7) & (lips[..., 0] < 0.2)
+            if ring.any():  # residual shift around the lips
+                g = g + ((o[ring].mean(0) - g[ring].mean(0)) * (1 - skin))
+            # 2) texture: model works at 256 px and smooths the beard/skin → real fine detail back (not on lips)
             detail = o - cv2.GaussianBlur(o, (0, 0), max(1.5, fw * 0.006))
-            g = g + detail * 0.85 * (1 - np.clip(lips * 1.3, 0, 1))
-            comp = o * (1 - m) + g * m
-            comp = np.clip(comp, 0, 255).astype(np.uint8)
+            g = g + detail * (0.25 + 0.65 * skin)
+            comp = np.clip(o * (1 - m) + g * m, 0, 255).astype(np.uint8)
             if retouch:
-                p = L[k]; fx, fy = p[CHEEK_L][0], p[10][1]; fs = abs(p[CHEEK_R][0] - p[CHEEK_L][0])
-                comp = retouch(comp, min(fx, p[CHEEK_R][0]), fy, fs, lines=a.retouch, smooth=0.5 * a.retouch)
+                fx = min(P[CHEEK_L][0], P[CHEEK_R][0]); fs = abs(P[CHEEK_R][0] - P[CHEEK_L][0])
+                comp = retouch(comp, fx, P[10][1], fs, lines=a.retouch, smooth=0.5 * a.retouch)
+            frame[ry1:ry2, rx1:rx2] = comp
+            comp = frame
             enc.stdin.write(comp.tobytes())
         done = min(n_out, s + a.batch)
         if done % (a.batch * 10) == 0 or done == n_out:

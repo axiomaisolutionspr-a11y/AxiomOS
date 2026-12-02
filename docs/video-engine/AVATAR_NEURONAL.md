@@ -31,3 +31,9 @@ Los pesos se descargan de huggingface.co y storage.googleapis.com, que están bl
 - Memoria: el UNet (3.4 GB) se carga con `mmap` + `assign` (una sola copia) y solo se decodifican los cuadros necesarios; con eso cabe en 8 GB.
 - PyTorch: el servidor de la edición CPU está bloqueado; se instala la de PyPI (`torch==2.9.1`, funciona en CPU) y `torchvision==0.24.1 --no-deps`.
 - Motor: el personaje `rolando` trae `clone` (voz) y `neural.video` (fuente privada en `assets/characters/rolando/`, fuera de `public/`). Si los modelos están instalados, la capa `talking` usa voz clonada + boca neuronal; si no, vuelve al avatar de fotos. `"engine": "fotos"` fuerza el modo anterior.
+
+## Versión 2 (2-dic-2026): 2.5× más rápida y sin banda gris
+- Medición: UNet 0.8 s/cuadro; el decodificador VAE 3.8 s/cuadro era el cuello de botella. Ahora se decodifica con **TAESD** (MIT, mismo espacio latente, 10× más rápido; `--hq` vuelve al VAE completo).
+- **Caché por personaje** (`~/.cache/axiomai-neural/`): puntos de la cara, recortes y latentes del video fuente se calculan una sola vez (12 min la primera vez; luego 10 s).
+- Mezcla por frecuencias: tono y luz amplios del cuadro real en la piel (sin banda gris), forma de boca y mandíbula del modelo, textura fina real (barba, poros); solo los labios (+ margen fino) quedan 100% del modelo. Todo se calcula en una región alrededor de la cara, no en el cuadro completo.
+- Resultado: 2.4–2.6 s por cuadro con retoque (antes 6.6) → 8.6 s de video en ~9 min en 2 núcleos.
