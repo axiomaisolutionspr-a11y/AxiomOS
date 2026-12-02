@@ -17,6 +17,7 @@ import { toSpoken } from "../../app/lib/avatar-engine/spoken.mjs";
 import { buildASS } from "../../app/lib/video-engine/ass.mjs";
 import { normalizeSpec, timeline } from "../../app/lib/video-engine/spec.mjs";
 import { checkQuality } from "../../app/lib/video-engine/quality.mjs";
+import { characterById } from "../../app/lib/video-engine/characters.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const FONTS = path.join(ROOT, "tools/video-engine/fonts");
@@ -116,7 +117,8 @@ async function presenter(layer, scene, spec, voice, dir, i) {
  */
 async function talkingClip(layer, scene, spec, voice, dir, i, base) {
   const face = layer.type === "presenter" ? layer.avatar : layer.face;
-  const dirFace = resolveSrc(face, base);
+  const ch = characterById(face); // platform character by id ("presentador-01", "axira")
+  const dirFace = ch ? path.join(ROOT, ch.folder) : resolveSrc(face, base);
   if (fs.existsSync(path.join(dirFace, "manifest.json"))) return presenter({ ...layer, avatar: dirFace }, scene, spec, voice, dir, i);
   if (!GPU) throw new Error(`Escena ${i + 1}: para que hable una foto o video ("${face}") hace falta el servidor GPU. Gratis: crea el avatar con tools/avatar-builder (video autorizado de 20 s) y usa su carpeta.`);
   const out = path.join(dir, `s${i}_habla.mp4`);
@@ -186,6 +188,10 @@ export async function renderVideo(specInput, outFile, opts = {}) {
   LOG = log;
   const pre = checkQuality(spec);
   for (const x of pre.issues) log(`[calidad ${x.level}] ${x.msg}`);
+
+  // a platform character brings its own voice unless the spec chose one
+  const chUsed = spec.scenes.flatMap(sc => sc.layers).map(l => characterById(l.face || l.avatar)).find(Boolean);
+  if (chUsed && !(specInput.voice && specInput.voice.voice)) spec.voice.voice = chUsed.voice[spec.lang] || spec.voice.voice;
 
   // 1) voices and scene lengths
   const voices = spec.scenes.map((sc, i) => { if (!sc.voiceover || spec.voice.engine === "none") return null; log(`voz escena ${i + 1}…`); return voiceFor(sc, spec, dir, i); });

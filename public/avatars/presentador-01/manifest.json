@@ -1,0 +1,111 @@
+{
+ "id": "presentador-01",
+ "name": "Presentador 1",
+ "w": 720,
+ "h": 1280,
+ "base": "base.jpg",
+ "mouthRegion": [
+  205,
+  739,
+  310,
+  214
+ ],
+ "visemes": {
+  "mbp": "mbp.jpg",
+  "rest": "rest.jpg",
+  "a": "a.jpg",
+  "e": "e.jpg",
+  "s": "s.jpg",
+  "o": "o.jpg",
+  "u": "u.jpg",
+  "half": "half.jpg",
+  "i": "i.jpg"
+ },
+ "blink": null,
+ "params": {
+  "headMotion": 0.6
+ },
+ "build": {
+  "mbp": {
+   "frame": 624,
+   "inliers": 40,
+   "open": 7,
+   "teeth": 0.019
+  },
+  "rest": {
+   "frame": 388,
+   "inliers": 128,
+   "open": 8,
+   "teeth": 0.029
+  },
+  "a": {
+   "frame": 453,
+   "inliers": 123,
+   "open": 50,
+   "teeth": 0.131
+  },
+  "e": {
+   "frame": 462,
+   "inliers": 99,
+   "open": 33,
+   "teeth": 0.121
+  },
+  "s": {
+   "frame": 449,
+   "inliers": 103,
+   "open": 27,
+   "teeth": 0.121
+  },
+  "o": {
+   "frame": 175,
+   "inliers": 88,
+   "open": 36,
+   "teeth": 0.046
+  },
+  "u": {
+   "frame": 556,
+   "inliers": 87,
+   "open": 18,
+   "teeth": 0.042
+  },
+  "half": {
+   "frame": 502,
+   "inliers": 84,
+   "open": 26,
+   "teeth": 0.063
+  },
+  "i": {
+   "frame": 449,
+   "inliers": 103,
+   "open": 27,
+   "teeth": 0.121
+  }
+ },
+ "source": {
+  "video": "src2.mp4",
+  "crop": [
+   43,
+   112,
+   1017,
+   1808
+  ],
+  "face": [
+   189.4,
+   549.0,
+   341.2
+  ],
+  "aligned_ok": 568,
+  "frames": 667
+ },
+ "license": "Imagen propiedad de AxiomAI Solutions con autorización; no usar fuera de la plataforma.",
+ "voice": {
+  "es": "em_alex",
+  "en": "am_michael"
+ },
+ "consent": {
+  "approvedBy": "Rolando Oquendo (CEO, AxiomAI Solutions)",
+  "date": "2026-12-01",
+  "scope": "Personaje de la plataforma de videos de AxiomAI",
+  "note": "Si la persona del video no es quien aprobó, falta su autorización escrita antes de usarlo en anuncios o para clientes."
+ }
+}

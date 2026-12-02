@@ -32,3 +32,11 @@ test("quality: flags long scenes, late hook, crowded text and missing seal", () 
   for (const r of ["gancho", "escena", "texto", "marca"]) assert.ok(rules.includes(r), `${r}: ${JSON.stringify(q.issues)}`);
   assert.ok(q.score < 60);
 });
+
+test("characters: platform presenters resolve by id with their folder and voices", async () => {
+  const { CHARACTERS, characterById } = await import("../app/lib/video-engine/characters.mjs");
+  const fs = await import("node:fs");
+  for (const c of CHARACTERS) assert.ok(fs.existsSync(`${c.folder}/manifest.json`), c.id);
+  assert.equal(characterById("presentador-01").voice.es, "em_alex");
+  assert.equal(characterById("nadie"), null);
+});
