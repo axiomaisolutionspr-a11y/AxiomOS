@@ -1,10 +1,34 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./home-v2.css";
 
 const WHATSAPP_URL = "https://wa.me/17874503679";
+
+// Carga el video solo cuando está por verse, para que la portada abra rápido.
+function LazyVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (!video.src) video.src = src;
+          if (!reducedMotion) void video.play().catch(() => {});
+        } else if (video.src) {
+          video.pause();
+        }
+      },
+      { rootMargin: "300px" }
+    );
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [src]);
+  return <video ref={ref} muted loop playsInline preload="none" aria-hidden="true" />;
+}
 
 function Icon({ d }: { d: string }) {
   return (
@@ -753,7 +777,7 @@ export default function Home() {
         <nav className="ax2-shell ax2-nav" aria-label={t("Navegación principal", "Main navigation")}>
           <a className="ax2-brand" href="#top" aria-label="AxiomAI Solutions">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/axiomai-logo-transparent.webp" alt="" width={64} height={48} />
+            <img src="/images/axiomai-logo-header.webp" alt="" width={52} height={39} />
             <span>AxiomAI <b>Solutions</b></span>
           </a>
 
@@ -903,7 +927,7 @@ export default function Home() {
             </div>
           </div>
           <div className="ax2-media">
-            <video src="/videos/axiomai-avatar-new-web.mp4" autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+            <LazyVideo src="/videos/axiomai-avatar-new-web.mp4" />
             <span className="ax2-media-tag"><i />Axira · {t("asistente virtual", "virtual assistant")}</span>
           </div>
         </div>
@@ -956,7 +980,7 @@ export default function Home() {
               </div>
             </div>
             <div className="ax2-media">
-              <video src="/videos/axiomai-robotics-showcase-bg-light.mp4" autoPlay muted loop playsInline preload="none" aria-hidden="true" />
+              <LazyVideo src="/videos/axiomai-robotics-showcase-bg-light.mp4" />
             </div>
           </div>
         </div>
