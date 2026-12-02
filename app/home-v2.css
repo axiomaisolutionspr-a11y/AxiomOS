@@ -1020,7 +1020,16 @@ body[data-home="v2"] .axl-launch {
   }
 
   .ax2-panel-stats {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .ax2-panel-stats div {
+    padding: 10px;
+    font-size: 12.5px;
+  }
+
+  .ax2-panel-stats small {
+    font-size: 11px;
   }
 
   .ax2-brand span {
@@ -1361,4 +1370,58 @@ body[data-home="v2"] .axl-launch {
   .ax2-card::before {
     transition: none;
   }
+}
+
+/* Barras de la calculadora con el color de la marca */
+.ax2-calc input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 28px;
+  background: transparent;
+}
+
+.ax2-calc input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #1f3150;
+}
+
+.ax2-calc input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #1f3150;
+}
+
+.ax2-calc input[type="range"]::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ax-accent);
+}
+
+.ax2-calc input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 3px solid #070b14;
+  border-radius: 50%;
+  background: var(--ax-accent);
+  box-shadow: 0 0 0 2px var(--ax-accent);
+}
+
+.ax2-calc input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #070b14;
+  border-radius: 50%;
+  background: var(--ax-accent);
+  box-shadow: 0 0 0 2px var(--ax-accent);
+}
+
+.ax2-calc input[type="range"]:focus-visible {
+  outline: none;
+}
+
+.ax2-calc input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--ax-accent), 0 0 0 6px rgba(56, 189, 248, 0.35);
 }
