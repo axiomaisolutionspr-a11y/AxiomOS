@@ -11,6 +11,8 @@ El presentador actual cambia entre 8 fotos de boca. Por más retoque y movimient
 | LivePortrait | Anima una FOTO (gestos y cabeza) | Código y pesos MIT; **no usar** los detectores de InsightFace (no comerciales): reemplazarlos por MediaPipe (Apache) | Sí, más lento |
 | MediaPipe Face Landmarker | 478 puntos de la cara (labios, mandíbula, ojos) para seguimiento y máscaras | Apache 2.0 | Sí, tiempo real |
 
+**Ojo (verificado en el README oficial de MuseTalk, línea de licencias):** los pesos se entrenaron con el conjunto HDTF y datos privados, y piden consultar con los dueños de HDTF los temas de comercialización. Antes de vender videos hechos con MuseTalk hay que confirmarlo; para pruebas internas en QA no hay problema.
+
 Descartados: Wav2Lip (no comercial), modelos de InsightFace (no comerciales), LatentSync (licencia contradictoria entre fuentes: confirmar antes de usar).
 
 ## Bloqueo actual
