@@ -57,6 +57,11 @@ Fuentes: plantilla oficial de TikTok medida (arriba 240, abajo 660, lados 120 px
 - Sello "Powered by" en vertical: arriba a la derecha (y 290), así nunca choca con subtítulos ni con la llamada a la acción.
 - Capa: `{ "type": "talking", "face": "carpeta-del-avatar", "position": "full" }`. Voz masculina Kokoro: `em_alex`.
 
+## 7d. Personaje vivo y retoque (2-dic-2026)
+- **Capa viva**: si la persona habla todo el video (no hay cuadros quietos), la boca sale de nuestras formas (guiadas por la voz) y **ojos, cejas y movimiento de cabeza salen de su video real**: banda de ojos alineada por cuadro (15 por segundo, en una hoja `live_eyes.jpg`) + pose real de la cabeza (afín suavizada, a la mitad de amplitud, centrada, zoom 4%). Se recorre en ida y vuelta para no saltar. Resultado: parpadeos y gestos reales, sin costuras.
+- **Retoque "más joven"** (`tools/avatar-builder/retouch.py`, `--retouch 1.0`): baja solo las líneas oscuras de frecuencia media (surcos junto a la boca, bajo los ojos, frente) y empareja la piel un poco; ojos, cejas, labios, dientes, nariz y pelo protegidos. Se aplica igual a la base, a cada forma de boca y a cada cuadro de ojos, y fuera de cada máscara se pega exactamente la base retocada: sin costuras ni parpadeo del retoque.
+- Personaje `rolando` reconstruido así (pedido y aprobado por Rolando).
+
 ## 8. Escritor de guiones (storyboard)
 - Guion → escenas: oraciones protegiendo decimales y URLs; titulares cortos; viñetas sin el verbo inicial ("ofrecemos…"); ofertas y contactos en escenas propias; paleta de la marca mezclada para fondos.
 

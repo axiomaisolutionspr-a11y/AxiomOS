@@ -110,6 +110,8 @@ class Face {
     const [, , rw, rh] = this.man.mouthRegion;
     for (const [k, im] of Object.entries(this.patch)) if (im.w !== rw || im.h !== rh) this.patch[k] = resize(im, rw, rh);
     this.W = this.man.w; this.H = this.man.h;
+    // "live" layer (auto_avatar.py): real eyes/brows per frame + real head motion from the person's video
+    if (this.man.live) { this.live = this.man.live; this.liveSheet = decodeImage(path.join(dir, this.live.eyes)); }
     this.comp = new Uint8Array(this.W * this.H * 3);
     this.out = new Uint8Array(this.W * this.H * 3);
   }
@@ -128,6 +130,7 @@ class Face {
       for (const [k, w] of ws) { const q = this.patch[k].px; r += q[p] * w; g += q[p + 1] * w; b += q[p + 2] * w; }
       c[o] = r / sum; c[o + 1] = g / sum; c[o + 2] = b / sum;
     }
+    if (this.live) return this.liveFrame(tSec, 1); // poses already calm (halved + smoothed)
     if (!head) return c;
     const t = tSec + 3.7;
     const dx = head * (1.1 * Math.sin(t * 0.53) + 0.6 * Math.sin(t * 1.31));
@@ -145,6 +148,31 @@ class Face {
     return o;
   }
 }
+
+/**
+ * Live frame: paste the person's real eyes/brows for this moment (ping-pong over the recording so it never
+ * jumps), then move the whole picture with their real head pose (smoothed affine; head scales the motion).
+ */
+Face.prototype.liveFrame = function (tSec, head = 1) {
+  const { W, H } = this, c = this.comp, L = this.live, S = this.liveSheet;
+  const n = L.n, k0 = Math.floor(tSec * L.fps) % (2 * n - 2 || 1), k = k0 < n ? k0 : 2 * n - 2 - k0;
+  const [ex, ey, ew, eh] = L.region, col = k % L.cols, row = Math.floor(k / L.cols);
+  for (let y = 0; y < eh; y++) {
+    const s0 = ((row * eh + y) * S.w + col * ew) * 3, d0 = ((ey + y) * W + ex) * 3;
+    c.set(S.px.subarray(s0, s0 + ew * 3), d0);
+  }
+  const p = L.poses[k], h = head ?? 1;
+  const a0 = 1 + h * (p[0] - 1), a1 = h * p[1], a2 = h * p[2] + (1 - h) * 0, b0 = h * p[3], b1 = 1 + h * (p[4] - 1), b2 = h * p[5];
+  const o = this.out;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = a0 * x + a1 * y + a2, sy = b0 * x + b1 * y + b2;
+    const x0 = Math.max(0, Math.min(W - 2, Math.floor(sx))), y0 = Math.max(0, Math.min(H - 2, Math.floor(sy)));
+    const fx = Math.min(1, Math.max(0, sx - x0)), fy = Math.min(1, Math.max(0, sy - y0));
+    const i00 = (y0 * W + x0) * 3, i10 = i00 + 3, i01 = i00 + W * 3, i11 = i01 + 3, d = (y * W + x) * 3;
+    for (let ch = 0; ch < 3; ch++) o[d + ch] = (c[i00 + ch] * (1 - fx) + c[i10 + ch] * fx) * (1 - fy) + (c[i01 + ch] * (1 - fx) + c[i11 + ch] * fx) * fy;
+  }
+  return o;
+};
 
 function resize(im, w, h) {
   const px = new Uint8Array(w * h * 3);
