@@ -1,5 +1,9 @@
 # Historial
 
+## v2.2 — 1 dic 2026
+- La boca espera la primera palabra real en voces que avisan palabras (el navegador anuncia el inicio ~250 ms antes del sonido). Primera palabra: +250 ms → −1 ms en la prueba.
+- La boca deja de moverse a los 260 ms si la voz termina antes de lo previsto.
+
 ## v2.1 — 1 dic 2026
 - Voz precisa opcional con Azure Speech (plan gratis F0): visemas con el reloj real del audio; si no hay llave o falla, vuelve sola a la voz del navegador. Ruta `/api/avatar/speech-token` (la llave nunca sale del servidor). Ver AZURE_SETUP.md.
 

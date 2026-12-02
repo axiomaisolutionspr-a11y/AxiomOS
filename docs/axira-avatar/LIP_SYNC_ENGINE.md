@@ -41,3 +41,6 @@ Implementar `VoiceEngine` y llamar `start(texto)` cuando arranque el audio y `bo
 - La llave queda en el servidor. `/api/avatar/speech-token` entrega al navegador un token de 10 minutos, solo a páginas del mismo sitio.
 - Si Azure rechaza (cuota gratis agotada, sin internet) o el teléfono bloquea el audio por 3 s, se pasa a la voz del navegador por 10 minutos.
 - Voces por defecto: `es-PR-KarinaNeural` y `en-US-JennyNeural`. Se cambian con `AZURE_SPEECH_VOICE_ES` / `AZURE_SPEECH_VOICE_EN`.
+
+## 7. Arranque al primer sonido (v2.2)
+El navegador dispara "start" antes de que salga el sonido. En la grabación del dueño (Windows) fue ~250 ms antes. Por eso, cuando una voz ya demostró que avisa cada palabra (se recuerda por voz en el navegador), la boca **espera la primera palabra real** antes de moverse, con un máximo de 600 ms. Medido con 250 ms de adelanto simulado: el desfase en la primera palabra bajó de **+250 ms a −1 ms** desde la segunda frase de esa voz. En voces que no avisan palabras no hay forma de saber cuándo sale el sonido; ahí manda el ajuste "Retraso boca/voz".
