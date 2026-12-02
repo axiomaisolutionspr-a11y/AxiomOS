@@ -3,7 +3,7 @@
 // default voices. Use in a scene: { "type": "talking", "face": "<id>", "position": "full" }.
 export const CHARACTERS = [
   { id: "axira", name: "Axira", folder: "public/avatars/axira", voice: { es: "ef_dora", en: "af_heart" }, gender: "f", shot: "5:6", note: "Asistente de AxiomAI (ejemplo)." },
-  { id: "presentador-01", name: "Presentador 1", folder: "public/avatars/presentador-01", voice: { es: "em_alex", en: "am_michael" }, gender: "m", shot: "9:16", note: "Creado desde un video de celular el 1-dic-2026; aprobado por el CEO." },
+  { id: "rolando", name: "Rolando", folder: "public/avatars/rolando", voice: { es: "em_alex", en: "am_michael" }, gender: "m", shot: "9:16", note: "Creado desde un video de celular el 1-dic-2026; la persona es Rolando Oquendo (CEO), que lo aprobó." },
 ];
 
 export const characterById = (id) => CHARACTERS.find((c) => c.id === id) || null;

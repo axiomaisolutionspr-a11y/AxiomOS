@@ -1,6 +1,6 @@
 {
- "id": "presentador-01",
- "name": "Presentador 1",
+ "id": "rolando",
+ "name": "Rolando",
  "w": 720,
  "h": 1280,
  "base": "base.jpg",
@@ -103,9 +103,8 @@
   "en": "am_michael"
  },
  "consent": {
-  "approvedBy": "Rolando Oquendo (CEO, AxiomAI Solutions)",
+  "approvedBy": "Rolando Oquendo (CEO, AxiomAI Solutions), la persona del video",
   "date": "2026-12-01",
-  "scope": "Personaje de la plataforma de videos de AxiomAI",
-  "note": "Si la persona del video no es quien aprobó, falta su autorización escrita antes de usarlo en anuncios o para clientes."
+  "scope": "Personaje de la plataforma de videos de AxiomAI"
  }
 }
