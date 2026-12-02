@@ -1,0 +1,56 @@
+# AxiomAI Video Engine (núcleo de la plataforma de videos)
+
+Motor propio para generar videos a partir de una **descripción por escenas** (JSON). Es la base de la plataforma de videos de AxiomAI: el editor, las plantillas y el escritor con IA producen esta descripción y el motor la convierte en MP4. Axira es solo un ejemplo de “presentador”; cualquier marca, negocio o avatar usa el mismo motor.
+
+Sin servicios externos de video: ffmpeg (composición y codificación), Kokoro (voz, Apache 2.0), alineador propio (tiempos de cada palabra), motor de avatar propio (presentador), libass (textos y subtítulos), fuentes Poppins (OFL).
+
+## Usar
+```bash
+pip install kokoro-onnx soundfile && tools/avatar-voice/get_models.sh
+node tools/video-engine/render-video.mjs tools/video-engine/examples/promo-vertical.json salida/promo.mp4
+```
+
+## La descripción del video (resumen)
+```json
+{
+  "format": "9:16",                      // 16:9 · 9:16 · 1:1 · 4:5
+  "lang": "es",
+  "brand": { "primary": "#2F6BFF", "secondary": "#070B1A", "accent": "#7FFFB0", "logo": "/images/logo.webp", "poweredBy": true },
+  "voice": { "engine": "kokoro", "voice": "ef_dora" },
+  "music": { "src": "/audio/fondo.mp3", "volume": 0.2, "duck": true },
+  "captions": { "enabled": true, "style": "karaoke" },
+  "scenes": [
+    {
+      "voiceover": "Lo que se dice en esta escena (define su duración).",
+      "background": { "type": "image", "src": "/images/foto.jpg", "dim": 0.4 },   // color · gradient · image (Ken Burns) · video
+      "layers": [
+        { "type": "text", "style": "title", "text": "Título", "anim": "pop" },      // title · subtitle · lower-third · bullets · callout · cta
+        { "type": "image", "src": "/images/producto.png", "x": 0.5, "y": 0.6, "w": 0.5 },
+        { "type": "presenter", "avatar": "public/avatars/axira", "position": "right" }  // right · left · full · circle-br · circle-bl
+      ],
+      "transition": "slideup"                // fade · slideleft · slideup · circleopen · wipeleft · dissolve · none
+    }
+  ]
+}
+```
+Validación con mensajes en español (`normalizeSpec`). Definición completa en `app/lib/video-engine/spec.mjs`.
+
+## Qué hace el motor
+1. Voz por escena (Kokoro) → duración de la escena = voz + margen.
+2. Tiempos de cada palabra alineados al audio real → subtítulos karaoke con el texto original (“$9.99”, no “nueve dólares…”).
+3. Fondo (color, degradado animado, foto con efecto Ken Burns, video en bucle), imágenes animadas, presentador (tarjeta lateral, pantalla completa o círculo).
+4. Transiciones entre escenas (xfade) con cruce de audio.
+5. Textos animados y subtítulos (ASS/libass), logo de la marca, sello “Powered by AxiomAI” al final.
+6. Música con atenuación automática bajo la voz (sidechain) y volumen normalizado a −14 LUFS (estándar de YouTube, Instagram y TikTok).
+7. MP4 H.264 + AAC 192 kbps, `faststart`.
+
+## Medido (1 dic 2026, servidor de 2 núcleos, sin GPU)
+| Ejemplo | Duración | Render | Notas |
+|---|---|---|---|
+| `promo-vertical.json` (3 escenas, sin presentador, música) | 17.8 s | 59 s | −14.7 LUFS, 1080×1920 |
+| `presentador-horizontal.json` (2 escenas con presentador) | 11.4 s | 61 s | 1920×1080 |
+
+Evidencia en `docs/video-engine/evidence/`. Pruebas: `node --test tests/video-engine.test.mjs`.
+
+## Siguiente (ver ARQUITECTURA cuando esté lista)
+Escritor con IA (idea → escenas), editor web con vista previa, cola de trabajos y servidores de render propios, biblioteca de recursos, plantillas por industria.

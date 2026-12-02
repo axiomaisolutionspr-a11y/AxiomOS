@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+// AxiomAI Video Engine — renders a video spec (app/lib/video-engine/spec.mjs) to MP4.
+// Own pipeline, no third-party video service: ffmpeg (compositing/encoding), Kokoro (voice),
+// audio-align (word timing), avatar presenter (tools/avatar-video), libass (text and captions).
+//
+//   node tools/video-engine/render-video.mjs examples/promo.json out/promo.mp4
+//
+// Per scene: voice → length → background (color/gradient/image Ken Burns/video) + image layers +
+// presenter → scene clip. Then: transitions (xfade) → text & karaoke captions (ASS) → logo and
+// "Powered by AxiomAI" → music with ducking → loudness −14 LUFS → H.264/AAC MP4.
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { alignAudio } from "../../app/lib/avatar-engine/audio-align.mjs";
+import { toSpoken } from "../../app/lib/avatar-engine/spoken.mjs";
+import { buildASS } from "../../app/lib/video-engine/ass.mjs";
+import { normalizeSpec, timeline } from "../../app/lib/video-engine/spec.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const FONTS = path.join(ROOT, "tools/video-engine/fonts");
+const TRANS = 0.5;
+
+function ff(args, label) {
+  const r = spawnSync("ffmpeg", ["-v", "error", "-y", ...args], { maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`ffmpeg (${label}): ${r.stderr?.toString().slice(-1200)}`);
+}
+const probeDur = (f) => Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).stdout.toString()) || 0;
+const resolveSrc = (src, base) => (src.startsWith("/") && fs.existsSync(path.join(ROOT, "public", src)) ? path.join(ROOT, "public", src) : path.isAbsolute(src) ? src : path.resolve(base, src));
+const hex = (c) => String(c || "#000000").replace("#", "0x");
+
+function decodeMono(file, sr = 16000) {
+  const r = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-ac", "1", "-ar", String(sr), "-f", "f32le", "-"], { maxBuffer: 1 << 30 });
+  return new Float32Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.byteLength / 4);
+}
+
+/** Voiceover → wav + words with the ORIGINAL script text (captions show "$9.99", not "nueve dólares…"). */
+function voiceFor(scene, spec, dir, i) {
+  const wav = path.join(dir, `s${i}_voz.wav`);
+  const sp = toSpoken(scene.voiceover, spec.lang);
+  const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-voice/kokoro_tts.py"), sp.text, wav, "--voice", spec.voice.voice, "--lang", spec.lang, "--speed", String(spec.voice.speed || 1)], { stdio: ["ignore", "ignore", "pipe"] });
+  if (r.status !== 0) throw new Error("Voz: " + r.stderr.toString().slice(-400));
+  const x = decodeMono(wav);
+  const a = alignAudio(x, 16000, sp.text, spec.lang);
+  const words = [];
+  for (const w of a.words) {
+    const oi = sp.map[Math.min(sp.map.length - 1, w.index)];
+    const start = scene.voiceover.slice(0, oi + 1).search(/\S+$/);
+    if (!words.length || start > words[words.length - 1].i) words.push({ i: start, t: w.t / 1000 });
+  }
+  words.forEach((w, k) => { w.text = scene.voiceover.slice(w.i, words[k + 1]?.i ?? scene.voiceover.length).trim(); });
+  return { wav, dur: probeDur(wav), words: words.filter(w => w.text) };
+}
+
+/** Background clip for one scene. */
+function background(scene, spec, len, out, base) {
+  const { w, h, fps } = spec, bg = scene.background, frames = Math.ceil(len * fps);
+  const common = ["-t", len.toFixed(3), "-r", String(fps), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out];
+  if (bg.type === "color") return ff(["-f", "lavfi", "-i", `color=c=${hex(bg.value || spec.brand.secondary)}:s=${w}x${h}:r=${fps}`, ...common], "fondo color");
+  if (bg.type === "gradient") {
+    const [c0, c1] = bg.colors || [spec.brand.secondary, spec.brand.primary];
+    return ff(["-f", "lavfi", "-i", `gradients=s=${w}x${h}:c0=${hex(c0)}:c1=${hex(c1)}:x0=0:y0=0:x1=${w}:y1=${h}:speed=0.008:r=${fps}`, ...common], "fondo degradado");
+  }
+  const src = resolveSrc(bg.src, base);
+  if (bg.type === "image") {
+    // cover, then slow zoom (Ken Burns) toward the center
+    const zoom = bg.kenburns === false ? "1" : `min(1+0.10*on/${frames},1.10)`;
+    return ff(["-loop", "1", "-i", src, "-vf", `scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${w}x${h}:fps=${fps}${bg.dim ? `,eq=brightness=-${bg.dim}` : ""}`, ...common], "fondo imagen");
+  }
+  return ff(["-stream_loop", "-1", "-i", src, "-an", "-vf", `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=${fps}${bg.dim ? `,eq=brightness=-${bg.dim}` : ""}`, ...common], "fondo video");
+}
+
+/** Presenter video (talking avatar) for the scene's voice, using the avatar engine. */
+async function presenter(layer, scene, spec, voice, dir, i) {
+  const { render } = await import(path.join(ROOT, "tools/avatar-video/render.mjs"));
+  const raw = path.join(dir, `s${i}_presentador.mp4`);
+  await render({ audio: voice.wav, script: scene.voiceover, lang: spec.lang, format: "raw", raw, out: path.join(dir, `s${i}_presentador`), logo: false, subs: false, fps: spec.fps, avatar: resolveSrc(layer.avatar, ROOT), label: "" });
+  return raw;
+}
+
+/** Composites one scene (background + images + presenter + voice) into a clip. */
+async function sceneClip(scene, spec, len, voice, dir, i, base) {
+  const { w, h, fps } = spec, u = Math.min(w, h) / 1080;
+  const bgFile = path.join(dir, `s${i}_fondo.mp4`);
+  background(scene, spec, len, bgFile, base);
+  const inputs = ["-i", bgFile];
+  const chains = [];
+  let last = "[0:v]", n = 1;
+  for (const l of scene.layers) {
+    if (l.type === "image") {
+      inputs.push("-loop", "1", "-t", len.toFixed(3), "-i", resolveSrc(l.src, base));
+      const lw = Math.round(l.w * w), x = Math.round(l.x * w - lw / 2);
+      const t0 = l.start ?? 0.2, t1 = l.end ?? len - 0.2;
+      const pop = l.anim === "pop" ? `,scale=w='${lw}*min(1,0.6+0.4*(t-${t0})/0.3)':h=-1:eval=frame` : "";
+      chains.push(`[${n}:v]format=rgba,scale=${lw}:-1${pop},fade=in:st=${t0}:d=0.3:alpha=1,fade=out:st=${Math.max(t0, t1 - 0.25)}:d=0.25:alpha=1[im${n}]`);
+      chains.push(`${last}[im${n}]overlay=x='${x}+(${lw}-overlay_w)/2':y='${Math.round(l.y * h)}-overlay_h/2':enable='between(t,${t0},${t1})'[v${n}]`);
+      last = `[v${n}]`; n++;
+    } else if (l.type === "presenter") {
+      const pv = await presenter(l, scene, spec, voice, dir, i);
+      inputs.push("-i", pv);
+      const pos = l.position;
+      if (pos === "full") {
+        chains.push(`[${n}:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=${fps}[p${n}]`);
+        chains.push(`${last}[p${n}]overlay=0:0:shortest=0[v${n}]`);
+      } else if (pos === "circle-br" || pos === "circle-bl") {
+        const d = Math.round(Math.min(w, h) * 0.34);
+        chains.push(`[${n}:v]crop=360:360:60:40,scale=${d}:${d},fps=${fps},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(hypot(X-${d / 2},Y-${d / 2}),${d / 2 - 2}),255,0)'[p${n}]`);
+        const x = pos === "circle-br" ? w - d - Math.round(50 * u) : Math.round(50 * u);
+        chains.push(`${last}[p${n}]overlay=${x}:${h - d - Math.round((h > w ? 420 : 160) * u)}:shortest=0[v${n}]`);
+      } else {
+        // left/right: avatar card filling the side, rounded by a soft vignette
+        const ph = Math.round(h * (h > w ? 0.5 : 0.86)), pw = Math.round(ph * 480 / 576);
+        const x = pos === "left" ? Math.round(60 * u) : w - pw - Math.round(60 * u);
+        chains.push(`[${n}:v]scale=${pw}:${ph},fps=${fps},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*min(1,min(min(X,W-X),min(Y,H-Y))/24)'[p${n}]`);
+        chains.push(`${last}[p${n}]overlay=${x}:${h - ph - (h > w ? Math.round(560 * u) : 0)}:shortest=0[v${n}]`);
+      }
+      last = `[v${n}]`; n++;
+    }
+  }
+  const audioIdx = n;
+  if (voice) inputs.push("-i", voice.wav); else inputs.push("-f", "lavfi", "-t", len.toFixed(3), "-i", "anullsrc=r=48000:cl=stereo");
+  const fc = chains.length ? chains.join(";") + `;${last}null[vout]` : `[0:v]null[vout]`;
+  const out = path.join(dir, `s${i}.mp4`);
+  ff([...inputs, "-filter_complex", `${fc};[${audioIdx}:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur=${len.toFixed(3)}[aout]`, "-map", "[vout]", "-map", "[aout]", "-t", len.toFixed(3), "-r", String(fps), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "pcm_s16le", out.replace(/\.mp4$/, ".mkv")], `escena ${i + 1}`);
+  return out.replace(/\.mp4$/, ".mkv");
+}
+
+export async function renderVideo(specInput, outFile, opts = {}) {
+  const t0 = Date.now();
+  const spec = normalizeSpec(specInput);
+  const base = opts.base || process.cwd();
+  fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
+  const dir = opts.workDir || fs.mkdtempSync(path.join(path.dirname(path.resolve(outFile)), ".render-"));
+  const log = opts.log || ((m) => process.stderr.write(m + "\n"));
+
+  // 1) voices and scene lengths
+  const voices = spec.scenes.map((sc, i) => { if (!sc.voiceover || spec.voice.engine === "none") return null; log(`voz escena ${i + 1}…`); return voiceFor(sc, spec, dir, i); });
+  spec.scenes.forEach((sc, i) => { sc.length = Math.max(sc.duration || 0, voices[i] ? voices[i].dur + 0.35 : 0, 1.5); });
+  const tl = timeline(spec.scenes, TRANS);
+  spec.scenes.forEach((sc, i) => { sc.start = tl[i].start; sc.end = tl[i].end; sc.words = (voices[i]?.words || []).map(w => ({ text: w.text, t: sc.start + w.t })); });
+
+  // 2) scene clips
+  const clips = [];
+  for (let i = 0; i < spec.scenes.length; i++) { log(`escena ${i + 1}/${spec.scenes.length}…`); clips.push(await sceneClip(spec.scenes[i], spec, spec.scenes[i].length, voices[i], dir, i, base)); }
+
+  // 3) transitions
+  let joined = clips[0];
+  if (clips.length > 1) {
+    const inputs = clips.flatMap(c => ["-i", c]);
+    const v = [], a = [];
+    let lv = "[0:v]", la = "[0:a]", acc = spec.scenes[0].length;
+    for (let i = 1; i < clips.length; i++) {
+      const ov = tl[i].overlap, tr = spec.scenes[i].transition;
+      if (ov > 0 && tr !== "none") {
+        v.push(`${lv}[${i}:v]xfade=transition=${tr}:duration=${ov.toFixed(3)}:offset=${(acc - ov).toFixed(3)}[xv${i}]`);
+        a.push(`${la}[${i}:a]acrossfade=d=${ov.toFixed(3)}:c1=tri:c2=tri[xa${i}]`);
+      } else {
+        v.push(`${lv}[${i}:v]concat=n=2:v=1:a=0[xv${i}]`);
+        a.push(`${la}[${i}:a]concat=n=2:v=0:a=1[xa${i}]`);
+      }
+      lv = `[xv${i}]`; la = `[xa${i}]`; acc += spec.scenes[i].length - ov;
+    }
+    joined = path.join(dir, "unido.mkv");
+    ff([...inputs, "-filter_complex", [...v, ...a].join(";"), "-map", lv, "-map", la, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "pcm_s16le", joined], "transiciones");
+  }
+  const total = tl[tl.length - 1].end;
+
+  // 4) text, captions, logo, seal, music, loudness
+  const assFile = path.join(dir, "textos.ass");
+  fs.writeFileSync(assFile, buildASS(spec, spec.scenes));
+  const u = Math.min(spec.w, spec.h) / 1080;
+  const inputs = ["-i", joined];
+  const vf = [`[0:v]subtitles=filename='${assFile}':fontsdir='${FONTS}'[t0]`];
+  let lastV = "[t0]", idx = 1;
+  if (spec.brand.logo) {
+    inputs.push("-i", resolveSrc(spec.brand.logo, base));
+    vf.push(`[${idx}:v]scale=-1:${Math.round(84 * u)}[lg]`, `${lastV}[lg]overlay=${Math.round(40 * u)}:${Math.round(36 * u)}[t1]`);
+    lastV = "[t1]"; idx++;
+  }
+  if (spec.brand.poweredBy) {
+    inputs.push("-i", path.join(ROOT, "public/app-icons/powered-by-logo.webp"));
+    const lh = Math.round(86 * u), from = Math.max(0, total - 4);
+    vf.push(`[${idx}:v]scale=-1:${lh}[pb]`, `${lastV}[pb]overlay=W-w-${Math.round(34 * u)}:H-h-${Math.round(26 * u)}:enable='gte(t,${from})',drawtext=fontfile='${path.join(FONTS, "Poppins-SemiBold.ttf")}':text='Powered by':fontsize=${Math.round(24 * u)}:fontcolor=white@0.9:x=W-${lh}-${Math.round(50 * u)}-tw:y=H-${Math.round(26 * u)}-${Math.round(lh / 2)}-th/2:enable='gte(t,${from})'[t2]`);
+    lastV = "[t2]"; idx++;
+  }
+  let af = `[0:a]aresample=48000[voz]`, lastA = "[voz]";
+  if (spec.music) {
+    inputs.push("-stream_loop", "-1", "-i", resolveSrc(spec.music.src, base));
+    af += `;[${idx}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${spec.music.volume},atrim=0:${total.toFixed(3)},afade=t=in:d=1,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(3)}:d=1.5[mus]`;
+    if (spec.music.duck) af += `;[voz]asplit=2[voz1][voz2];[mus][voz2]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[musd];[voz1][musd]amix=inputs=2:duration=first:normalize=0[mix]`;
+    else af += `;[voz][mus]amix=inputs=2:duration=first:normalize=0[mix]`;
+    lastA = "[mix]"; idx++;
+  }
+  af += `;${lastA}loudnorm=I=-14:TP=-1.5:LRA=11[aout]`;
+  ff([...inputs, "-filter_complex", vf.join(";") + ";" + af, "-map", lastV, "-map", "[aout]", "-t", total.toFixed(3), "-r", String(spec.fps), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", opts.preset || "veryfast", "-crf", "20", "-profile:v", "high", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", outFile], "final");
+
+  const info = { out: outFile, format: spec.format, w: spec.w, h: spec.h, durationS: +total.toFixed(2), scenes: spec.scenes.map((s, i) => ({ id: s.id, start: +s.start.toFixed(2), length: +s.length.toFixed(2), words: s.words.length, voice: !!voices[i] })), renderS: +((Date.now() - t0) / 1000).toFixed(1) };
+  if (!opts.keep) fs.rmSync(dir, { recursive: true, force: true });
+  return info;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const [specFile, out] = process.argv.slice(2);
+  if (!specFile || !out) { console.error("Uso: node tools/video-engine/render-video.mjs spec.json salida.mp4"); process.exit(1); }
+  renderVideo(JSON.parse(fs.readFileSync(specFile, "utf8")), out, { base: path.dirname(path.resolve(specFile)), keep: process.env.KEEP === "1" })
+    .then(i => console.log(JSON.stringify(i)))
+    .catch(e => { console.error(e.message); process.exit(1); });
+}
