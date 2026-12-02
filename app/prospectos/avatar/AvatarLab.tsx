@@ -7,6 +7,7 @@ import AvatarCanvas, { AXIRA_AVATAR, type AvatarHandle } from "../../components/
 import { AutoVoice } from "../../lib/avatar-engine/azure-voice";
 import { DEFAULT_PARAMS, clampParams, clearLocalParams, loadManifest, resolveParams, saveLocalParams } from "../../lib/avatar-engine/config";
 import type { AvatarManifest, AvatarParams, Lang } from "../../lib/avatar-engine/types";
+import AudioStudio, { STUDIO_CSS } from "./AudioStudio";
 
 const PHRASES: Record<Lang, string[]> = {
   es: [
@@ -88,7 +89,7 @@ export default function AvatarLab() {
 
   return (
     <main className="lab">
-      <style>{CSS}</style>
+      <style>{CSS + STUDIO_CSS}</style>
       <header><h1>Laboratorio del avatar · Axira</h1><p>Uso interno. Los clientes no ven esta página.</p></header>
       <div className="grid">
         <section className="stage">
@@ -124,6 +125,7 @@ export default function AvatarLab() {
           {saved && <p className="saved">{saved}</p>}
         </section>
       </div>
+      <AudioStudio params={p} />
     </main>
   );
 }

@@ -6,6 +6,8 @@
 // between them. Consonants that the face barely shows (t, d, n, l, r, k, g…) add time but no
 // keyframe, which is what makes the motion look human instead of mechanical.
 
+import { EN_LEXICON } from "./en-lexicon.mjs";
+
 /** Mouth shapes the renderer knows. "rest" = relaxed, closed. */
 export const SHAPES = ["rest", "mbp", "half", "s", "e", "i", "a", "o", "u"];
 
@@ -41,8 +43,26 @@ function spanishPhones(text) {
   return out;
 }
 
-/** English is not phonetic; these rules cover the common spellings well enough for mouth shapes. */
+/** English: known words use the pronunciation lexicon; the rest use spelling rules. */
 function englishPhones(text) {
+  const out = [];
+  const re = /[\p{L}']+|[^\p{L}']+/gu;
+  let m;
+  while ((m = re.exec(text))) {
+    const tok = m[0], at = m.index;
+    const say = /\p{L}/u.test(tok) ? EN_LEXICON[tok.toLowerCase()] : undefined;
+    if (say !== undefined) {
+      // respelling read with Spanish rules; every phone points at the word's own characters
+      for (const ph of spanishPhones(say)) out.push({ ...ph, index: at + Math.min(tok.length - 1, Math.round((ph.index / Math.max(1, say.length)) * tok.length)) });
+    } else {
+      for (const ph of englishSpelling(tok)) out.push({ ...ph, index: at + ph.index });
+    }
+  }
+  return out;
+}
+
+/** English spelling rules (unknown words); good enough for mouth shapes. */
+function englishSpelling(text) {
   const s = text.toLowerCase();
   const out = [];
   const V = (shape, i, stressed = false) => out.push({ cls: "V", shape, stressed, index: i });
@@ -58,7 +78,8 @@ function englishPhones(text) {
       if (two === "ou" || two === "ow") { V("a", i, true); out.push({ cls: "V", shape: "u", stressed: false, index: i + 1 }); i++; continue; }
       if (two === "ai" || two === "ay") { V("e", i, true); i++; continue; }
       if (two === "oa") { V("o", i, true); i++; continue; }
-      if (c === "e" && !/[a-z]/.test(n) && out.length && /[a-z]/.test(p)) continue; // silent final e
+      // silent final e ("name", "time"), but not in short words ("the", "be", "he", "we", "me")
+      if (c === "e" && !/[a-z]/.test(n) && /[a-z]/.test(p) && /[a-z]{3}$/.test(s.slice(Math.max(0, i - 3), i)) && !/e$/.test(s.slice(0, i))) continue;
       if (c === "y") { if (/[aeiou]/.test(n)) out.push({ cls: "C", index: i }); else V("i", i); continue; }
       if (c === "w") { V("u", i); continue; }
       if (c === "h") continue;
@@ -74,6 +95,11 @@ function englishPhones(text) {
     if (c === ",") { out.push({ cls: "P", dur: DUR.comma, index: i }); continue; }
   }
   return out;
+}
+
+/** Phoneme classes of a text: { cls: V|L|F|S|C|P, shape?, stressed?, index, dur? }. Used by the audio aligner. */
+export function phonesOf(text, lang = "es") {
+  return lang === "en" ? englishPhones(String(text ?? "")) : spanishPhones(String(text ?? ""));
 }
 
 /**

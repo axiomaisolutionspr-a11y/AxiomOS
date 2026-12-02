@@ -14,7 +14,8 @@
 |---|---|---|
 | OpenCV (constructor) | Apache 2.0 | Construir avatares offline |
 | ffmpeg | LGPL/GPL según compilación | Extraer cuadros offline |
-| espeak-ng | GPL v3 | Solo QA (voz con tiempos reales para medir) |
+| espeak-ng | GPL v3 | Solo QA (voz con tiempos reales para medir; `tools/avatar-align/gen_truth.py`) |
+| Código del alineador, forma hablada, léxico y generador de video | Propiedad de AxiomAI Solutions LLC (sin dependencias nuevas) | — |
 | Playwright | Apache 2.0 | Solo QA |
 
 ## Descartadas por licencia
@@ -22,3 +23,10 @@ Wav2Lip (no comercial), modelos de InsightFace usados por LivePortrait (no comer
 
 ## Avatares de clientes
 Antes de construir un avatar con la cara de una persona se requiere su **autorización escrita** para uso comercial de su imagen y voz. Guardar la autorización con el contrato del cliente (no en este repositorio).
+
+## Evaluadas en v2.3 (no se usan todavía)
+| Tecnología | Licencia (verificada dic 2026) | Comentario |
+|---|---|---|
+| Montreal Forced Aligner | Código MIT; modelo español CC-BY-4.0 | Alineación de referencia (Kaldi, Python, servidor). Opción para videos si se necesita precisión de fonema |
+| LatentSync (ByteDance) | Código Apache 2.0; pesos OpenRAIL | Generativo, GPU ≥ 8 GB; solo video offline |
+| MuseTalk | Código MIT; tarjeta del modelo dice uso comercial permitido (metadatos CreativeML OpenRAIL-M); depende de whisper, VAE, dwpose, S3FD con sus licencias | Tiempo real en GPU a 256×256 |

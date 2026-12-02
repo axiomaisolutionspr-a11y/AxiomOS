@@ -1,5 +1,35 @@
 # Resultados de pruebas (medidos, 1 dic 2026)
 
+## v2.3 — reloj del audio (nuevo)
+Voz de medición: espeak-ng con el instante real de cada fonema (verdad de terreno). 67 pruebas de corpus (13 frases de negocio ES/EN × normal / rápida / lenta / con pausas no escritas / con ruido, más 60 s y 142 s) y **30 pruebas de validación con frases nuevas**. Detalle y cómo repetirlo: EXPERIMENTS.md. Datos: `evidence/v2.3/`.
+
+| Métrica (todas las palabras) | Reloj del audio (v2.3) | Reloj estimado (v2, con inicio y velocidad perfectos) |
+|---|---|---|
+| Desfase mediano por palabra — corpus / validación | **21 ms / 21 ms** | 281 ms / 176 ms |
+| p90 — corpus / validación | 110 ms / 111 ms | 883 ms / 535 ms |
+| Palabras con desfase < 50 ms — corpus / validación | **77.8 % / 78.5 %** | 12.5 % / 19.8 % |
+| Español (corpus): mediana / p90 / < 50 ms | **21 / 64 ms / 83.3 %** | 290 / 921 ms / 11.2 % |
+| Inglés (corpus): mediana / p90 / < 50 ms | 23 / 225 ms / 61.8 % | 248 / 626 ms / 16.1 % |
+| Textos largos 60 s y 142 s: mediana / p90 | **21 / 61 ms (sin deriva)** | 690 / 1 115 ms |
+| Tiempo de silencio con la boca abierta | **0 % / 0.09 %** | 21.4 % (64 % con pausas no escritas) |
+| Desfase audio-video por correlación (tipo SyncNet AV offset) | 0 a 20 ms en todas las pruebas | −300 a +260 ms |
+| Tiempo de alineación | ~16 ms por segundo de audio (2 núcleos) | — |
+| Demo de 35.6 s (guion comercial) | mediana 18 ms, p90 65 ms, 80 % < 50 ms | — |
+
+**Meta de la misión (< 50 ms en reproducción estable):** se cumple en la mediana en todos los conjuntos y en el 78 % de las palabras (83 % en español). **No se cumple** en todas las palabras: el 10 % peor (inglés con palabras fuera del léxico, ruido fuerte) sigue por encima de 100 ms. Ver “Pendientes medidos” en EXPERIMENTS.md.
+
+**LSE-D / LSE-C (SyncNet):** no se pudieron calcular: los pesos de SyncNet no se pueden descargar desde este entorno. Se usó una medida equivalente y más directa (desfase por palabra contra la verdad de terreno) y la correlación boca-audio. Cuando haya un equipo con acceso, correr SyncNet sobre `evidence/v2.3/*.mp4`.
+
+**Navegador (Chromium, `/prospectos/avatar`, sección Audio real):** alineado en 89–127 ms, 21/21 palabras ubicadas, 0 errores de JavaScript; durante la pausa no escrita la boca nueva vuelve al reposo exacto (diferencia de píxeles 0) mientras la anterior sigue moviéndose; exportación de video con audio verificada (5.7 s).
+
+**Pruebas automáticas:** `node --test tests/avatar-*.test.mjs` → 18/18 (incluye audio sintético: islas de voz, pausas no escritas, boca en reposo, cierre en M, 2 minutos sin deriva, modo sin guion, forma hablada de precios/teléfonos/piezas/siglas). Las 2 fallas de `node --test tests/*.test.mjs` (catálogo comercial) existen igual sin estos cambios.
+
+**Evidencia visual:** `evidence/v2.3/telefono_antes_despues.mp4` (+ cámara lenta), `bilabiales_antes_despues.mp4`, `pausa_boca_3_metodos.jpg`, `axira_demo_horizontal.mp4`, `axira_demo_vertical.mp4`, `studio_audio_real.jpg`.
+
+---
+
+## v2.0 — resultados anteriores
+
 Entorno: Chrome headless (Linux, 2 núcleos), servidor local `next dev`. Scripts en `tools/avatar-qa/`. Datos crudos: `evidence/qa-results.json`.
 
 **Voz usada para medir:** espeak-ng genera el audio y el instante real en que empieza cada palabra. El navegador de prueba recibe esos eventos como si fuera la voz del sistema. Así el desfase se mide contra tiempos reales y no contra un estimado propio. Las voces neurales de Chrome, Edge y Safari tienen otro ritmo; por eso hay que calibrarlas en el equipo real (ver CALIBRATION).

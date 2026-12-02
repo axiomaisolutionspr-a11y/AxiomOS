@@ -1,0 +1,252 @@
+[
+ {
+  "id": "ho_cita_190",
+  "lang": "es",
+  "text": "Buenas tardes, le habla Axira. Le llamo para confirmar su cita del jueves a las diez:treinta de la mañana.",
+  "rate": 190
+ },
+ {
+  "id": "ho_cita_145_pausas",
+  "lang": "es",
+  "text": "Buenas tardes, le habla Axira. Le llamo para confirmar su cita del jueves a las diez:treinta de la mañana.",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_cita_ruido18",
+  "lang": "es",
+  "text": "Buenas tardes, le habla Axira. Le llamo para confirmar su cita del jueves a las diez:treinta de la mañana.",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_garantia_190",
+  "lang": "es",
+  "text": "La batería tiene garantía de treinta y seis meses. Si falla, la cambiamos sin costo en cualquiera de nuestras tiendas.",
+  "rate": 190
+ },
+ {
+  "id": "ho_garantia_145_pausas",
+  "lang": "es",
+  "text": "La batería tiene garantía de treinta y seis meses. Si falla, la cambiamos sin costo en cualquiera de nuestras tiendas.",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_garantia_ruido18",
+  "lang": "es",
+  "text": "La batería tiene garantía de treinta y seis meses. Si falla, la cambiamos sin costo en cualquiera de nuestras tiendas.",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_envio_190",
+  "lang": "es",
+  "text": "Su pedido número cuarenta y ocho mil doscientos trece salió hoy y debe llegar a Ponce entre el martes y el miércoles.",
+  "rate": 190
+ },
+ {
+  "id": "ho_envio_145_pausas",
+  "lang": "es",
+  "text": "Su pedido número cuarenta y ocho mil doscientos trece salió hoy y debe llegar a Ponce entre el martes y el miércoles.",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_envio_ruido18",
+  "lang": "es",
+  "text": "Su pedido número cuarenta y ocho mil doscientos trece salió hoy y debe llegar a Ponce entre el martes y el miércoles.",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_pago_190",
+  "lang": "es",
+  "text": "Puede pagar con tarjeta, a te hache Móvil o en efectivo. El total es doscientos cuarenta y cinco dólares con sesenta centavos con el IVU incluido.",
+  "rate": 190
+ },
+ {
+  "id": "ho_pago_145_pausas",
+  "lang": "es",
+  "text": "Puede pagar con tarjeta, a te hache Móvil o en efectivo. El total es doscientos cuarenta y cinco dólares con sesenta centavos con el IVU incluido.",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_pago_ruido18",
+  "lang": "es",
+  "text": "Puede pagar con tarjeta, a te hache Móvil o en efectivo. El total es doscientos cuarenta y cinco dólares con sesenta centavos con el IVU incluido.",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_queja_190",
+  "lang": "es",
+  "text": "Lamento mucho lo ocurrido, don Javier. Voy a pasarle su caso a un supervisor ahora mismo.",
+  "rate": 190
+ },
+ {
+  "id": "ho_queja_145_pausas",
+  "lang": "es",
+  "text": "Lamento mucho lo ocurrido, don Javier. Voy a pasarle su caso a un supervisor ahora mismo.",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_queja_ruido18",
+  "lang": "es",
+  "text": "Lamento mucho lo ocurrido, don Javier. Voy a pasarle su caso a un supervisor ahora mismo.",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_horario_190",
+  "lang": "es",
+  "text": "Nuestro horario es de lunes a sábado, de ocho de la mañana a seis de la tarde. Los domingos cerramos.",
+  "rate": 190
+ },
+ {
+  "id": "ho_horario_145_pausas",
+  "lang": "es",
+  "text": "Nuestro horario es de lunes a sábado, de ocho de la mañana a seis de la tarde. Los domingos cerramos.",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_horario_ruido18",
+  "lang": "es",
+  "text": "Nuestro horario es de lunes a sábado, de ocho de la mañana a seis de la tarde. Los domingos cerramos.",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_ship_en_190",
+  "lang": "en",
+  "text": "Your order shipped this morning and should arrive on Thursday. I can text you the tracking number.",
+  "rate": 190
+ },
+ {
+  "id": "ho_ship_en_145_pausas",
+  "lang": "en",
+  "text": "Your order shipped this morning and should arrive on Thursday. I can text you the tracking number.",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_ship_en_ruido18",
+  "lang": "en",
+  "text": "Your order shipped this morning and should arrive on Thursday. I can text you the tracking number.",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_hours_en_190",
+  "lang": "en",
+  "text": "We are open Monday through Saturday from eight to six. Can I help you with anything else?",
+  "rate": 190
+ },
+ {
+  "id": "ho_hours_en_145_pausas",
+  "lang": "en",
+  "text": "We are open Monday through Saturday from eight to six. Can I help you with anything else?",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_hours_en_ruido18",
+  "lang": "en",
+  "text": "We are open Monday through Saturday from eight to six. Can I help you with anything else?",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_pay_en_190",
+  "lang": "en",
+  "text": "The total comes to two hundred forty-five dollars and sixty cents including tax. Would you like to pay by card?",
+  "rate": 190
+ },
+ {
+  "id": "ho_pay_en_145_pausas",
+  "lang": "en",
+  "text": "The total comes to two hundred forty-five dollars and sixty cents including tax. Would you like to pay by card?",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_pay_en_ruido18",
+  "lang": "en",
+  "text": "The total comes to two hundred forty-five dollars and sixty cents including tax. Would you like to pay by card?",
+  "rate": 175,
+  "noise_db": -18
+ },
+ {
+  "id": "ho_mix_190",
+  "lang": "es",
+  "text": "Perfecto, le envío el link por WhatsApp. Si necesita algo más, estamos para servirle.",
+  "rate": 190
+ },
+ {
+  "id": "ho_mix_145_pausas",
+  "lang": "es",
+  "text": "Perfecto, le envío el link por WhatsApp. Si necesita algo más, estamos para servirle.",
+  "rate": 145,
+  "pauses": [
+   {
+    "after_word": 3,
+    "ms": 550
+   }
+  ]
+ },
+ {
+  "id": "ho_mix_ruido18",
+  "lang": "es",
+  "text": "Perfecto, le envío el link por WhatsApp. Si necesita algo más, estamos para servirle.",
+  "rate": 175,
+  "noise_db": -18
+ }
+]

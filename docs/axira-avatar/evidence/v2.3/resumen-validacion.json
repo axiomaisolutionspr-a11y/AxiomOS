@@ -1,0 +1,137 @@
+{
+ "todo": {
+  "audio": {
+   "palabras": 591,
+   "encontradas": 588,
+   "mediana": 21,
+   "p75": 43,
+   "p90": 111,
+   "p95": 215,
+   "menos50": 78.5,
+   "menos80": 86.8,
+   "sesgo": -57
+  },
+  "estimado": {
+   "palabras": 591,
+   "encontradas": 591,
+   "mediana": 176,
+   "p75": 331,
+   "p90": 535,
+   "p95": 634,
+   "menos50": 19.8,
+   "menos80": 29.3,
+   "sesgo": -241
+  },
+  "silencio_audio": 0.09,
+  "silencio_estimado": 21.37,
+  "pruebas": 30
+ },
+ "es": {
+  "audio": {
+   "palabras": 426,
+   "encontradas": 423,
+   "mediana": 23,
+   "p75": 42,
+   "p90": 102,
+   "p95": 200,
+   "menos50": 79.8,
+   "menos80": 87.6,
+   "sesgo": -65
+  },
+  "estimado": {
+   "palabras": 426,
+   "encontradas": 426,
+   "mediana": 198,
+   "p75": 345,
+   "p90": 563,
+   "p95": 689,
+   "menos50": 18.8,
+   "menos80": 27.2,
+   "sesgo": -266
+  },
+  "silencio_audio": 0.13,
+  "silencio_estimado": 21.38,
+  "pruebas": 21
+ },
+ "en": {
+  "audio": {
+   "palabras": 165,
+   "encontradas": 165,
+   "mediana": 18,
+   "p75": 48,
+   "p90": 127,
+   "p95": 219,
+   "menos50": 75.2,
+   "menos80": 84.8,
+   "sesgo": -35
+  },
+  "estimado": {
+   "palabras": 165,
+   "encontradas": 165,
+   "mediana": 134,
+   "p75": 322,
+   "p90": 446,
+   "p95": 514,
+   "menos50": 22.4,
+   "menos80": 34.5,
+   "sesgo": -177
+  },
+  "silencio_audio": 0,
+  "silencio_estimado": 21.33,
+  "pruebas": 9
+ },
+ "con_pausas": {
+  "audio": {
+   "palabras": 197,
+   "encontradas": 196,
+   "mediana": 22,
+   "p75": 42,
+   "p90": 87,
+   "p95": 171,
+   "menos50": 80.7,
+   "menos80": 88.3,
+   "sesgo": -73
+  },
+  "estimado": {
+   "palabras": 197,
+   "encontradas": 197,
+   "mediana": 382,
+   "p75": 528,
+   "p90": 658,
+   "p95": 779,
+   "menos50": 7.6,
+   "menos80": 13.7,
+   "sesgo": -403
+  },
+  "silencio_audio": 0,
+  "silencio_estimado": 58.25,
+  "pruebas": 10
+ },
+ "ruido": {
+  "audio": {
+   "palabras": 197,
+   "encontradas": 196,
+   "mediana": 25,
+   "p75": 59,
+   "p90": 182,
+   "p95": 263,
+   "menos50": 69.5,
+   "menos80": 79.2,
+   "sesgo": -42
+  },
+  "estimado": {
+   "palabras": 197,
+   "encontradas": 197,
+   "mediana": 118,
+   "p75": 250,
+   "p90": 323,
+   "p95": 376,
+   "menos50": 24.9,
+   "menos80": 36,
+   "sesgo": -167
+  },
+  "silencio_audio": 0.28,
+  "silencio_estimado": 5.85,
+  "pruebas": 10
+ }
+}

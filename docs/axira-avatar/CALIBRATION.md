@@ -22,6 +22,11 @@ Panel interno: **`/prospectos/avatar`** (pide el PIN del CRM; los clientes no lo
 | Animación activada | sí | — | Apagado = foto fija |
 | Diagnóstico | no | — | FPS y formas activas sobre la cara |
 
+## Audio real (AxiomAI Avatar Studio)
+Sección inferior del panel: subir un audio + guion, **Alinear**, **Reproducir**, comparar **lado a lado** con el método anterior, revisar a **0.5× / 0.25×** y **Exportar video**. Usa el reloj del audio (ver AUDIO_CLOCK.md). El mismo *Retraso boca/voz* aplica como ajuste fino. Detalles en VIDEO_GENERATOR.md.
+
+Parámetros del alineador (no se tocan desde el panel; están en `TUNE` de `audio-align.mjs`, ver AUDIO_CLOCK.md): `vDip 10`, `lDip 10`, `durW 1`, `silCost 0.8`.
+
 ## Dónde se guardan
 - Los cambios del panel se guardan **en ese navegador** (`localStorage`, clave `avatar-engine:<id>:params`). Sirven para probar.
 - Para que apliquen a todos: **Copiar configuración** y pegar el JSON en `params` de `public/avatars/<id>/manifest.json` (vía PR).

@@ -1,5 +1,15 @@
 # Historial
 
+## v2.3 — 1 dic 2026 (rama `feat/axira-avatar-engine`, Preview)
+- **Reloj del audio**: `audio-align.mjs` alinea el guion con el audio real (Viterbi segmental, sin modelos ni servidor) y `audio-voice.ts` reproduce con `AudioContext.currentTime` menos la latencia de salida. Mediana 21 ms por palabra (antes 176–281 ms), sin deriva en 142 s, boca en reposo en los silencios.
+- **Forma hablada** (`spoken.mjs`): precios, teléfonos, piezas, porcentajes, decimales, miles y siglas en ES/EN, con mapa al texto original.
+- **Léxico inglés** (`en-lexicon.mjs`): ~250 palabras comunes; “hello” ahora termina redondeado (prueba actualizada).
+- **AxiomAI Avatar Studio → Audio real**: importar audio + guion, comparación lado a lado, revisión 0.5×/0.25×, exportar video.
+- **Generador de videos** `tools/avatar-video/render.mjs`: MP4 1920×1080 y 1080×1920, sello “Powered by AxiomAI”, subtítulos con el texto original (quemados en vertical). `compare.mjs` para antes/después.
+- **Banco de pruebas** `tools/avatar-align/` con verdad de terreno (espeak-ng, solo QA) y conjunto de validación.
+- Copia funcional del avatar original v1 en `tools/avatar-video/legacy-v1-face/` (respaldo y comparaciones).
+- Nada cambia en Axira en vivo con la voz del navegador (sigue el reloj estimado de v2 como respaldo).
+
 ## v2.2 — 1 dic 2026
 - La boca espera la primera palabra real en voces que avisan palabras (el navegador anuncia el inicio ~250 ms antes del sonido). Primera palabra: +250 ms → −1 ms en la prueba.
 - La boca deja de moverse a los 260 ms si la voz termina antes de lo previsto.
@@ -22,5 +32,6 @@
 Primer motor de visemas por letra.
 
 ## Cómo revertir
+- **Solo v2.3 (antes de publicar):** `git revert` del commit de v2.3 en la rama `feat/axira-avatar-engine` (son aditivos: archivos nuevos + panel + 2 líneas en `phonetics.mjs` y `AvatarCanvas.tsx`). v2.2 queda igual.
 - **Antes de publicar:** basta con no aprobar el PR; producción sigue en v1.
 - **Después de publicar:** revertir el commit del merge de este PR (`git revert <merge>`) y publicar. Eso devuelve `AxiraFace.tsx`, `axira-visemes.mjs` y `public/axira/face`. También se puede usar el rollback de Vercel al despliegue anterior, con autorización del dueño.

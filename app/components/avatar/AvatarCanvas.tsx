@@ -24,6 +24,8 @@ export type AvatarHandle = {
   probe: (charIndex: number) => number | null;
   params: () => AvatarParams | null;
   stats: () => { render: RenderStats; sync: SyncStats; weights: Record<string, number> } | null;
+  /** The drawing surface (video export records it). */
+  canvas: () => HTMLCanvasElement | null;
 };
 
 export const AXIRA_AVATAR = "/avatars/axira/";
@@ -99,6 +101,7 @@ const AvatarCanvas = forwardRef<AvatarHandle, { dir?: string; className?: string
       setTimedKeys: (keys) => playerRef.current.setTimedKeys(keys as never),
       probe: (i) => playerRef.current.probe(i),
       params: () => paramsRef.current,
+      canvas: () => canvasRef.current,
       stats: () => rendererRef.current ? { render: { ...rendererRef.current.stats }, sync: { ...playerRef.current.stats }, weights: rendererRef.current.currentWeights() } : null,
     }), []);
 

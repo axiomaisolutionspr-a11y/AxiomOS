@@ -22,7 +22,8 @@ test("F touches the lower lip; S narrows with partial strength", () => {
 });
 
 test("English spellings map to sensible shapes", () => {
-  assert.deepEqual(shapes(buildKeyframes("Hello, my name is Axira.", "en")).slice(0, 4), ["e", "o", "mbp", "i"]);
+  // lexicon: "hello" ends with rounded lips (/oʊ/), then "my" closes the lips
+  assert.deepEqual(shapes(buildKeyframes("Hello, my name is Axira.", "en")).slice(0, 5), ["e", "o", "u", "mbp", "a"]);
   assert.ok(shapes(buildKeyframes("Thank you", "en")).includes("u"));
 });
 
