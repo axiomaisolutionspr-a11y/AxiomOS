@@ -16,7 +16,7 @@
   "half": "half.jpg",
   "s": "s.jpg",
   "e": "e.jpg",
-  "i": "i.jpg",
+  "i": "s.jpg",
   "a": "a.jpg",
   "o": "o.jpg",
   "u": "u.jpg"
@@ -70,7 +70,7 @@
  },
  "params": {
   "intensity": 0.9,
-  "maxOpen": 0.85,
+  "maxOpen": 0.7,
   "headMotion": 0.5
  },
  "license": "Imagen propiedad de AxiomAI Solutions LLC (video Axira_y_santa_scene_2.mp4 autorizado por el propietario). Builder: OpenCV (Apache 2.0)."

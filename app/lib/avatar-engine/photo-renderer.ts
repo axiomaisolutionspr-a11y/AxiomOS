@@ -66,7 +66,7 @@ export class PhotoVisemeRenderer {
     // 1) target weights from the lip-sync clock, scaled by intensity / max opening
     // Disabled in calibration: still photo, relaxed mouth, no motion.
     const target: Record<string, number> = p.enabled ? { ...this.sampler() } : { rest: 1 };
-    if (target.a) { const cut = target.a * (1 - p.maxOpen); target.a -= cut; target.e = (target.e || 0) + cut; }
+    if (target.a) { const cut = target.a * (1 - p.maxOpen); target.a -= cut; target.half = (target.half || 0) + cut; }
     let speech = 0;
     for (const k of Object.keys(target)) if (k !== "rest") { target[k] *= p.intensity; speech += target[k]; }
     target.rest = Math.max(0, 1 - speech);
@@ -96,7 +96,13 @@ export class PhotoVisemeRenderer {
     ctx.drawImage(this.base, 0, 0);
     const [rx, ry, rw, rh] = this.manifest.mouthRegion;
     // incremental weighted average: alpha_k = w_k / (sum of weights drawn so far)
-    const order = Object.entries(this.weights).filter(([k, w]) => w > 0.004 && this.imgs[k]).sort((a, b) => b[1] - a[1]);
+    // Photos of different mouth shapes cannot be averaged freely: a 50/50 mix of a closed mouth and a
+    // smile shows teeth "through" the lips (double exposure). So only the two strongest shapes are
+    // drawn and the mix is sharpened (w^4), which keeps every in-between moment short.
+    const top = Object.entries(this.weights).filter(([k, w]) => w > 0.004 && this.imgs[k]).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const sharp = top.map(([k, w]) => [k, Math.pow(w, 4)] as [string, number]);
+    const sum = sharp.reduce((t, [, w]) => t + w, 0) || 1;
+    const order = sharp.map(([k, w]) => [k, w / sum] as [string, number]);
     let acc = 0;
     for (const [k, w] of order) {
       acc += w;

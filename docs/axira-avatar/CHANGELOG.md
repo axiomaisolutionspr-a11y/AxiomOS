@@ -1,5 +1,9 @@
 # Historial
 
+## v2.4 — 1 dic 2026
+- Arreglado: los dientes se veían "a través" de los labios (doble exposición al mezclar fotos de formas distintas). Ahora solo se mezclan las 2 formas más fuertes y la mezcla se afila (w⁴), así los instantes intermedios duran muy poco.
+- La foto de la "i" era una sonrisa con dientes; se reemplazó por la boca estrecha de la "s". Apertura máxima por defecto 0.7 y el exceso de la "a" pasa a semiabierta en vez de a la "e". Evidencia: `evidence/mouth_after_v23.jpg`.
+
 ## v2.3 — 1 dic 2026 (rama `feat/axira-avatar-engine`, Preview)
 - **Reloj del audio**: `audio-align.mjs` alinea el guion con el audio real (Viterbi segmental, sin modelos ni servidor) y `audio-voice.ts` reproduce con `AudioContext.currentTime` menos la latencia de salida. Mediana 21 ms por palabra (antes 176–281 ms), sin deriva en 142 s, boca en reposo en los silencios.
 - **Forma hablada** (`spoken.mjs`): precios, teléfonos, piezas, porcentajes, decimales, miles y siglas en ES/EN, con mapa al texto original.
