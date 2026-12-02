@@ -117,7 +117,7 @@ async function presenter(layer, scene, spec, voice, dir, i) {
  */
 async function talkingClip(layer, scene, spec, voice, dir, i, base) {
   const face = layer.type === "presenter" ? layer.avatar : layer.face;
-  const ch = characterById(face); // platform character by id ("presentador-01", "axira")
+  const ch = characterById(face); // platform character by id ("rolando", "axira")
   const dirFace = ch ? path.join(ROOT, ch.folder) : resolveSrc(face, base);
   if (fs.existsSync(path.join(dirFace, "manifest.json"))) return presenter({ ...layer, avatar: dirFace }, scene, spec, voice, dir, i);
   if (!GPU) throw new Error(`Escena ${i + 1}: para que hable una foto o video ("${face}") hace falta el servidor GPU. Gratis: crea el avatar con tools/avatar-builder (video autorizado de 20 s) y usa su carpeta.`);
