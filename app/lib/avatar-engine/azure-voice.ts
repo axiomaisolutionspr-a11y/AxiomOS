@@ -6,6 +6,7 @@
 import { speakableText } from "../axira-voice.mjs";
 import { visemeKeyframes } from "./azure-visemes.mjs";
 import { BrowserVoice } from "./browser-voice";
+import { KokoroVoice, prewarmNaturalVoice } from "./kokoro-voice";
 import type { Lang, SpeechHooks, VoiceEngine } from "./types";
 
 type TokenInfo = { enabled: boolean; token?: string; region?: string; voices?: Record<Lang, string>; expiresAt?: number };
@@ -101,32 +102,38 @@ export class AzureVoice implements VoiceEngine {
 }
 
 /**
- * Uses Azure (exact lip sync) when the server has it configured and it works; otherwise the free
- * browser voice. Callers only see one VoiceEngine.
+ * Picks the best available voice; callers only see one VoiceEngine:
+ *   1. Azure, only if the server has it configured (today it is not: owner decision, 1 dic 2026)
+ *   2. AxiomAI natural voice (Kokoro in the browser, self-hosted, Spanish) once it has loaded
+ *   3. the browser's own voice (always available; also used while the natural voice downloads)
  */
 export class AutoVoice implements VoiceEngine {
   readonly id = "auto";
   private azure = new AzureVoice();
+  private natural = new KokoroVoice();
   private browser = new BrowserVoice();
   private session = 0;
   voiceName = "";
 
-  supported() { return this.browser.supported() || this.azure.supported(); }
-  cancel() { this.session++; this.azure.cancel(); this.browser.cancel(); }
+  constructor() { prewarmNaturalVoice(); }
+
+  supported() { return this.browser.supported() || this.azure.supported() || this.natural.supported(); }
+  cancel() { this.session++; this.azure.cancel(); this.natural.cancel(); this.browser.cancel(); }
 
   speak(text: string, opts: { lang: Lang; rate: number; chunkChars: number }, hooks: SpeechHooks) {
     this.cancel();
     const my = this.session;
-    const fallback = () => {
+    const local = () => {
       if (my !== this.session) return;
+      if (this.natural.trySpeak(text, opts, { ...hooks, onError: (e) => hooks.onError?.(e) })) { this.voiceName = this.natural.voiceName; return; }
       this.browser.speak(text, opts, hooks);
       this.voiceName = this.browser.voiceName;
     };
-    if (!this.azure.supported()) { fallback(); return; }
+    if (!this.azure.supported()) { local(); return; }
     void this.azure.trySpeak(text, opts, {
       ...hooks,
       onTimedStart: (clock, keys) => { this.voiceName = this.azure.voiceName; hooks.onTimedStart?.(clock, keys); },
-      onError: (e) => { if (e === "azure-autoplay") fallback(); else hooks.onError?.(e); },
-    }).then(ok => { if (!ok) fallback(); });
+      onError: (e) => { if (e === "azure-autoplay") local(); else hooks.onError?.(e); },
+    }).then(ok => { if (!ok) local(); });
   }
 }

@@ -1,5 +1,7 @@
 # AXIOMAI AVATAR ENGINE — KNOWLEDGE BASE
 
+> **Principio (decisión del dueño, 1 dic 2026): plataforma propia.** No depender de Steve AI, ElevenLabs ni de ningún servicio externo. Se usan modelos de código abierto con licencia comercial, copiados y servidos desde la infraestructura de AxiomAI; el producto, los datos y las voces son de AxiomAI.
+
 Biblioteca técnica del motor de avatares de AxiomAI Solutions. Todo lo que funciona, lo que se descartó y por qué, los números medidos y cómo repetir cada resultado sin empezar de cero. Se actualiza en cada cambio del motor.
 
 | Necesito… | Documento |
@@ -19,6 +21,7 @@ Biblioteca técnica del motor de avatares de AxiomAI Solutions. Todo lo que func
 | Plan de herramienta propia (estilo ElevenLabs / Google Vids) y cómo lo hacen los grandes | [STUDIO_PLAN.md](STUDIO_PLAN.md) |
 | Investigación completa: cómo se hicieron ElevenLabs y Steve AI, modelos abiertos, costos, leyes, plan por fases | [INVESTIGACION_VOZ_VIDEO.md](INVESTIGACION_VOZ_VIDEO.md) |
 | Español → fonemas propio (sin GPL) para Kokoro en el navegador (97.7 % de coincidencia) | `app/lib/avatar-engine/es-g2p.mjs` · `tools/avatar-voice/browser/` |
+| **Voz natural de Axira en vivo** (navegador, servida por nosotros, sin proveedores) | [VOZ_NATURAL.md](VOZ_NATURAL.md) |
 | Voz natural gratis (Kokoro) para videos | `tools/avatar-voice/` · [VIDEO_GENERATOR.md](VIDEO_GENERATOR.md) |
 | Problemas comunes | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | Voz Azure (opcional, plan gratis) | [AZURE_SETUP.md](AZURE_SETUP.md) |

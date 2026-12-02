@@ -1,5 +1,9 @@
 # Historial
 
+## v2.7 — 1 dic 2026 (Preview)
+- **Axira en vivo habla con la voz natural AxiomAI** (Kokoro "Dora") en el navegador, desde archivos servidos por nuestro sitio (`public/voice/`), sin proveedores externos. Boca alineada al audio real. Respaldo automático a la voz del navegador. Ver VOZ_NATURAL.md.
+- Laboratorio: muestra el estado de la voz natural.
+
 ## v2.6 — 1 dic 2026 (Preview)
 - `es-g2p.mjs`: español → fonemas para la voz Kokoro, código propio sin GPL, seseo y yeísmo; 97.7 % de coincidencia con los fonemas de entrenamiento. Permite la voz española de Kokoro en el navegador (kokoro-js solo trae inglés). Probado con onnxruntime-web (WASM): 31.6 s de voz en 39.7 s con 1 hilo.
 - Investigación completa (ElevenLabs, Steve AI, modelos abiertos de voz y avatar, costos, leyes de PR/EE. UU./UE, plan por fases): `INVESTIGACION_VOZ_VIDEO.md`.

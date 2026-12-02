@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import AvatarCanvas, { AXIRA_AVATAR, type AvatarHandle } from "../../components/avatar/AvatarCanvas";
 import { AutoVoice } from "../../lib/avatar-engine/azure-voice";
+import { naturalVoiceStatus, prewarmNaturalVoice } from "../../lib/avatar-engine/kokoro-voice";
 import { DEFAULT_PARAMS, clampParams, clearLocalParams, loadManifest, resolveParams, saveLocalParams } from "../../lib/avatar-engine/config";
 import type { AvatarManifest, AvatarParams, Lang } from "../../lib/avatar-engine/types";
 import AudioStudio, { STUDIO_CSS } from "./AudioStudio";
@@ -45,11 +46,21 @@ export default function AvatarLab() {
   const [stats, setStats] = useState("");
   const [voiceInfo, setVoiceInfo] = useState("");
   const [saved, setSaved] = useState("");
+  const [natural, setNatural] = useState("");
 
   useEffect(() => {
     loadManifest(AXIRA_AVATAR + "manifest.json").then(m => { setManifest(m); setP(resolveParams(m)); }).catch(() => setStats("No se pudo cargar el avatar."));
     const synth = window.speechSynthesis; synth?.getVoices();
     (window as unknown as { __axiraAvatar?: unknown }).__axiraAvatar = face; // internal page: lets QA scripts read stats
+  }, []);
+
+  useEffect(() => {
+    prewarmNaturalVoice();
+    const id = setInterval(() => {
+      const n = naturalVoiceStatus();
+      setNatural(n.state === "ready" ? `lista (${n.backend === "webgpu" ? "tarjeta gráfica" : "procesador"}, cargó en ${(n.loadMs / 1000).toFixed(1)} s)` : n.state === "loading" ? "cargando… (la primera vez descarga ~120 MB; luego queda guardada)" : n.state === "failed" ? "no disponible en este equipo (se usa la voz del navegador)" : "apagada en este equipo (teléfono o ahorro de datos)");
+    }, 700);
+    return () => clearInterval(id);
   }, []);
 
   useEffect(() => {
@@ -96,6 +107,7 @@ export default function AvatarLab() {
           <AvatarCanvas ref={face} alt="Axira" className="face" paramsOverride={p} />
           <p className="stats" aria-live="off">{stats}</p>
           {voiceInfo && <p className="stats">Voz: {voiceInfo}</p>}
+          <p className="stats">Voz natural AxiomAI (español): {natural}</p>
         </section>
         <section className="ctl">
           <div className="row">

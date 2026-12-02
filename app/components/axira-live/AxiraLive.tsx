@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AvatarCanvas, { AXIRA_AVATAR, type AvatarHandle } from "../avatar/AvatarCanvas";
 import { AutoVoice } from "../../lib/avatar-engine/azure-voice";
+import { audioContext, prewarmNaturalVoice } from "../../lib/avatar-engine/kokoro-voice";
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -37,6 +38,8 @@ const COPY = {
 
 /** Call from the click that opens Axira: phones only allow speech that starts from a tap. */
 export function unlockSpeech() {
+  // AxiomAI natural voice: open the audio output inside the tap and start loading the voice
+  try { audioContext(); prewarmNaturalVoice(); } catch { /* falls back to the browser voice */ }
   try {
     const synth = window.speechSynthesis;
     if (!synth) return;

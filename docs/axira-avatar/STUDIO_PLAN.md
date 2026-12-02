@@ -1,5 +1,7 @@
 # AxiomAI Voice & Video Studio — plan de producto propio (investigación 1 dic 2026)
 
+**Decisión del dueño:** plataforma 100 % propia. No se integrará Steve AI, ElevenLabs, HeyGen ni similares. Los modelos abiertos se copian y se ejecutan en el navegador del usuario o en servidores de AxiomAI.
+
 Objetivo: una herramienta propia, vendible, del estilo de **ElevenLabs** (voces) y **Google Vids** (videos con avatar), para AxiomAI y sus clientes. Se construye sobre modelos abiertos con licencia comercial y una aplicación propia alrededor.
 
 ## Cómo lo hacen los grandes (lo aprendido)
