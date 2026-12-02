@@ -52,5 +52,11 @@ Validación con mensajes en español (`normalizeSpec`). Definición completa en 
 
 Evidencia en `docs/video-engine/evidence/`. Pruebas: `node --test tests/video-engine.test.mjs`.
 
-## Siguiente (ver ARQUITECTURA cuando esté lista)
-Escritor con IA (idea → escenas), editor web con vista previa, cola de trabajos y servidores de render propios, biblioteca de recursos, plantillas por industria.
+## Escritor de escenas
+`app/lib/video-engine/storyboard.mjs`: guion → escenas sin IA (`planFromScript`: gancho, solución, viñetas, oferta, llamada a la acción) o con cualquier modelo de IA usando `STORYBOARD_SCHEMA` + `storyboardInstructions` (no inventa precios ni datos). `specFromStoryboard` arma el video con los colores de la marca. Ejemplo: `examples/taller-guion.txt` → `examples/taller-sin-ia.json` → `evidence/taller-vertical.mp4`.
+
+## Gráficos de marca animados
+Escenas sin foto llevan círculos suaves en los colores de la marca que se mueven lentamente y una línea de acento (ASS, sin costo). Se apagan con `"decor": false` en la escena.
+
+## Investigación, arquitectura y hoja de ruta
+[INVESTIGACION_PLATAFORMA.md](INVESTIGACION_PLATAFORMA.md): cómo se construyen InVideo, Steve AI, Google Vids, CapCut y Kapwing; motores y licencias (Remotion descartado por licencia de pago; Revideo/Mediabunny como opciones abiertas); modelos generativos con licencia limpia; arquitectura (Vercel + Neon como cerebro, cola, servidores de render propios, R2); costos a 10/100/1,000 clientes; riesgos y fases.

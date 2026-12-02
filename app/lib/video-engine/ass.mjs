@@ -90,7 +90,7 @@ function textEvents(spec, layer, t0, t1) {
       ev.push(panel(x - 50 * u, y0 - step * 0.75, pw, step * (items.length - 1) + step * 1.5, 28 * u, t0, t1));
       items.forEach((it, i) => {
         const s = t0 + i * stagger;
-        ev.push(`Dialogue: 1,${assTime(s)},${assTime(t1)},Bullet,,0,0,0,,{\\an4\\fad(${fadeIn},${fadeOut})\\move(${Math.round(x + 80 * u)},${Math.round(y0 + i * step)},${Math.round(x)},${Math.round(y0 + i * step)},0,320)}{\\1c${assColor(spec.brand.accent)}}●{\\1c${assColor(spec.brand.text)}}  ${esc(wrap(it, vertical ? 24 : 40).join("\\N   "))}`);
+        ev.push(`Dialogue: 1,${assTime(s)},${assTime(t1)},Bullet,,0,0,0,,{\\an4\\fad(${fadeIn},${fadeOut})\\move(${Math.round(x + 80 * u)},${Math.round(y0 + i * step)},${Math.round(x)},${Math.round(y0 + i * step)},0,320)}{\\1c${assColor(spec.brand.accent)}}●{\\1c${assColor(spec.brand.text)}}  ${wrap(it, vertical ? 24 : 40).map(esc).join("\\N   ")}`);
       });
       break;
     }
@@ -129,11 +129,36 @@ function captionEvents(spec, words, endOf) {
   return ev;
 }
 
+/** Circle as an ASS vector drawing of radius r (4 bezier arcs). */
+const circle = (r) => { const k = Math.round(r * 0.5523), R = Math.round(r); return `m 0 ${-R} b ${k} ${-R} ${R} ${-k} ${R} 0 b ${R} ${k} ${k} ${R} 0 ${R} b ${-k} ${R} ${-R} ${k} ${-R} 0 b ${-R} ${-k} ${-k} ${-R} 0 ${-R}`; };
+
+/**
+ * Brand motion graphics for scenes without photos: large soft circles in the brand colors drifting
+ * slowly, plus a thin accent line. Deterministic per scene (seeded), under all text (layer 0).
+ */
+function decorEvents(spec, sc, idx) {
+  const { w, h, brand } = spec, m = Math.max(w, h), ev = [];
+  let seed = (idx + 1) * 9301 + 49297;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const colors = [brand.primary, brand.accent, brand.primary];
+  const dur = Math.max(0.5, sc.end - sc.start);
+  for (let k = 0; k < 3; k++) {
+    const r = m * (0.16 + rnd() * 0.14), x0 = rnd() * w, y0 = rnd() * h, dx = (rnd() - 0.5) * w * 0.18, dy = (rnd() - 0.5) * h * 0.12;
+    const alpha = k === 1 ? 0xD8 : 0xB8; // mostly transparent
+    ev.push(`Dialogue: 0,${assTime(sc.start)},${assTime(sc.end)},Panel,,0,0,0,,{\\an7\\move(${Math.round(x0)},${Math.round(y0)},${Math.round(x0 + dx)},${Math.round(y0 + dy)},0,${Math.round(dur * 1000)})\\fad(400,300)\\p1\\bord0\\shad0\\blur${Math.round(m / 40)}\\1c${assColor(colors[k])}\\1a&H${alpha.toString(16).toUpperCase()}&}${circle(r)}{\\p0}`);
+  }
+  // accent line that grows under the top area
+  const ly = Math.round(h * (h > w ? 0.12 : 0.14)), lw = Math.round(w * 0.18);
+  ev.push(`Dialogue: 0,${assTime(sc.start + 0.2)},${assTime(sc.end)},Panel,,0,0,0,,{\\an7\\pos(${Math.round(w / 2 - lw / 2)},${ly})\\fad(200,250)\\p1\\bord0\\shad0\\1c${assColor(brand.accent)}\\1a&H30&\\clip(0,0,${Math.round(w / 2 - lw / 2)},${h})\\t(0,500,\\clip(0,0,${w},${h}))}m 0 0 l ${lw} 0 l ${lw} ${Math.max(4, Math.round(m / 300))} l 0 ${Math.max(4, Math.round(m / 300))}{\\p0}`);
+  return ev;
+}
+
 /**
  * Whole-video ASS. scenes carry .start/.end (absolute) and .words (absolute times) after timing.
  */
 export function buildASS(spec, scenes) {
   const ev = [];
+  scenes.forEach((sc, i) => { if (sc.background && (sc.background.type === "color" || sc.background.type === "gradient") && sc.decor !== false) ev.push(...decorEvents(spec, sc, i)); });
   for (const sc of scenes) {
     for (const l of sc.layers) {
       if (l.type !== "text") continue;
