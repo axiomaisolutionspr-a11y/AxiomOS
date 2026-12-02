@@ -16,6 +16,8 @@ Biblioteca técnica del motor de avatares de AxiomAI Solutions. Todo lo que func
 | Resultados de pruebas medidos | [TEST_RESULTS.md](TEST_RESULTS.md) |
 | Registro de experimentos (reproducible) | [EXPERIMENTS.md](EXPERIMENTS.md) |
 | Costos por minuto y por cantidad de clientes | [COSTS.md](COSTS.md) |
+| Plan de herramienta propia (estilo ElevenLabs / Google Vids) y cómo lo hacen los grandes | [STUDIO_PLAN.md](STUDIO_PLAN.md) |
+| Voz natural gratis (Kokoro) para videos | `tools/avatar-voice/` · [VIDEO_GENERATOR.md](VIDEO_GENERATOR.md) |
 | Problemas comunes | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | Voz Azure (opcional, plan gratis) | [AZURE_SETUP.md](AZURE_SETUP.md) |
 | Historial y **procedimiento de reversión** | [CHANGELOG.md](CHANGELOG.md) |
@@ -28,6 +30,9 @@ Biblioteca técnica del motor de avatares de AxiomAI Solutions. Todo lo que func
 5. **En el silencio, boca en reposo.** Con el reloj del audio la boca se movió en 0–0.3 % del tiempo de silencio; con el reloj estimado, en 21 % (64 % cuando hay pausas no escritas).
 6. **Inglés necesita un diccionario.** La ortografía inglesa no predice el sonido; un léxico de ~250 palabras comunes (`en-lexicon.mjs`) bajó el error en inglés a la mitad.
 7. **Validar con frases no vistas.** Los umbrales se ajustaron con un corpus y se comprobaron con otro distinto (mismo resultado: mediana 21 ms).
+
+8. **La voz de prueba no es la voz del producto.** espeak (voz robótica) solo sirve para medir. Para escuchar y publicar se usa Kokoro-82M (Apache 2.0, gratis, CPU).
+9. **El techo visual del motor 2D lo pone el material:** Axira se construyó con 5.6 s de video. Movimiento humano real = más material (2–3 min) y/o modelos generativos en GPU (MuseTalk, LatentSync). Ver STUDIO_PLAN.md.
 
 ## Métodos descartados (y por qué)
 | Método | Por qué no |

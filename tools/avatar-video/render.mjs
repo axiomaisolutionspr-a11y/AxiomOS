@@ -31,6 +31,7 @@ export function parseArgs(argv) {
     else if (k === "--head") { a.head = +v; i++; } else if (k === "--start") { a.start = +v; i++; } else if (k === "--dur") { a.dur = +v; i++; }
     else if (k === "--label") { a.label = v; i++; } else if (k === "--no-logo") a.logo = false; else if (k === "--no-subs") a.subs = false;
     else if (k === "--raw") { a.raw = v; i++; }
+    else if (k === "--tts") { a.tts = v; i++; } else if (k === "--voice") { a.voice = v; i++; } else if (k === "--speed") { a.speed = +v; i++; }
   }
   return a;
 }
@@ -63,11 +64,11 @@ export function keysFor(engine, { x, sr, spoken, lang, durMs }) {
 
 /** Same smoothing as PhotoVisemeRenderer (critically damped, open faster than close). */
 export function weightTrack(keys, frames, fps, p = {}) {
-  const P = { intensity: 0.9, maxOpen: 0.85, attackMs: 38, releaseMs: 55, ...p };
+  const P = { intensity: 0.9, maxOpen: 0.7, attackMs: 38, releaseMs: 55, ...p };
   const out = [], cur = { rest: 1 }, dt = 1000 / fps;
   for (let f = 0; f < frames; f++) {
     const tgt = { ...weightsAt(keys, f * dt) };
-    if (tgt.a) { const cut = tgt.a * (1 - P.maxOpen); tgt.a -= cut; tgt.e = (tgt.e || 0) + cut; }
+    if (tgt.a) { const cut = tgt.a * (1 - P.maxOpen); tgt.a -= cut; tgt.half = (tgt.half || 0) + cut; }
     let speech = 0;
     for (const k of Object.keys(tgt)) if (k !== "rest") { tgt[k] *= P.intensity; speech += tgt[k]; }
     tgt.rest = Math.max(0, 1 - speech);
@@ -117,7 +118,9 @@ class Face {
   frame(weights, tSec, head) {
     const { W, H } = this, c = this.comp, [rx, ry, rw, rh] = this.man.mouthRegion;
     c.set(this.base.px);
-    const ws = Object.entries(weights).filter(([k, w]) => w > 0.004 && this.patch[k]);
+    // same rule as PhotoVisemeRenderer: only the 2 strongest shapes, sharpened (w^4), so teeth never
+    // show "through" the lips (double exposure of two different mouth photos)
+    const ws = Object.entries(weights).filter(([k, w]) => w > 0.004 && this.patch[k]).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([k, w]) => [k, w ** 4]);
     const sum = ws.reduce((s, [, w]) => s + w, 0) || 1;
     for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
       const o = ((ry + y) * W + rx + x) * 3, p = (y * rw + x) * 3;
@@ -204,7 +207,16 @@ function layoutFilter(format, W, H, logo, label, burnSrt) {
 
 export async function render(opts) {
   const a = { ...parseArgs([]), ...opts };
-  if (!a.audio || !a.out) throw new Error("Faltan --audio y --out");
+  if (!a.out) throw new Error("Falta --out");
+  if (!a.audio && a.tts === "kokoro" && a.script) {
+    // natural voice generated here (Kokoro-82M, Apache 2.0) from the same spoken text the mouth follows
+    fs.mkdirSync(path.dirname(path.resolve(a.out)), { recursive: true });
+    a.audio = a.out + "_voz.wav";
+    const voice = a.voice || (a.lang === "en" ? "af_heart" : "ef_dora");
+    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-voice/kokoro_tts.py"), toSpoken(a.script, a.lang).text, a.audio, "--voice", voice, "--lang", a.lang, "--speed", String(a.speed || 1)], { stdio: ["ignore", "inherit", "inherit"] });
+    if (r.status !== 0) throw new Error("No se pudo generar la voz (instala kokoro-onnx y corre tools/avatar-voice/get_models.sh)");
+  }
+  if (!a.audio) throw new Error("Falta --audio (o usa --tts kokoro con --script)");
   const { x, sr } = decodeAudio(a.audio);
   const durMs = (x.length / sr) * 1000;
   const sp = a.script ? toSpoken(a.script, a.lang) : { text: "", map: [] };

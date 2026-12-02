@@ -20,6 +20,13 @@ Genera:
 - `promo.srt` — subtítulos con el texto original (“$9.99”, “PN-4521A”) en los tiempos reales.
 - `promo.json` — tiempos de cada palabra y datos de la alineación.
 
+**Sin locución propia (voz natural gratis):** `--tts kokoro` genera la voz con Kokoro-82M (Apache 2.0) a partir del guion.
+```bash
+pip install kokoro-onnx soundfile && tools/avatar-voice/get_models.sh
+node tools/avatar-video/render.mjs --tts kokoro --script guion.txt --lang es --format both --out salida/promo   # voz ef_dora
+```
+Voces: español `ef_dora` (femenina), `em_alex`, `em_santa`; inglés `af_heart`, `af_bella`… (`--voice`, `--speed`). 30 s de voz ≈ 40 s de CPU.
+
 Opciones: `--format horizontal|vertical|both`, `--lang es|en`, `--fps 30`, `--head 0..1` (movimiento de cabeza), `--no-logo`, `--no-subs`, `--start S --dur S` (previsualizar un tramo), `--avatar public/avatars/<id>` (otro avatar).
 
 **Corregir un segmento:** cortar el audio en tramos (por ejemplo con ffmpeg), generar cada tramo con su guion y unirlos; o ajustar el guion del tramo y volver a generar solo ese tramo con `--start/--dur` para revisarlo.
@@ -37,4 +44,5 @@ Tres paneles con el mismo audio: v1 (producción), v2 reloj estimado, v2.3 reloj
 ## Limitaciones honestas
 - **Resolución:** la foto de Axira es 480×576. El video sale en 1080p pero la cara se ve suave porque se amplía. Para 1080p nítido hace falta construir el avatar desde un video de Axira de mayor resolución (ver FACIAL_LANDMARKS.md).
 - **Parpadeo:** el video fuente no tiene parpadeos; no se animan los ojos (limitación conocida de v2).
-- **Voz:** el generador no crea la voz. Usa la locución que se le entregue (voz autorizada). Las pruebas de esta versión se hicieron con una voz sintética de QA (espeak), solo para medir.
+- **Voz:** usa la locución que se le entregue o Kokoro (`--tts kokoro`). La voz espeak (robótica) es solo para medir sincronía.
+- **Material:** el avatar Axira salió de 5.6 s de video; el movimiento tiene un techo bajo hasta tener 2–3 min de material o un modelo generativo en GPU (STUDIO_PLAN.md).

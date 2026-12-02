@@ -1,5 +1,9 @@
 # Historial
 
+## v2.5 — 1 dic 2026 (Preview)
+- Voz natural gratis en el generador de videos: `--tts kokoro` (Kokoro-82M, Apache 2.0, CPU). `tools/avatar-voice/kokoro_tts.py` y `get_models.sh` (el modelo de ~120 MB se descarga, no se guarda en el repo).
+- Investigación y plan de herramienta propia estilo ElevenLabs / Google Vids: `STUDIO_PLAN.md`.
+
 ## v2.4 — 1 dic 2026
 - Arreglado: los dientes se veían "a través" de los labios (doble exposición al mezclar fotos de formas distintas). Ahora solo se mezclan las 2 formas más fuertes y la mezcla se afila (w⁴), así los instantes intermedios duran muy poco.
 - La foto de la "i" era una sonrisa con dientes; se reemplazó por la boca estrecha de la "s". Apertura máxima por defecto 0.7 y el exceso de la "a" pasa a semiabierta en vez de a la "e". Evidencia: `evidence/mouth_after_v23.jpg`.
