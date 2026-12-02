@@ -1,5 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { sendAppointmentAlert } from "../../lib/appointment-alert";
 import { bookSlot, describeCheck, loadBusy, localToUtc, todayText } from "../../lib/crm/agenda.mjs";
 import { loadCurrentOffers } from "../../lib/axira-offers-store.js";
 import { formatOffersReply, offerLanguage } from "../../lib/axira-offers-policy.js";
@@ -145,7 +146,12 @@ async function runAgendaTool(name: string, rawArgs: string, ctx: { channel: stri
         motivo: String(args.motivo ?? ""),
         canal: ctx.channel,
       }, new Date(), ctx.lang === "en" ? "en" : "es");
-      if (res.ok) console.log("AGENDA_BOOKED", res.id, fecha, hora, ctx.channel);
+      if (res.ok) {
+        console.log("AGENDA_BOOKED", res.id, fecha, hora, ctx.channel);
+        await sendAppointmentAlert({ texto: res.texto || `${fecha} ${hora}`, nombre: String(args.nombre ?? "") || ctx.contactName,
+          telefono: String(args.telefono ?? "") || ctx.phone, correo: String(args.correo ?? ""), empresa: String(args.empresa ?? ""),
+          motivo: String(args.motivo ?? ""), canal: ctx.channel });
+      }
       return JSON.stringify(res);
     }
     return JSON.stringify({ error: "herramienta desconocida" });
