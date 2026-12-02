@@ -3,6 +3,8 @@
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import "./home-v2.css";
+import PoweredBy from "./components/PoweredBy";
+import { HeroDemo, LossCalculator, useHomeMotion } from "./home-v2-parts";
 
 const WHATSAPP_URL = "https://wa.me/17874503679";
 
@@ -642,6 +644,7 @@ export default function Home() {
 
 
   const [menuOpen, setMenuOpen] = useState(false);
+  useHomeMotion();
 
   useEffect(() => {
     document.body.dataset.home = "v2";
@@ -709,6 +712,7 @@ export default function Home() {
 
   const steps = [
     {
+      icon: "M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.9A8 8 0 1 1 21 12ZM8.5 11h.01M12 11h.01M15.5 11h.01",
       title: t("Axira contesta", "Axira answers"),
       text: t(
         "Llamadas y mensajes atendidos al momento, 24/7. Tu cliente nunca se queda esperando.",
@@ -716,6 +720,7 @@ export default function Home() {
       ),
     },
     {
+      icon: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3ZM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
       title: t("El CRM organiza", "The CRM organizes"),
       text: t(
         "El prospecto queda guardado con su información, su etapa y lo próximo que hay que hacer.",
@@ -723,6 +728,7 @@ export default function Home() {
       ),
     },
     {
+      icon: "M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14l-3-3",
       title: t("El seguimiento cierra", "Follow-up closes"),
       text: t(
         "Axira le da seguimiento hasta la cita o la venta. Tú te enfocas en atender y cerrar.",
@@ -732,12 +738,12 @@ export default function Home() {
   ];
 
   const industries = [
-    { title: t("Dealers y autopartes", "Dealers & auto parts"), text: t("Cotizaciones, piezas y citas de servicio.", "Quotes, parts and service appointments.") },
-    { title: t("Restaurantes", "Restaurants"), text: t("Reservas, pedidos y preguntas frecuentes.", "Reservations, orders and FAQs.") },
-    { title: t("Ópticas", "Optical stores"), text: t("Citas de examen y aviso de espejuelos listos.", "Eye exam bookings and pickup alerts.") },
-    { title: t("Veterinarias", "Veterinary clinics"), text: t("Citas, vacunas y recordatorios.", "Appointments, vaccines and reminders.") },
-    { title: t("Hoteles", "Hotels"), text: t("Disponibilidad y atención al huésped 24/7.", "Availability and 24/7 guest service.") },
-    { title: t("Oficinas profesionales", "Professional offices"), text: t("Recepción, filtrado de llamadas y agenda.", "Reception, call screening and scheduling.") },
+    { icon: "M5 17h14M6 17l1.5-5h9L18 17M7 17v2M17 17v2M8 9l1-3h6l1 3", title: t("Dealers y autopartes", "Dealers & auto parts"), text: t("Cotizaciones, piezas y citas de servicio.", "Quotes, parts and service appointments.") },
+    { icon: "M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2 6 0 8v10", title: t("Restaurantes", "Restaurants"), text: t("Reservas, pedidos y preguntas frecuentes.", "Reservations, orders and FAQs.") },
+    { icon: "M2 13a4 4 0 1 0 8 0 4 4 0 0 0-8 0ZM14 13a4 4 0 1 0 8 0 4 4 0 0 0-8 0ZM10 13h4M2 13l2-6M22 13l-2-6", title: t("Ópticas", "Optical stores"), text: t("Citas de examen y aviso de espejuelos listos.", "Eye exam bookings and pickup alerts.") },
+    { icon: "M8 7a2 2 0 1 0 0-.01M16 7a2 2 0 1 0 0-.01M5 12a2 2 0 1 0 0-.01M19 12a2 2 0 1 0 0-.01M12 13c-3 0-5 3-5 5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2c0-2-2-5-5-5Z", title: t("Veterinarias", "Veterinary clinics"), text: t("Citas, vacunas y recordatorios.", "Appointments, vaccines and reminders.") },
+    { icon: "M3 20V7M3 14h18v6M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11a1.5 1.5 0 1 0 0-.01", title: t("Hoteles", "Hotels"), text: t("Disponibilidad y atención al huésped 24/7.", "Availability and 24/7 guest service.") },
+    { icon: "M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M8 8h3M8 12h3M8 16h3M3 21h18", title: t("Oficinas profesionales", "Professional offices"), text: t("Recepción, filtrado de llamadas y agenda.", "Reception, call screening and scheduling.") },
   ];
 
   const faqs = [
@@ -840,23 +846,7 @@ export default function Home() {
             </ul>
           </div>
 
-          <div className="ax2-panel" aria-label={t("Ejemplo de conversación atendida por Axira", "Example of a conversation handled by Axira")}>
-            <div className="ax2-panel-top">
-              <span>AxiomOS · {t("Bandeja", "Inbox")}</span>
-              <span className="ax2-live"><i />{t("Axira en línea", "Axira online")}</span>
-            </div>
-            <div className="ax2-chat">
-              <p className="ax2-msg in">{t("Hola, ¿tienen espacio mañana para una cita?", "Hi, do you have an opening tomorrow?")}</p>
-              <p className="ax2-msg out">{t("¡Hola! Sí, tengo mañana a las 10:00 a.m. o a las 2:30 p.m. ¿Cuál te funciona mejor?", "Hi! Yes, I have 10:00 a.m. or 2:30 p.m. tomorrow. Which works best for you?")}</p>
-              <p className="ax2-msg in">{t("A las 2:30, gracias.", "2:30, thanks.")}</p>
-              <p className="ax2-msg out">{t("Listo, quedó agendada. Te envío un recordatorio antes de la cita.", "Done, you're booked. I'll send you a reminder before the appointment.")}</p>
-            </div>
-            <div className="ax2-panel-stats">
-              <div><small>{t("Canal", "Channel")}</small><strong>WhatsApp</strong></div>
-              <div><small>{t("Etapa", "Stage")}</small><strong className="ax2-amber">{t("Cita agendada", "Booked")}</strong></div>
-              <div><small>{t("Próximo paso", "Next step")}</small><strong>{t("Recordatorio", "Reminder")}</strong></div>
-            </div>
-          </div>
+          <HeroDemo lang={language} />
         </div>
       </section>
 
@@ -874,12 +864,12 @@ export default function Home() {
 
       <section className="ax2-section" id="producto">
         <div className="ax2-shell">
-          <div className="ax2-head">
+          <div className="ax2-head ax2-reveal">
             <span className="ax2-kicker">{t("Lo que hacemos", "What we do")}</span>
             <h2>{t("Menos tareas sueltas. Más negocio conectado.", "Fewer loose ends. A more connected business.")}</h2>
             <p>{t("Conectamos llamadas, WhatsApp, formularios y seguimiento en un solo flujo, para que tu equipo responda más rápido y no se le escape ninguna oportunidad.", "We connect calls, WhatsApp, forms and follow-up into one flow, so your team responds faster and never misses an opportunity.")}</p>
           </div>
-          <div className="ax2-grid ax2-grid-3">
+          <div className="ax2-grid ax2-grid-3 ax2-reveal">
             {services.map((service) => (
               <article className="ax2-card" key={service.title}>
                 <span className="ax2-icon"><Icon d={service.icon} /></span>
@@ -898,14 +888,14 @@ export default function Home() {
 
       <section className="ax2-section ax2-alt" id="como-funciona">
         <div className="ax2-shell">
-          <div className="ax2-head">
+          <div className="ax2-head ax2-reveal">
             <span className="ax2-kicker">{t("Cómo funciona", "How it works")}</span>
             <h2>{t("Del primer mensaje a la venta, sin que se te escape nadie.", "From first message to sale, without losing anyone.")}</h2>
           </div>
-          <ol className="ax2-grid ax2-grid-3 ax2-steps">
-            {steps.map((step, index) => (
-              <li className="ax2-card" key={step.title}>
-                <span className="ax2-step-num">0{index + 1}</span>
+          <ol className="ax2-grid ax2-grid-3 ax2-steps ax2-reveal">
+            {steps.map((step) => (
+              <li className="ax2-card ax2-step" key={step.title}>
+                <span className="ax2-step-icon"><Icon d={step.icon} /></span>
                 <h3>{step.title}</h3>
                 <p>{step.text}</p>
               </li>
@@ -914,8 +904,21 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="ax2-section">
-        <div className="ax2-shell ax2-split">
+      <section className="ax2-section" id="calculadora">
+        <div className="ax2-shell">
+          <div className="ax2-head ax2-reveal">
+            <span className="ax2-kicker">{t("Calculadora", "Calculator")}</span>
+            <h2>{t("¿Cuánto te cuesta no contestar a tiempo?", "What does a missed reply cost you?")}</h2>
+            <p>{t("Mueve los valores y mira un estimado de lo que podrías estar dejando de vender cada mes.", "Move the sliders to see an estimate of what you could be missing every month.")}</p>
+          </div>
+          <div className="ax2-reveal">
+            <LossCalculator lang={language} />
+          </div>
+        </div>
+      </section>
+
+      <section className="ax2-section ax2-alt">
+        <div className="ax2-shell ax2-split ax2-reveal">
           <div className="ax2-split-copy">
             <span className="ax2-kicker">{t("Pruébala tú mismo", "Try it yourself")}</span>
             <h2>{t("No te lo contamos. Habla con Axira.", "Don't take our word for it. Talk to Axira.")}</h2>
@@ -933,15 +936,16 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="ax2-section ax2-alt" id="industrias">
+      <section className="ax2-section" id="industrias">
         <div className="ax2-shell">
-          <div className="ax2-head">
+          <div className="ax2-head ax2-reveal">
             <span className="ax2-kicker">{t("Industrias", "Industries")}</span>
             <h2>{t("Configurado para cómo trabaja tu negocio.", "Set up for the way your business works.")}</h2>
           </div>
-          <div className="ax2-grid ax2-grid-3">
+          <div className="ax2-grid ax2-grid-3 ax2-reveal">
             {industries.map((industry) => (
-              <article className="ax2-card ax2-card-sm" key={industry.title}>
+              <article className="ax2-card ax2-card-sm ax2-industry" key={industry.title}>
+                <span className="ax2-icon"><Icon d={industry.icon} /></span>
                 <h3>{industry.title}</h3>
                 <p>{industry.text}</p>
               </article>
@@ -950,8 +954,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="ax2-section" id="brain">
-        <div className="ax2-shell ax2-split ax2-split-rev">
+      <section className="ax2-section ax2-alt" id="brain">
+        <div className="ax2-shell ax2-split ax2-split-rev ax2-reveal">
           <div className="ax2-media ax2-media-brain">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/axiomos-brain-neon.png" alt={t("AxiomOS Brain", "AxiomOS Brain")} loading="lazy" />
@@ -967,9 +971,9 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="ax2-section ax2-tight" id="robotica">
+      <section className="ax2-section" id="robotica">
         <div className="ax2-shell">
-          <div className="ax2-band">
+          <div className="ax2-band ax2-reveal">
             <div className="ax2-split-copy">
               <span className="ax2-kicker">AxiomAI Robotics</span>
               <h2>{t("Cuando la operación física también necesita manos.", "When your physical operation needs a hand too.")}</h2>
@@ -988,12 +992,12 @@ export default function Home() {
 
       <section className="ax2-section ax2-alt" id="precios">
         <div className="ax2-shell ax2-narrow">
-          <div className="ax2-head ax2-center">
+          <div className="ax2-head ax2-center ax2-reveal">
             <span className="ax2-kicker">{t("Precios", "Pricing")}</span>
             <h2>{t("Simple y sin costo de activación.", "Simple, with no activation fee.")}</h2>
             <p>{t("Cada plan incluye 2 usuarios por negocio. IVU aparte.", "Each plan includes 2 users per business. Sales tax not included.")}</p>
           </div>
-          <div className="ax2-grid ax2-grid-2">
+          <div className="ax2-grid ax2-grid-2 ax2-reveal">
             <article className="ax2-card ax2-price">
               <h3>{t("Básico", "Basic")}</h3>
               <div className="ax2-amount"><strong>$9.99</strong><span>/{t("mes", "mo")}</span></div>
@@ -1024,11 +1028,11 @@ export default function Home() {
 
       <section className="ax2-section">
         <div className="ax2-shell ax2-narrow">
-          <div className="ax2-head ax2-center">
+          <div className="ax2-head ax2-center ax2-reveal">
             <span className="ax2-kicker">{t("Preguntas frecuentes", "FAQ")}</span>
             <h2>{t("Lo que más nos preguntan", "What people ask us most")}</h2>
           </div>
-          <div className="ax2-faq">
+          <div className="ax2-faq ax2-reveal">
             {faqs.map((faq) => (
               <details key={faq.q}>
                 <summary>{faq.q}</summary>
@@ -1041,7 +1045,7 @@ export default function Home() {
 
       <section className="ax2-section ax2-tight" id="evaluacion">
         <div className="ax2-shell">
-          <div className="ax2-contact">
+          <div className="ax2-contact ax2-reveal">
             <div className="ax2-contact-copy">
               <span className="ax2-kicker">{t("Comienza aquí", "Start here")}</span>
               <h2>{t("Cuéntanos qué está frenando tu operación.", "Tell us what's holding your operation back.")}</h2>
@@ -1160,6 +1164,7 @@ export default function Home() {
           <small>© 2026 AxiomAI Solutions</small>
         </div>
       </footer>
+      <PoweredBy className="ax2-powered" />
     </main>
   );
 }

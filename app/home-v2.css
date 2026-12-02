@@ -53,7 +53,7 @@ body[data-home="v2"] .axl-launch {
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
-  padding-bottom: 72px;
+  padding-bottom: 0;
 }
 
 .ax2 *,
@@ -586,12 +586,6 @@ body[data-home="v2"] .axl-launch {
   color: var(--ax-accent);
 }
 
-.ax2-step-num {
-  color: var(--ax-accent);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
 
 /* ---------- Split / media ---------- */
 .ax2-split {
@@ -1045,5 +1039,326 @@ body[data-home="v2"] .axl-launch {
 
   .ax2-btn:hover {
     transform: none;
+  }
+}
+
+/* ---------- v2.1: demo por industria, pasos con íconos, calculadora, movimiento ---------- */
+.ax2-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ax2-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ax2-tabs button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--ax-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ax-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.ax2-tabs button:hover {
+  color: #fff;
+}
+
+.ax2-tabs button[aria-selected="true"] {
+  border-color: var(--ax-accent);
+  background: rgba(56, 189, 248, 0.12);
+  color: #fff;
+}
+
+.ax2-chat {
+  min-height: 268px;
+}
+
+.ax2-pop {
+  animation: ax2-pop 0.35s ease-out both;
+}
+
+@keyframes ax2-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.ax2-typing {
+  display: inline-flex;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #1b2742;
+}
+
+.ax2-typing.in {
+  align-self: flex-start;
+}
+
+.ax2-typing.out {
+  align-self: flex-end;
+  background: #0e4a6b;
+}
+
+.ax2-typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9fb4cf;
+  animation: ax2-dot 1s infinite ease-in-out;
+}
+
+.ax2-typing i:nth-child(2) { animation-delay: 0.15s; }
+.ax2-typing i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes ax2-dot {
+  0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* Pasos: ícono con anillo y línea que los conecta */
+.ax2-steps {
+  position: relative;
+}
+
+.ax2-step {
+  position: relative;
+}
+
+.ax2-step-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.22), rgba(56, 189, 248, 0.06));
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+  box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.05), 0 10px 30px rgba(14, 165, 233, 0.18);
+}
+
+.ax2-step-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.ax2-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 55px;
+  left: calc(28px + 56px + 12px);
+  right: calc(-18px - 28px + 28px);
+  height: 2px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.55), rgba(56, 189, 248, 0));
+  pointer-events: none;
+}
+
+.ax2-industry {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+}
+
+.ax2-industry .ax2-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.ax2-industry h3 {
+  flex: 1;
+  font-size: 18px;
+}
+
+.ax2-industry p {
+  flex-basis: 100%;
+}
+
+/* Calculadora */
+.ax2-calc {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 24px;
+  padding: 32px;
+  border: 1px solid var(--ax-line);
+  border-radius: 24px;
+  background: var(--ax-card);
+}
+
+.ax2-calc-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  justify-content: center;
+}
+
+.ax2-calc-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ax-soft);
+  font-size: 15px;
+}
+
+.ax2-calc-inputs label span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ax2-calc-inputs b {
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ax2-calc input[type="range"] {
+  width: 100%;
+  height: 28px;
+  accent-color: var(--ax-accent);
+  cursor: pointer;
+}
+
+.ax2-calc-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 28px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #0e2a44, #0a1a2e);
+  border: 1px solid #1e4b70;
+}
+
+.ax2-calc-result small {
+  color: #c7d6ea;
+  font-size: 14px;
+}
+
+.ax2-calc-result strong {
+  color: #fff;
+  font-size: clamp(40px, 5vw, 56px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.ax2-calc-result p {
+  color: #c7d6ea;
+}
+
+.ax2-calc-result .ax2-btn {
+  margin-top: 8px;
+}
+
+.ax2-calc-result em {
+  color: #8fa3bf;
+  font-size: 12.5px;
+  font-style: normal;
+}
+
+/* Brillo que sigue el cursor en las tarjetas */
+.ax2-card {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.ax2-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgba(56, 189, 248, 0.12), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+
+.ax2-card:hover::before {
+  opacity: 1;
+}
+
+.ax2-card:hover {
+  border-color: #27466e;
+}
+
+.ax2-card > * {
+  position: relative;
+}
+
+.ax2-step.ax2-card {
+  overflow: visible;
+}
+
+/* Aparición al hacer scroll (solo si JS lo activa y no hay reducción de movimiento) */
+.ax2-motion .ax2-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.ax2-motion .ax2-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Sello Powered By al final */
+.ax2 .ax2-powered {
+  background: #050913;
+  border-top: 1px solid #16203a;
+}
+
+@media (max-width: 1000px) {
+  .ax2-calc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ax2-step:not(:last-child)::after {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .ax2-calc {
+    padding: 20px;
+  }
+  .ax2-calc-result {
+    padding: 22px;
+  }
+  .ax2-chat {
+    min-height: 300px;
+  }
+  /* Pasos en móvil: línea vertical entre íconos */
+  .ax2-steps .ax2-step:not(:last-child)::after {
+    display: block;
+    top: auto;
+    bottom: -19px;
+    left: 55px;
+    right: auto;
+    width: 2px;
+    height: 20px;
+    background: rgba(56, 189, 248, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ax2-pop,
+  .ax2-typing i {
+    animation: none;
+  }
+  .ax2-card,
+  .ax2-card::before {
+    transition: none;
   }
 }
