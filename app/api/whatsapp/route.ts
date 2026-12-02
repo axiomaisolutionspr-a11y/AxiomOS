@@ -418,7 +418,8 @@ CONSULTAR AXIOMOS BRAIN
 async function askBrain(
   request: NextRequest,
   messages: BrainMessage[],
-  businessContext = ""
+  businessContext = "",
+  contactPhone = ""
 ) {
   const brainUrl = new URL(
     "/api/brain",
@@ -437,6 +438,7 @@ async function askBrain(
         messages,
         channel: "whatsapp",
         businessContext,
+        contactPhone,
       }),
       cache: "no-store",
     }
@@ -1085,7 +1087,7 @@ export async function POST(
                 console.error("WHATSAPP_CRM_CONTEXT_LOOKUP_FAILED");
               }
             }
-            const brainReply = contactReply ?? await askBrain(request, history, businessContext);
+            const brainReply = contactReply ?? await askBrain(request, history, businessContext, phone ?? "");
 
             console.log(
               "WHATSAPP_BRAIN_REPLY:",
