@@ -14,7 +14,6 @@ import "./home-cinematic-v10.css";
 import "./robot-companion.css";
 import "./brainbot-energy.css";
 import "./home-legibility.css";
-import HomeBackgroundVideo from "./home-background-video";
 import SiteExperience from "./site-experience";
 import RobotCompanion from "./robot-companion";
 import BrainBotFigure from "./brainbot-figure";
@@ -31,10 +30,31 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteDescription =
+  "Axira contesta tus llamadas y WhatsApp 24/7, organiza cada prospecto en tu CRM y le da seguimiento hasta la venta. Automatización e IA para negocios en Puerto Rico.";
+
 export const metadata: Metadata = {
-  title: "AxiomAI Solutions",
-  description:
-    "Automatización, inteligencia artificial y desarrollo de software para empresas.",
+  metadataBase: new URL("https://www.axiomaisolutions.org"),
+  title: {
+    default: "AxiomAI Solutions | Asistente con IA y CRM para tu negocio",
+    template: "%s | AxiomAI Solutions",
+  },
+  description: siteDescription,
+  openGraph: {
+    type: "website",
+    locale: "es_PR",
+    url: "https://www.axiomaisolutions.org",
+    siteName: "AxiomAI Solutions",
+    title: "AxiomAI Solutions | No pierdas otro cliente",
+    description: siteDescription,
+    images: [{ url: "/og-axiomai.png", width: 1200, height: 630, alt: "AxiomAI Solutions" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AxiomAI Solutions | No pierdas otro cliente",
+    description: siteDescription,
+    images: ["/og-axiomai.png"],
+  },
   icons: {
     icon: "/logo.png",
     shortcut: "/logo.png",
@@ -52,7 +72,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <HomeBackgroundVideo />
         <SiteExperience />
         <RobotCompanion />
         <CrmPageFlag />
@@ -81,7 +100,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <i />
                 <img
                   className="axiom-robot-brand-display"
-                  src="/axiomai-logo-transparent.webp"
+                  src="/images/axiomai-logo-header.webp"
+                  loading="lazy"
                   alt=""
                   aria-hidden="true"
                 />
