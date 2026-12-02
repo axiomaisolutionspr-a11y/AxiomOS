@@ -130,7 +130,8 @@ function textEvents(spec, layer, t0, t1) {
       { const yc = pos ? cy : h * 0.5; line("Callout", w / 2, yc, esc(layer.text), `\\an5${anim(w / 2, yc)}`); }
       break;
     case "cta":
-      line("CTA", w / 2, pos ? cy : h * (vertical ? 0.47 : 0.68), esc(layer.text), `\\an5\\t(${MOTION.inMs},${MOTION.inMs + 160},\\fscx106\\fscy106)\\t(${MOTION.inMs + 160},${MOTION.inMs + 320},\\fscx100\\fscy100)`);
+      // over a person talking full-screen the CTA goes above the head, never over the face
+      line("CTA", w / 2, pos ? cy : layer._overFace && vertical ? h * 0.225 : h * (vertical ? 0.47 : 0.68), esc(layer.text), `\\an5\\t(${MOTION.inMs},${MOTION.inMs + 160},\\fscx106\\fscy106)\\t(${MOTION.inMs + 160},${MOTION.inMs + 320},\\fscx100\\fscy100)`);
       break;
   }
   return ev;
@@ -161,7 +162,9 @@ function captionEvents(spec, words, endOf) {
       const intro = k === 0 ? `\\fscx85\\fscy85\\t(0,140,0.5,\\fscx100\\fscy100)` : "";
       const up = (t) => (vertical ? t.toLocaleUpperCase(spec.lang === "en" ? "en" : "es") : t); // short-form style: uppercase
       const txt = group.map((x, m) => (m === k ? marker(esc(up(x.text))) : esc(up(x.text)))).join(" ");
-      ev.push(`Dialogue: 2,${assTime(s)},${assTime(e)},Caption,,0,0,0,,{\\an5\\pos(${Math.round(w / 2)},${Math.round(y)})${intro}}${txt}`);
+      // over a person talking full-screen: under the chin (face is placed in the upper half), still above the bottom UI
+      const yy = group[0].talk && vertical && captions.position !== "center" ? h * 0.635 : y;
+      ev.push(`Dialogue: 2,${assTime(s)},${assTime(e)},Caption,,0,0,0,,{\\an5\\pos(${Math.round(w / 2)},${Math.round(yy)})${intro}}${txt}`);
     });
   }
   return ev;
@@ -196,12 +199,13 @@ function decorEvents(spec, sc, idx) {
  */
 export function buildASS(spec, scenes) {
   const ev = [];
-  scenes.forEach((sc, i) => { if (sc.background && (sc.background.type === "color" || sc.background.type === "gradient") && sc.decor !== false) ev.push(...decorEvents(spec, sc, i)); });
+  scenes.forEach((sc, i) => { if (sc.background && (sc.background.type === "color" || sc.background.type === "gradient") && sc.decor !== false && !sc.layers?.some((l) => (l.type === "talking" || l.type === "presenter") && l.position === "full")) ev.push(...decorEvents(spec, sc, i)); });
   for (const sc of scenes) {
+    const overFace = sc.layers.some((l) => (l.type === "talking" || l.type === "presenter") && l.position === "full");
     for (const l of sc.layers) {
       if (l.type !== "text") continue;
       const t0 = sc.start + (l.start ?? 0.15), t1 = l.end != null ? sc.start + l.end : sc.end - 0.1;
-      if (t1 > t0) ev.push(...textEvents(spec, l, t0, t1));
+      if (t1 > t0) ev.push(...textEvents(spec, overFace ? { ...l, _overFace: true } : l, t0, t1));
     }
     if (spec.captions.enabled && sc.words?.length) {
       ev.push(...captionEvents(spec, sc.words, (wd) => Math.min(sc.end - 0.05, wd.t + 0.6)));

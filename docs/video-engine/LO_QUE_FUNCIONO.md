@@ -50,6 +50,13 @@ Fuentes: plantilla oficial de TikTok medida (arriba 240, abajo 660, lados 120 px
 - Revisa antes y después del render: gancho en <3 s, escenas de 10 s o menos, títulos ≤7 palabras, ≤5 viñetas, tiempo de lectura, ritmo de voz, subtítulos en vertical, llamada a la acción final y sello "Powered by". Da una nota 0–100.
 - El escritor parte el guion en escenas de ≤24 palabras (≈10 s), como Google Vids.
 
+## 7c. Avatar desde un video del celular (gratis, sin GPU) — `tools/avatar-builder/auto_avatar.py`
+- La persona graba ~20 s de frente hablando natural (autorización escrita obligatoria). En 30 s el programa: detecta la cara (Haar de OpenCV), recorta, alinea cada cuadro con los ojos/cejas/nariz (ORB + RANSAC), mide la boca (apertura, dientes, ancho) y escoge solo las formas mbp, a, e, s, o, u, half. Probado: elección correcta en el primer intento; 568 de 667 cuadros bien alineados en la segunda toma.
+- `rest` = la foto base (un segundo cuadro "cerrado" salía con los labios metidos).
+- Para pantalla completa vertical usar `--size 720x1280`: la cara queda sin estirar; el motor sube la imagen 13% (cara en la mitad de arriba), rellena abajo con la misma toma desenfocada, pone los subtítulos bajo la barbilla (0.635h) y la llamada a la acción sobre la cabeza (0.225h). Sin círculos decorativos sobre la cara.
+- Sello "Powered by" en vertical: arriba a la derecha (y 290), así nunca choca con subtítulos ni con la llamada a la acción.
+- Capa: `{ "type": "talking", "face": "carpeta-del-avatar", "position": "full" }`. Voz masculina Kokoro: `em_alex`.
+
 ## 8. Escritor de guiones (storyboard)
 - Guion → escenas: oraciones protegiendo decimales y URLs; titulares cortos; viñetas sin el verbo inicial ("ofrecemos…"); ofertas y contactos en escenas propias; paleta de la marca mezclada para fondos.
 

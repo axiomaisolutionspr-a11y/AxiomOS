@@ -146,7 +146,12 @@ async function sceneClip(scene, spec, len, voice, dir, i, base) {
       inputs.push("-i", pv);
       const pos = l.position;
       if (pos === "full") {
-        chains.push(`[${n}:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=${fps}[p${n}]`);
+        // vertical: the face goes to the upper half (captions under the chin, app UI at the bottom); the gap left
+        // at the bottom is filled with a blurred copy of the same shot (no black bars, no stretching)
+        const lift = h > w ? Math.round(h * 0.13) : 0;
+        chains.push(`[${n}:v]fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},split[pa${n}][pb${n}]`);
+        chains.push(`[pa${n}]scale=${Math.round(w / 8)}:${Math.round(h / 8)},gblur=sigma=6,scale=${w}:${h},eq=brightness=-0.08[pbg${n}]`);
+        chains.push(`[pbg${n}][pb${n}]overlay=0:${-lift}[p${n}]`);
         chains.push(`${last}[p${n}]overlay=0:0:shortest=0[v${n}]`);
       } else if (pos === "circle-br" || pos === "circle-bl") {
         const d = Math.round(Math.min(w, h) * 0.34);
@@ -186,7 +191,7 @@ export async function renderVideo(specInput, outFile, opts = {}) {
   const voices = spec.scenes.map((sc, i) => { if (!sc.voiceover || spec.voice.engine === "none") return null; log(`voz escena ${i + 1}…`); return voiceFor(sc, spec, dir, i); });
   spec.scenes.forEach((sc, i) => { sc.length = Math.max(sc.duration || 0, voices[i] ? voices[i].dur + 0.35 : 0, 1.5); });
   const tl = timeline(spec.scenes, TRANS);
-  spec.scenes.forEach((sc, i) => { sc.start = tl[i].start; sc.end = tl[i].end; sc.words = (voices[i]?.words || []).map(w => ({ text: w.text, t: sc.start + w.t })); });
+  spec.scenes.forEach((sc, i) => { sc.start = tl[i].start; sc.end = tl[i].end; const talk = sc.layers.some(l => (l.type === "talking" || l.type === "presenter") && l.position === "full"); sc.words = (voices[i]?.words || []).map(w => ({ text: w.text, t: sc.start + w.t, talk })); });
 
   // 2) scene clips
   const clips = [];
@@ -231,10 +236,10 @@ export async function renderVideo(specInput, outFile, opts = {}) {
   if (spec.brand.poweredBy) {
     inputs.push("-i", path.join(ROOT, "public/app-icons/powered-by-logo.webp"));
     const lh = Math.round((spec.h > spec.w ? 64 : 86) * u), from = Math.max(0, total - 4);
-    // vertical: centered above the bottom UI area; horizontal: bottom-right corner
-    const vert = spec.h > spec.w, by = vert ? spec.h - 672 - lh - 8 : spec.h - Math.round(26 * u) - lh;
-    const bx = vert ? `(W-w)/2+${Math.round(80 * u)}` : `W-w-${Math.round(34 * u)}`;
-    const tx = vert ? `(W-${lh})/2+${Math.round(80 * u)}-tw-${Math.round(14 * u)}` : `W-${lh}-${Math.round(50 * u)}-tw`;
+    // vertical: top-right inside the safe zone (same row as the logo), so it never meets captions or the CTA
+    const vert = spec.h > spec.w, by = vert ? 290 : spec.h - Math.round(26 * u) - lh;
+    const bx = vert ? `W-w-160` : `W-w-${Math.round(34 * u)}`;
+    const tx = vert ? `W-${lh}-160-tw-${Math.round(14 * u)}` : `W-${lh}-${Math.round(50 * u)}-tw`;
     vf.push(`[${idx}:v]scale=-1:${lh}[pb]`, `${lastV}[pb]overlay=${bx}:${by}:enable='gte(t,${from})',drawtext=fontfile='${path.join(FONTS, "Poppins-SemiBold.ttf")}':text='Powered by':fontsize=${Math.round(24 * u)}:fontcolor=white@0.9:x=${tx}:y=${by + Math.round(lh / 2)}-th/2:enable='gte(t,${from})'[t2]`);
     lastV = "[t2]"; idx++;
   }

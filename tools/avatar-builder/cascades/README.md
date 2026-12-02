@@ -1,0 +1,1 @@
+`haarcascade_frontalface_default.xml` — detector de caras de OpenCV (Intel License Agreement, tipo BSD: uso comercial permitido conservando el aviso que trae el archivo). Copiado de `cv2/data` del paquete opencv-python 4.10.
