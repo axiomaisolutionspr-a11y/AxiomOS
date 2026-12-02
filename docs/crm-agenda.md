@@ -10,3 +10,12 @@
 - **Avisos:** "Activar avisos" suena y muestra notificación 1 hora y 15 minutos antes y a la hora de cada cita, y cuando llega una cita nueva (con la página abierta; se recarga cada minuto). "⏰ Alarma en mi calendario" descarga la cita con alarmas de 1 h y 15 min para el calendario del teléfono. Correo al equipo cuando Axira agenda (si EMAIL_ENABLED=true).
 - **Limitación:** Messenger e Instagram mandan a Axira solo el último mensaje, sin historial, así que en esos canales la cita puede requerir que la persona repita datos.
 - **Revertir:** quitar el código (revertir el PR). La tabla puede quedarse; no afecta nada más. `DROP TABLE crm_appointments;` la elimina.
+
+## Funciones añadidas (inspiradas en Cal.com, Calendly y Google Calendar)
+- Vista **Mes** (toca un día para abrirlo en la semana) y **búsqueda** por nombre, negocio, teléfono o notas.
+- **Cambiar fecha** de una cita (valida horario, anticipación y choques; conserva el envío del enlace).
+- **Notas por cita** (qué preparar, qué le interesa al cliente).
+- **Bloquear horario** (almuerzo, vacaciones, feriados): tabla `crm_agenda_blocks`; Axira no ofrece esos horarios.
+- **Conectar con mi calendario**: suscripción privada (`/api/agenda/feed?k=…`, clave derivada del PIN) para iPhone, Google Calendar u Outlook, con alarmas 1 h y 15 min antes.
+- Historial con **% de asistencia**, completadas, no asistieron y canceladas.
+- Producción: ejecutar la migración completa (crea `crm_appointments` y `crm_agenda_blocks`) antes de publicar.
