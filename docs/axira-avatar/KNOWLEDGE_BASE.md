@@ -17,6 +17,8 @@ Biblioteca técnica del motor de avatares de AxiomAI Solutions. Todo lo que func
 | Registro de experimentos (reproducible) | [EXPERIMENTS.md](EXPERIMENTS.md) |
 | Costos por minuto y por cantidad de clientes | [COSTS.md](COSTS.md) |
 | Plan de herramienta propia (estilo ElevenLabs / Google Vids) y cómo lo hacen los grandes | [STUDIO_PLAN.md](STUDIO_PLAN.md) |
+| Investigación completa: cómo se hicieron ElevenLabs y Steve AI, modelos abiertos, costos, leyes, plan por fases | [INVESTIGACION_VOZ_VIDEO.md](INVESTIGACION_VOZ_VIDEO.md) |
+| Español → fonemas propio (sin GPL) para Kokoro en el navegador (97.7 % de coincidencia) | `app/lib/avatar-engine/es-g2p.mjs` · `tools/avatar-voice/browser/` |
 | Voz natural gratis (Kokoro) para videos | `tools/avatar-voice/` · [VIDEO_GENERATOR.md](VIDEO_GENERATOR.md) |
 | Problemas comunes | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | Voz Azure (opcional, plan gratis) | [AZURE_SETUP.md](AZURE_SETUP.md) |

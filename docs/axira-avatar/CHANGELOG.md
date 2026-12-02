@@ -1,5 +1,9 @@
 # Historial
 
+## v2.6 — 1 dic 2026 (Preview)
+- `es-g2p.mjs`: español → fonemas para la voz Kokoro, código propio sin GPL, seseo y yeísmo; 97.7 % de coincidencia con los fonemas de entrenamiento. Permite la voz española de Kokoro en el navegador (kokoro-js solo trae inglés). Probado con onnxruntime-web (WASM): 31.6 s de voz en 39.7 s con 1 hilo.
+- Investigación completa (ElevenLabs, Steve AI, modelos abiertos de voz y avatar, costos, leyes de PR/EE. UU./UE, plan por fases): `INVESTIGACION_VOZ_VIDEO.md`.
+
 ## v2.5 — 1 dic 2026 (Preview)
 - Voz natural gratis en el generador de videos: `--tts kokoro` (Kokoro-82M, Apache 2.0, CPU). `tools/avatar-voice/kokoro_tts.py` y `get_models.sh` (el modelo de ~120 MB se descarga, no se guarda en el repo).
 - Investigación y plan de herramienta propia estilo ElevenLabs / Google Vids: `STUDIO_PLAN.md`.
