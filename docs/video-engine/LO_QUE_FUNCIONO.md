@@ -1,0 +1,55 @@
+# AxiomAI Video Engine — Lo que funcionó (guardar y reutilizar)
+
+Registro de decisiones probadas con resultados medidos. Antes de cambiar algo de esta lista, probar que lo nuevo es mejor con el mismo método (cuadros + medición). Fecha: 1-dic-2026, rama `feat/axira-avatar-engine` (QA).
+
+## 1. Voz
+- **Kokoro-82M (Apache 2.0)** con nuestro propio G2P en español (seseo/yeísmo, sin espeak GPL). El usuario la calificó como +78% frente a la voz anterior. Voces: `ef_dora` (español), `af_heart` (inglés).
+- En el navegador: **onnxruntime-web 1.31.1, build asyncify**, en un worker, modelo partido en piezas ≤16 MB con sha256 y Cache API. WebGPU solo si `requestAdapter()` devuelve adaptador; si no, WASM.
+- En el servidor: `kokoro-onnx` en Python. Modelos en `~/.cache/axiomai-kokoro` (se bajan con `tools/avatar-voice/get_models.sh`; si el entorno es nuevo hay que correrlo).
+- `toSpoken()` antes de sintetizar: teléfonos dígito a dígito, precios, %, siglas (deletreadas salvo las que se dicen como palabra).
+
+## 2. Sincronía de labios y subtítulos
+- **Alineación forzada propia** (Viterbi segmentado por islas de habla) sobre el audio real: mediana ≈21 ms de error, por debajo de la meta de 50 ms.
+- Reloj: siempre `AudioContext.currentTime − outputLatency`, nunca timers.
+- Las palabras de los subtítulos salen de la alineación, pero se muestran con el **texto original** (no el hablado), para que "$39.99" no aparezca como "treinta y nueve…".
+
+## 3. Motor de video (JSON → ffmpeg + libass)
+- Especificación JSON por escenas → clips `.mkv` por escena → `xfade`/`acrossfade` → pase final con subtítulos ASS, logo, sello y audio. Sin Remotion (licencia de pago para empresas).
+- Fuente Poppins (OFL) cargada con `fontsdir`; efectos de sonido **propios** generados con ffmpeg (`tools/video-engine/sfx/`).
+- Audio final: música atenuada con `sidechaincompress` bajo la voz, `loudnorm I=-14` (medido −14.7 LUFS).
+
+## 4. Movimiento (reglas que mejoraron la calidad)
+- Entradas con desaceleración (ASS `\t` accel 0.45, 380 ms), salidas con aceleración (accel 2.2, 220 ms) — equivale a la regla de Material Design: *decelerate al entrar, accelerate al salir*.
+- Entradas de desenfoque a nítido + escala 92→100%.
+- Títulos cinéticos: palabra por palabra, 80 ms entre palabras.
+- Pop corto (escala 104–116%) en precio, llamada a la acción y palabra hablada.
+- Efectos de sonido en las transiciones (whoosh), al aparecer títulos/llamadas (pop) y subida antes de la llamada final (riser), a volumen bajo (0.18–0.32).
+
+## 5. Zonas seguras 9:16 (1080×1920) — probado en cuadros
+Fuentes: plantilla oficial de TikTok medida (arriba 240, abajo 660, lados 120 px, columna de iconos de 180 px a la derecha) y Meta Reels (dejar libre el 35% inferior). Regla combinada que usamos: **arriba 288, abajo 672, izquierda 120, derecha 160 px**.
+- Rejilla vertical: títulos `top` a 0.25h, contenido 0.29–0.54h, llamada a la acción 0.47h, **subtítulos 0.58h**, sello "Powered by" justo encima de la franja inferior (h − 672 − alto − 8).
+- Logo vertical en (130, 290), dentro de la zona segura.
+- Comprobación: generar hoja de cuadros con líneas guía rojas (ver `evidence/taller-vertical-zonas-seguras.png`) y confirmar que nada cruza las líneas ni se pisa.
+
+## 6. Subtítulos estilo redes (CapCut/Hormozi)
+- 3 palabras por grupo en vertical, 4 en horizontal; en vertical en MAYÚSCULAS.
+- Palabra hablada en el color de acento de la marca + pequeño pop; contorno oscuro para contraste en cualquier fondo. (El recuadro de color detrás de la palabra se descartó: tapaba letras y competía con la llamada a la acción.)
+- Tamaño 70 px, contorno 6, sombra 3.
+
+## 7. Legibilidad
+- Panel oscuro detrás de listas: opacidad ≈84% (antes 69% no bastaba sobre fondos con interfaz).
+- Fondo de foto o video detrás de listas o subtítulos largos: **desenfoque automático** (gblur 14) además del oscurecido. Se apaga con `background.blur: 0`.
+- Viñetas largas: corte de línea real (`\N`) con sangría de espacios duros (`\h`), nunca una "\" visible.
+
+## 8. Escritor de guiones (storyboard)
+- Guion → escenas: oraciones protegiendo decimales y URLs; titulares cortos; viñetas sin el verbo inicial ("ofrecemos…"); ofertas y contactos en escenas propias; paleta de la marca mezclada para fondos.
+
+## 9. Método de trabajo que funcionó
+1. Investigar con fuentes (licencias primero: solo Apache/MIT/OFL o propio).
+2. Cambiar una cosa, renderizar, **mirar la hoja de cuadros con guías**, medir (LUFS, ms de sincronía).
+3. Pruebas automáticas (`node --test tests/video-*.test.mjs tests/avatar-*.test.mjs`).
+4. Guardar evidencia en `docs/video-engine/evidence/` y anotar aquí.
+
+## Pendiente (no resuelto todavía)
+- Editor web del storyboard en el CRM, cola de render y servidor propio (requieren autorización de gasto).
+- Biblioteca de recursos (fotos/videos con licencia propia), voz natural en inglés mejorada, nuevo material de Axira (3–5 min) para un presentador de mejor calidad.

@@ -14,6 +14,19 @@ export const assColor = (hex, alpha = 0) => {
 };
 const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/\{/g, "(").replace(/\}/g, ")").replace(/\n/g, "\\N");
 
+/*
+ * Motion system (motion-design rules applied to ASS):
+ *  - entrances ease OUT (fast start, soft landing): \t accel < 1; exits ease IN: accel > 1
+ *  - entrance = opacity 0→1 + blur → sharp + slight scale-up (92% → 100%) in ~380 ms
+ *  - exits are shorter than entrances (~220 ms)
+ *  - words of a title appear one by one (stagger ~80 ms) = kinetic typography
+ */
+export const MOTION = { inMs: 380, outMs: 220, stagger: 80, easeOut: 0.45, easeIn: 2.2 };
+const enter = (u, k = 1, delay = 0) => `\\alpha&HFF&\\blur${Math.round(10 * u)}\\fscx${Math.round(92 * k)}\\fscy${Math.round(92 * k)}\\t(${delay},${delay + MOTION.inMs},${MOTION.easeOut},\\alpha&H00&\\blur0\\fscx${Math.round(100 * k)}\\fscy${Math.round(100 * k)})`;
+const exit = (durMs, u) => `\\t(${Math.max(0, durMs - MOTION.outMs)},${durMs},${MOTION.easeIn},\\alpha&HFF&\\blur${Math.round(6 * u)})`;
+/** Kinetic title: every word fades/blurs in after the previous one. */
+const kinetic = (text, u, base = 0) => String(text).split(/\s+/).filter(Boolean).map((wd, i) => `{\\alpha&HFF&\\blur${Math.round(8 * u)}\\t(${base + i * MOTION.stagger},${base + i * MOTION.stagger + MOTION.inMs},${MOTION.easeOut},\\alpha&H00&\\blur0)}${esc(wd)}`).join(" ");
+
 /** Wraps text to lines of ≤ maxChars (ASS does not wrap with \an positioning reliably). */
 export function wrap(text, maxChars) {
   const words = String(text).split(/\s+/).filter(Boolean), lines = [];
@@ -37,9 +50,9 @@ function styles(spec) {
     st("Bullet", 58, assColor(brand.text), true, assColor("#000000", 0x60), 2, 2, 4),
     st("Callout", 70, assColor("#0B1020"), true, assColor(brand.accent), 22, 0, 5, 3),
     st("CTA", 76, assColor("#FFFFFF"), true, assColor(brand.primary), 26, 0, 5, 3),
-    st("Caption", 62, assColor("#FFFFFF"), true, assColor("#000000"), 5, 0, 2),
+    st("Caption", 70, assColor("#FFFFFF"), true, assColor("#000000"), 6, 3, 5),
     st("Box", 10, assColor(brand.primary), false, assColor(brand.primary), 0, 0, 7),
-    st("Panel", 10, assColor("#05070F", 0x50), false, assColor("#05070F", 0x50), 0, 0, 7),
+    st("Panel", 10, assColor("#05070F", 0x28), false, assColor("#05070F", 0x28), 0, 0, 7),
   ].join("\n");
 }
 
@@ -53,21 +66,28 @@ function panel(x, y, pw, ph, r, t0, t1) {
 /** Builds one text layer as ASS events. t0/t1 = absolute times (s) of the layer on the final timeline. */
 function textEvents(spec, layer, t0, t1) {
   const { w, h } = spec, u = Math.min(w, h) / 1080, vertical = h > w;
-  const fadeIn = layer.anim === "none" ? 0 : 280, fadeOut = 220;
+  const dur = Math.round((t1 - t0) * 1000);
   const ev = [];
-  const line = (style, x, y, text, extra = "") => ev.push(`Dialogue: 1,${assTime(t0)},${assTime(t1)},${style},,0,0,0,,{\\pos(${Math.round(x)},${Math.round(y)})\\fad(${fadeIn},${fadeOut})${extra}}${text}`);
+  // every element: eased entrance + eased exit (no linear fades)
+  const line = (style, x, y, text, extra = "") => ev.push(`Dialogue: 1,${assTime(t0)},${assTime(t1)},${style},,0,0,0,,{\\pos(${Math.round(x)},${Math.round(y)})${extra}${layer.anim === "none" ? "" : enter(u)}${exit(dur, u)}}${text}`);
   const anim = (x, y) => {
-    if (layer.anim === "slide-up") return `\\move(${Math.round(x)},${Math.round(y + 60 * u)},${Math.round(x)},${Math.round(y)},0,350)`;
-    if (layer.anim === "slide-left") return `\\move(${Math.round(x + 120 * u)},${Math.round(y)},${Math.round(x)},${Math.round(y)},0,380)`;
-    if (layer.anim === "pop") return `\\fscx60\\fscy60\\t(0,260,\\fscx108\\fscy108)\\t(260,380,\\fscx100\\fscy100)`;
+    if (layer.anim === "slide-up") return `\\move(${Math.round(x)},${Math.round(y + 50 * u)},${Math.round(x)},${Math.round(y)},0,${MOTION.inMs})`;
+    if (layer.anim === "slide-left") return `\\move(${Math.round(x + 90 * u)},${Math.round(y)},${Math.round(x)},${Math.round(y)},0,${MOTION.inMs})`;
+    if (layer.anim === "pop") return `\\t(${MOTION.inMs},${MOTION.inMs + 140},\\fscx104\\fscy104)\\t(${MOTION.inMs + 140},${MOTION.inMs + 280},\\fscx100\\fscy100)`;
     return "";
   };
   const pos = layer.position;
-  const cy = pos === "top" ? h * 0.22 : pos === "bottom" ? h * 0.72 : h * (vertical ? 0.36 : 0.42);
+  const cy = pos === "top" ? h * (vertical ? 0.25 : 0.22) : pos === "bottom" ? h * 0.72 : h * (vertical ? 0.36 : 0.42);
   switch (layer.style) {
     case "title": {
-      const lines = wrap(layer.text, vertical ? 16 : 26);
-      lines.forEach((l, i) => line("Title", w / 2, cy + (i - (lines.length - 1) / 2) * 104 * u, esc(l), layer.anim === "slide-up" || layer.anim === "slide-left" ? `\\an5${anim(w / 2, cy + (i - (lines.length - 1) / 2) * 104 * u)}` : `\\an5${anim()}`));
+      const lines = wrap(layer.text, vertical ? 16 : 26), lh = 118 * u * (vertical ? 1.25 : 1);
+      let wordsBefore = 0;
+      lines.forEach((l, i) => {
+        const y = cy + (i - (lines.length - 1) / 2) * lh;
+        // kinetic typography: whole line scales in softly while its words appear one by one
+        ev.push(`Dialogue: 1,${assTime(t0)},${assTime(t1)},Title,,0,0,0,,{\\an5\\pos(${Math.round(w / 2)},${Math.round(y)})\\fscx94\\fscy94\\t(0,${MOTION.inMs + 200},${MOTION.easeOut},\\fscx100\\fscy100)${exit(dur, u)}}${kinetic(l, u, wordsBefore * MOTION.stagger)}`);
+        wordsBefore += l.split(/\s+/).length;
+      });
       break;
     }
     case "subtitle": {
@@ -79,18 +99,18 @@ function textEvents(spec, layer, t0, t1) {
     case "lower-third": {
       const x = 70 * u, y = h - (vertical ? 520 : 190) * u;
       const text = esc(layer.text), sub = layer.sub ? `\\N{\\fs${Math.round(32 * u)}\\b0}${esc(layer.sub)}` : "";
-      ev.push(`Dialogue: 0,${assTime(t0)},${assTime(t1)},Box,,0,0,0,,{\\an7\\pos(${Math.round(x - 24 * u)},${Math.round(y - 20 * u)})\\fad(${fadeIn},${fadeOut})\\p1\\bord0\\1c${assColor(spec.brand.primary)}\\clip(0,0,0,${h})\\t(0,400,\\clip(0,0,${w},${h}))}m 0 0 l ${Math.round(Math.min(w * 0.8, (layer.text.length * 30 + 80) * u))} 0 l ${Math.round(Math.min(w * 0.8, (layer.text.length * 30 + 80) * u))} ${Math.round((layer.sub ? 120 : 82) * u)} l 0 ${Math.round((layer.sub ? 120 : 82) * u)}{\\p0}`);
+      ev.push(`Dialogue: 0,${assTime(t0)},${assTime(t1)},Box,,0,0,0,,{\\an7\\pos(${Math.round(x - 24 * u)},${Math.round(y - 20 * u)})\\fad(200,${MOTION.outMs})\\p1\\bord0\\1c${assColor(spec.brand.primary)}\\clip(0,0,0,${h})\\t(0,400,\\clip(0,0,${w},${h}))}m 0 0 l ${Math.round(Math.min(w * 0.8, (layer.text.length * 30 + 80) * u))} 0 l ${Math.round(Math.min(w * 0.8, (layer.text.length * 30 + 80) * u))} ${Math.round((layer.sub ? 120 : 82) * u)} l 0 ${Math.round((layer.sub ? 120 : 82) * u)}{\\p0}`);
       line("Lower", x, y, text + sub, `\\an7${anim(x, y)}`);
       break;
     }
     case "bullets": {
       const items = Array.isArray(layer.items) ? layer.items : String(layer.text).split(/\n|•|;/).map(s => s.trim()).filter(Boolean);
-      const x = (vertical ? 110 : 160) * u, y0 = h * (vertical ? 0.32 : 0.3), step = (vertical ? 150 : 100) * u, stagger = 0.45;
+      const x = (vertical ? 110 : 160) * u, y0 = h * (vertical ? 0.29 : 0.3), step = (vertical ? 125 : 100) * u, stagger = 0.45;
       const pw = vertical ? w - 2 * (x - 50 * u) : w * 0.5;
       ev.push(panel(x - 50 * u, y0 - step * 0.75, pw, step * (items.length - 1) + step * 1.5, 28 * u, t0, t1));
       items.forEach((it, i) => {
         const s = t0 + i * stagger;
-        ev.push(`Dialogue: 1,${assTime(s)},${assTime(t1)},Bullet,,0,0,0,,{\\an4\\fad(${fadeIn},${fadeOut})\\move(${Math.round(x + 80 * u)},${Math.round(y0 + i * step)},${Math.round(x)},${Math.round(y0 + i * step)},0,320)}{\\1c${assColor(spec.brand.accent)}}●{\\1c${assColor(spec.brand.text)}}  ${wrap(it, vertical ? 24 : 40).map(esc).join("\\N   ")}`);
+        ev.push(`Dialogue: 1,${assTime(s)},${assTime(t1)},Bullet,,0,0,0,,{\\an4\\move(${Math.round(x + 60 * u)},${Math.round(y0 + i * step)},${Math.round(x)},${Math.round(y0 + i * step)},0,${MOTION.inMs})${enter(u)}${exit(Math.round((t1 - s) * 1000), u)}}{\\1c${assColor(spec.brand.accent)}}●{\\1c${assColor(spec.brand.text)}}  ${wrap(it, vertical ? 24 : 40).map(esc).join("\\N\\h\\h\\h\\h\\h\\h")}`);
       });
       break;
     }
@@ -98,7 +118,7 @@ function textEvents(spec, layer, t0, t1) {
       line("Callout", w / 2, pos ? cy : h * 0.5, esc(layer.text), `\\an5${anim(w / 2, h * 0.5)}`);
       break;
     case "cta":
-      line("CTA", w / 2, pos ? cy : h * (vertical ? 0.62 : 0.68), esc(layer.text), `\\an5\\fscx60\\fscy60\\t(0,260,\\fscx108\\fscy108)\\t(260,380,\\fscx100\\fscy100)`);
+      line("CTA", w / 2, pos ? cy : h * (vertical ? 0.47 : 0.68), esc(layer.text), `\\an5\\t(${MOTION.inMs},${MOTION.inMs + 160},\\fscx106\\fscy106)\\t(${MOTION.inMs + 160},${MOTION.inMs + 320},\\fscx100\\fscy100)`);
       break;
   }
   return ev;
@@ -110,20 +130,27 @@ function textEvents(spec, layer, t0, t1) {
  */
 function captionEvents(spec, words, endOf) {
   const { w, h, captions, brand } = spec, u = Math.min(w, h) / 1080, vertical = h > w;
-  const ev = [], per = vertical ? 3 : 5;
-  const y = captions.position === "center" ? h * 0.62 : h - (vertical ? 330 : 110) * u;
+  const ev = [], per = vertical ? 3 : 4;
+  // safe zone: vertical apps (TikTok/Reels/Shorts) cover the bottom ~20% and the right edge with UI
+  // TikTok 1080×1920 UI covers ~240 px top, ~660 px bottom and a right column; Meta Reels: keep bottom 35% clear
+  const y = captions.position === "center" ? h * 0.52 : vertical ? h * 0.58 : h - 120 * u; // vertical grid: content 0.24–0.54h, captions 0.58h, seal ≈0.63h
+  // spoken word: accent color (yellow by default) + small pop; dark outline keeps contrast on any background
+  const marker = (txt) => `{\\1c${assColor(brand.accent)}\\fscx110\\fscy110\\t(0,120,0.5,\\fscx116\\fscy116)\\t(120,240,\\fscx110\\fscy110)}${txt}{\\1c&HFFFFFF&\\fscx100\\fscy100}`;
   for (let i = 0; i < words.length; i += per) {
     const group = words.slice(i, i + per);
     const gEnd = Math.min(endOf(group[group.length - 1]), (words[i + per]?.t ?? Infinity));
     if (captions.style === "block") {
-      ev.push(`Dialogue: 2,${assTime(group[0].t)},${assTime(gEnd)},Caption,,0,0,0,,{\\an2\\pos(${Math.round(w / 2)},${Math.round(y)})}${esc(group.map(g => g.text).join(" "))}`);
+      ev.push(`Dialogue: 2,${assTime(group[0].t)},${assTime(gEnd)},Caption,,0,0,0,,{\\an5\\pos(${Math.round(w / 2)},${Math.round(y)})}${esc(group.map(g => g.text).join(" "))}`);
       continue;
     }
     group.forEach((g, k) => {
       const s = g.t, e = k < group.length - 1 ? group[k + 1].t : gEnd;
       if (e <= s) return;
-      const txt = group.map((x, m) => (m === k ? `{\\1c${assColor(brand.accent)}\\fscx106\\fscy106}${esc(x.text)}{\\1c&HFFFFFF&\\fscx100\\fscy100}` : esc(x.text))).join(" ");
-      ev.push(`Dialogue: 2,${assTime(s)},${assTime(e)},Caption,,0,0,0,,{\\an2\\pos(${Math.round(w / 2)},${Math.round(y)})}${txt}`);
+      // first word of a new group pops in; the spoken word gets the brand marker (CapCut-style)
+      const intro = k === 0 ? `\\fscx85\\fscy85\\t(0,140,0.5,\\fscx100\\fscy100)` : "";
+      const up = (t) => (vertical ? t.toLocaleUpperCase(spec.lang === "en" ? "en" : "es") : t); // short-form style: uppercase
+      const txt = group.map((x, m) => (m === k ? marker(esc(up(x.text))) : esc(up(x.text)))).join(" ");
+      ev.push(`Dialogue: 2,${assTime(s)},${assTime(e)},Caption,,0,0,0,,{\\an5\\pos(${Math.round(w / 2)},${Math.round(y)})${intro}}${txt}`);
     });
   }
   return ev;

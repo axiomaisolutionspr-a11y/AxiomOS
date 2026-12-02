@@ -62,12 +62,16 @@ function background(scene, spec, len, out, base) {
     return ff(["-f", "lavfi", "-i", `gradients=s=${w}x${h}:c0=${hex(c0)}:c1=${hex(c1)}:x0=0:y0=0:x1=${w}:y1=${h}:speed=0.008:r=${fps}`, ...common], "fondo degradado");
   }
   const src = resolveSrc(bg.src, base);
+  // legibility: busy photos/screens behind lists or long text get a soft blur (bg.blur overrides; 0 = off)
+  const texty = (scene.layers || []).some((l) => l.type === "text" && (l.style === "bullets" || l.style === "subtitle"));
+  const blur = bg.blur ?? (texty ? 14 : 0);
+  const fx = `${blur ? `,gblur=sigma=${blur}` : ""}${bg.dim ? `,eq=brightness=-${bg.dim}` : ""}`;
   if (bg.type === "image") {
     // cover, then slow zoom (Ken Burns) toward the center
     const zoom = bg.kenburns === false ? "1" : `min(1+0.10*on/${frames},1.10)`;
-    return ff(["-loop", "1", "-i", src, "-vf", `scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${w}x${h}:fps=${fps}${bg.dim ? `,eq=brightness=-${bg.dim}` : ""}`, ...common], "fondo imagen");
+    return ff(["-loop", "1", "-i", src, "-vf", `scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${w}x${h}:fps=${fps}${fx}`, ...common], "fondo imagen");
   }
-  return ff(["-stream_loop", "-1", "-i", src, "-an", "-vf", `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=${fps}${bg.dim ? `,eq=brightness=-${bg.dim}` : ""}`, ...common], "fondo video");
+  return ff(["-stream_loop", "-1", "-i", src, "-an", "-vf", `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=${fps}${fx}`, ...common], "fondo video");
 }
 
 /** Presenter video (talking avatar) for the scene's voice, using the avatar engine. */
@@ -174,13 +178,19 @@ export async function renderVideo(specInput, outFile, opts = {}) {
   let lastV = "[t0]", idx = 1;
   if (spec.brand.logo) {
     inputs.push("-i", resolveSrc(spec.brand.logo, base));
-    vf.push(`[${idx}:v]scale=-1:${Math.round(84 * u)}[lg]`, `${lastV}[lg]overlay=${Math.round(40 * u)}:${Math.round(36 * u)}[t1]`);
+    // inside the platform safe zone (vertical apps cover the top ~240 px and the sides ~120 px)
+    const lx = spec.h > spec.w ? 130 : Math.round(40 * u), ly = spec.h > spec.w ? 290 : Math.round(36 * u);
+    vf.push(`[${idx}:v]scale=-1:${Math.round(84 * u)}[lg]`, `${lastV}[lg]overlay=${lx}:${ly}[t1]`);
     lastV = "[t1]"; idx++;
   }
   if (spec.brand.poweredBy) {
     inputs.push("-i", path.join(ROOT, "public/app-icons/powered-by-logo.webp"));
-    const lh = Math.round(86 * u), from = Math.max(0, total - 4);
-    vf.push(`[${idx}:v]scale=-1:${lh}[pb]`, `${lastV}[pb]overlay=W-w-${Math.round(34 * u)}:H-h-${Math.round(26 * u)}:enable='gte(t,${from})',drawtext=fontfile='${path.join(FONTS, "Poppins-SemiBold.ttf")}':text='Powered by':fontsize=${Math.round(24 * u)}:fontcolor=white@0.9:x=W-${lh}-${Math.round(50 * u)}-tw:y=H-${Math.round(26 * u)}-${Math.round(lh / 2)}-th/2:enable='gte(t,${from})'[t2]`);
+    const lh = Math.round((spec.h > spec.w ? 64 : 86) * u), from = Math.max(0, total - 4);
+    // vertical: centered above the bottom UI area; horizontal: bottom-right corner
+    const vert = spec.h > spec.w, by = vert ? spec.h - 672 - lh - 8 : spec.h - Math.round(26 * u) - lh;
+    const bx = vert ? `(W-w)/2+${Math.round(80 * u)}` : `W-w-${Math.round(34 * u)}`;
+    const tx = vert ? `(W-${lh})/2+${Math.round(80 * u)}-tw-${Math.round(14 * u)}` : `W-${lh}-${Math.round(50 * u)}-tw`;
+    vf.push(`[${idx}:v]scale=-1:${lh}[pb]`, `${lastV}[pb]overlay=${bx}:${by}:enable='gte(t,${from})',drawtext=fontfile='${path.join(FONTS, "Poppins-SemiBold.ttf")}':text='Powered by':fontsize=${Math.round(24 * u)}:fontcolor=white@0.9:x=${tx}:y=${by + Math.round(lh / 2)}-th/2:enable='gte(t,${from})'[t2]`);
     lastV = "[t2]"; idx++;
   }
   let af = `[0:a]aresample=48000[voz]`, lastA = "[voz]";
@@ -190,6 +200,27 @@ export async function renderVideo(specInput, outFile, opts = {}) {
     if (spec.music.duck) af += `;[voz]asplit=2[voz1][voz2];[mus][voz2]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[musd];[voz1][musd]amix=inputs=2:duration=first:normalize=0[mix]`;
     else af += `;[voz][mus]amix=inputs=2:duration=first:normalize=0[mix]`;
     lastA = "[mix]"; idx++;
+  }
+  // sound design (own effects, tools/video-engine/sfx): whoosh on transitions, pop on key text, riser before the CTA
+  const SFX = path.join(ROOT, "tools/video-engine/sfx");
+  const cues = [];
+  if (spec.sfx !== false) {
+    spec.scenes.forEach((sc, i) => {
+      if (i > 0 && tl[i].overlap > 0) cues.push({ file: "whoosh.wav", t: Math.max(0, sc.start - 0.12), vol: 0.32 });
+      for (const l of sc.layers) if (l.type === "text" && ["title", "callout", "cta"].includes(l.style)) cues.push({ file: "pop.wav", t: sc.start + (l.start ?? 0.15) + 0.05, vol: 0.28 });
+      if (i === spec.scenes.length - 1 && i > 0 && sc.layers.some(l => l.style === "cta")) cues.push({ file: "riser.wav", t: Math.max(0, sc.start - 1.1), vol: 0.18 });
+    });
+  }
+  if (cues.length) {
+    const labels = [];
+    cues.forEach((c, k) => {
+      inputs.push("-i", path.join(SFX, c.file));
+      const ms = Math.round(c.t * 1000);
+      af += `;[${idx}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms},volume=${c.vol}[fx${k}]`;
+      labels.push(`[fx${k}]`); idx++;
+    });
+    af += `;${lastA}${labels.join("")}amix=inputs=${labels.length + 1}:duration=first:normalize=0[withfx]`;
+    lastA = "[withfx]";
   }
   af += `;${lastA}loudnorm=I=-14:TP=-1.5:LRA=11[aout]`;
   ff([...inputs, "-filter_complex", vf.join(";") + ";" + af, "-map", lastV, "-map", "[aout]", "-t", total.toFixed(3), "-r", String(spec.fps), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", opts.preset || "veryfast", "-crf", "20", "-profile:v", "high", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", outFile], "final");

@@ -1,5 +1,13 @@
 # Historial
 
+
+## v2.8 — Calidad visual: zonas seguras, subtítulos de redes y sonido (1-dic-2026)
+- Rejilla vertical 9:16 dentro de las zonas seguras de TikTok/Reels (arriba 288, abajo 672, lados 120/160 px): subtítulos a 0.58h, llamada a la acción 0.47h, logo y sello "Powered by" dentro del área visible.
+- Subtítulos en mayúsculas con la palabra hablada en el color de acento + pop.
+- Movimiento con desaceleración al entrar y aceleración al salir; títulos cinéticos palabra por palabra.
+- Efectos de sonido propios (whoosh, pop, riser) y desenfoque automático de fondos detrás de listas.
+- Nuevo documento `docs/video-engine/LO_QUE_FUNCIONO.md` con todo lo probado.
+
 ## v2.7 — 1 dic 2026 (Preview)
 - **Axira en vivo habla con la voz natural AxiomAI** (Kokoro "Dora") en el navegador, desde archivos servidos por nuestro sitio (`public/voice/`), sin proveedores externos. Boca alineada al audio real. Respaldo automático a la voz del navegador. Ver VOZ_NATURAL.md.
 - Laboratorio: muestra el estado de la voz natural.

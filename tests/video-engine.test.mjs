@@ -33,13 +33,14 @@ test("ass: colors, times, wrapping and karaoke captions", () => {
   assert.match(ass, /PlayResX: 1080/);
   assert.match(ass, /Style: Caption,Poppins/);
   assert.equal((ass.match(/,Caption,/g) || []).length, 2, "one event per spoken word");
-  assert.match(ass, /\\1c&H00B0FF7F&?/i, "spoken word highlighted in the accent color");
+  assert.match(ass, /\\1c&H00B0FF7F/i, "spoken word highlighted in the brand accent color (CapCut-style)");
+  assert.match(ass, /HOLA,/, "vertical captions are uppercase (short-form style)");
 });
 
 test("ass: long bullets wrap with a real line break, never a visible backslash", () => {
   const s = normalizeSpec({ format: "9:16", scenes: [{ duration: 3, layers: [{ type: "text", style: "bullets", items: ["Diagnóstico computarizado completo"] }] }] });
   s.scenes[0].start = 0; s.scenes[0].end = 3;
   const line = buildASS(s, s.scenes).split("\n").find(l => l.includes("Diagnóstico"));
-  assert.match(line, /computarizado\\N {3}completo|Diagnóstico\\N {3}computarizado/);
+  assert.match(line, /(computarizado|Diagnóstico)\\N(\\h){6}(completo|computarizado)/, "wrapped line indented under the text with hard spaces");
   assert.doesNotMatch(line, /\\\\N/);
 });
