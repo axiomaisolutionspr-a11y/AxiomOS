@@ -384,7 +384,7 @@ export default function AgendaBoard({ items: allItems, blocks = [], error, feedU
               return (
                 <button key={d} className={`mday ${inMonth ? "" : "out"} ${d === todayStart ? "today" : ""}`} onClick={() => { setWeekOffset(Math.round((d - todayStart) / (7 * 86_400_000) + ((pr(todayStart).getUTCDay() + 6) % 7) / 7 - ((pr(d).getUTCDay() + 6) % 7) / 7)); setView("semana"); }}>
                   <span className="num">{pr(d).getUTCDate()}</span>
-                  {list.slice(0, 3).map((a) => <span key={a.id} className={`dot ${a.status}`}>{time12(new Date(a.startsAt).getTime()).replace(" ", "")} {a.name.split(" ")[0]}</span>)}
+                  {list.slice(0, 3).map((a) => <span key={a.id} className={`dot ${a.status}`}>{time12(new Date(a.startsAt).getTime()).replace(/\s*([ap])\.\s*m\./, "$1")} {a.name.split(" ")[0]}</span>)}
                   {list.length > 3 && <span className="more">+{list.length - 3} más</span>}
                   {blocked && <span className="blk">⛔</span>}
                 </button>
@@ -395,7 +395,11 @@ export default function AgendaBoard({ items: allItems, blocks = [], error, feedU
         </section>
       )}
 
-      {view === "pasadas" && (past.length ? past.slice(0, 60).map((a) => <Card key={a.id} a={a} now={now} pending={pending} act={act} />) : <p className="empty">Todavía no hay historial.</p>)}
+      {view === "pasadas" && (past.length ? (() => {
+        const groups = new Map<string, Appointment[]>();
+        for (const a of past.slice(0, 60)) { const k = dayLong(new Date(a.startsAt).getTime()); groups.set(k, [...(groups.get(k) || []), a]); }
+        return [...groups.entries()].map(([k, list]) => <section key={k}><h3 className="day">{k}</h3>{list.map((a) => <Card key={a.id} a={a} now={now} pending={pending} act={act} />)}</section>);
+      })() : <p className="empty">Todavía no hay historial.</p>)}
 
       {view === "semana" && (
         <section className="week">
@@ -500,6 +504,6 @@ const CSS = `
 .mday:hover{border-color:#4f8bff}.mday.out{opacity:.4}.mday.today{border-color:#2f80ff;box-shadow:inset 0 0 0 2px #2f80ff}
 .mday .num{font-weight:700;font-size:15px}.mday .dot{font-size:11px;background:#1d3f7d;border-radius:6px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mday .dot.confirmada{background:#14532d}
 .mday .more{font-size:11px;color:#9fd3ff}.mday .blk{font-size:12px}
-@media(max-width:640px){.mday{min-height:64px;padding:4px}.mday .dot{font-size:0;height:6px;padding:0;width:6px;border-radius:50%;display:inline-block}}
+@media(max-width:640px){.search{flex-basis:100%}.mday{min-height:64px;padding:4px}.mday .dot{font-size:0;height:6px;padding:0;width:6px;border-radius:50%;display:inline-block}}
 .foot{margin-top:28px;color:#b9c8df;font-size:14px;border-top:1px solid #24396b;padding-top:12px}
 `;
