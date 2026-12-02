@@ -131,7 +131,6 @@ function textEvents(spec, layer, t0, t1) {
 function captionEvents(spec, words, endOf) {
   const { w, h, captions, brand } = spec, u = Math.min(w, h) / 1080, vertical = h > w;
   const ev = [], per = vertical ? 3 : 4;
-  // safe zone: vertical apps (TikTok/Reels/Shorts) cover the bottom ~20% and the right edge with UI
   // TikTok 1080×1920 UI covers ~240 px top, ~660 px bottom and a right column; Meta Reels: keep bottom 35% clear
   const y = captions.position === "center" ? h * 0.52 : vertical ? h * 0.58 : h - 120 * u; // vertical grid: content 0.24–0.54h, captions 0.58h, seal ≈0.63h
   // spoken word: accent color (yellow by default) + small pop; dark outline keeps contrast on any background
