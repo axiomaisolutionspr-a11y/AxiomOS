@@ -40,3 +40,13 @@ test("storyboard: every scene is 10 s or less (≤24 words of voice), long sente
   assert.ok(sb.scenes.length >= 3);
   assert.ok(sb.scenes.some((sc) => /787-555-0142/.test(sc.voiceover)), "phone number kept whole");
 });
+
+test("storyboard → spec: options for no on-screen text, captions off and a speaking character", async () => {
+  const { planFromScript, specFromStoryboard } = await import("../app/lib/video-engine/storyboard.mjs");
+  const sb = planFromScript("¿Tu carro hace ruido? En Taller Ramos lo arreglamos hoy. Llámanos al 787-555-0142.");
+  const plain = specFromStoryboard(sb, { textOverlay: false, captions: false, character: "rolando", destination: "reels" });
+  assert.equal(plain.captions.enabled, false);
+  assert.equal(plain.destination, "reels");
+  assert.ok(plain.scenes.every((sc) => sc.layers.every((l) => l.type !== "text")), "no text layers");
+  assert.ok(plain.scenes[0].layers.some((l) => l.type === "talking" && l.face === "rolando"));
+});

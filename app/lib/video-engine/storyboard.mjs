@@ -130,7 +130,8 @@ export function planFromScript(script, { maxWords = SCENE_MAX_WORDS } = {}) {
 }
 
 /** Storyboard → video spec. images: optional list of image paths used as backgrounds in order. */
-export function specFromStoryboard(sb, { format = "9:16", lang = "es", brand = {}, music = null, images = [], presenter = null } = {}) {
+export function specFromStoryboard(sb, { format = "9:16", lang = "es", brand = {}, music = null, images = [], presenter = null,
+  textOverlay = true, captions = true, character = null, destination = null } = {}) {
   // backgrounds always from the brand: dark → primary, primary → dark, dark → mixed
   const P = brand.primary || "#2F6BFF", D = brand.secondary || "#070B1A";
   const mix = (a, b, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
@@ -138,8 +139,8 @@ export function specFromStoryboard(sb, { format = "9:16", lang = "es", brand = {
   const transitions = ["fade", "slideup", "slideleft", "circleopen", "wipeleft"];
   let img = 0;
   return {
-    title: sb.title, format, lang, brand, music,
-    captions: { enabled: true, style: "karaoke", position: "bottom" },
+    title: sb.title, format, lang, brand, music, destination,
+    captions: { enabled: !!captions, style: "karaoke", position: "bottom" },
     scenes: sb.scenes.map((sc, i) => {
       const layers = [];
       if (sc.role === "cta") {
@@ -153,6 +154,10 @@ export function specFromStoryboard(sb, { format = "9:16", lang = "es", brand = {
         layers.push({ type: "text", style: "title", text: sc.headline, anim: i === 0 ? "pop" : "slide-up", position: "top" });
       }
       if (presenter && (i === 0 || sc.role === "cta")) layers.push({ type: "presenter", avatar: presenter, position: i === 0 ? "right" : "circle-br" });
+      // a platform character speaking full-screen (first scene and closing), the rest shows the content
+      if (character && (i === 0 || sc.role === "cta")) layers.push({ type: "talking", face: character, position: "full" });
+      // "no text on screen" option: keep only voice, captions (if on), people and backgrounds
+      if (!textOverlay) for (let k = layers.length - 1; k >= 0; k--) if (layers[k].type === "text") layers.splice(k, 1);
       const useImg = images.length && (sc.role !== "cta") && (i % 2 === 0 || images.length > sb.scenes.length / 2);
       const background = useImg ? { type: "image", src: images[img++ % images.length], dim: 0.45 } : { type: "gradient", colors: pal[i % pal.length] };
       return { voiceover: sc.voiceover, background, layers, transition: i === 0 ? "none" : transitions[i % transitions.length] };
