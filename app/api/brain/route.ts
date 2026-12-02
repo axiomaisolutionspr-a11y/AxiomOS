@@ -48,9 +48,10 @@ type OpenAIResponse = {
 
 // Datos públicos de la empresa que Axira debe conocer en todos los canales.
 const COMPANY_FACTS =
-  "DATOS DE AXIOMAI SOLUTIONS: El sitio web oficial es axiomaisolutions.org (https://axiomaisolutions.org). " +
-  "Si preguntan por la página web, el sitio, el enlace o dónde ver más información, da esa dirección exactamente así. " +
-  "En voz, dila como \"axiomaisolutions punto org\". No inventes otras direcciones web.";
+  "DATOS DE AXIOMAI SOLUTIONS: El sitio web oficial es https://axiomaisolutions.org " +
+  "Cuando pregunten por la página web, el sitio, el enlace o dónde ver más información, escríbelo siempre exactamente así: " +
+  "https://axiomaisolutions.org (con https://, sin www, sin barra al final y sin otras rutas). " +
+  "No lo acortes ni lo cambies y no inventes otras direcciones web.";
 
 const BRAIN_INSTRUCTIONS = `
 Eres Axira, la asistente virtual de AxiomAI Solutions dentro de AxiomOS Brain, la aplicación de diagnóstico empresarial.
