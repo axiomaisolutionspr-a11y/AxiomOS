@@ -22,3 +22,29 @@
 @media (max-width: 700px) {
   .axiom-v6-hero .axiom-v6-copy::before { inset: -14px -10px; border-radius: 20px; background: rgba(3, 8, 22, .7); }
 }
+
+/* Todo el sitio: textos más claros y de tamaño legible (dic 2026). */
+main.axiom-site p,
+main.axiom-site li,
+main.axiom-site article p,
+main.axiom-site .shell span:not([class*="punch"]):not([aria-hidden="true"]),
+main.axiom-site .shell small,
+main.axiom-site .shell label {
+  color: #e3ebf8 !important;
+  opacity: 1 !important;
+}
+main.axiom-site p,
+main.axiom-site li { font-size: max(1em, 15px) !important; line-height: 1.6; }
+main.axiom-site .shell small,
+main.axiom-site .shell label,
+main.axiom-site article span,
+main.axiom-site .shell strong + span { font-size: max(1em, 13px) !important; }
+main.axiom-site h2, main.axiom-site h3, main.axiom-site strong { color: #ffffff !important; opacity: 1 !important; }
+main.axiom-site input::placeholder,
+main.axiom-site textarea::placeholder { color: #a9b8d0 !important; opacity: 1; }
+main.axiom-site input, main.axiom-site textarea { color: #ffffff !important; font-size: 16px !important; }
+main.axiom-site footer *, main.axiom-site .shell ~ * span { color: #c9d5e8 !important; }
+/* Etiquetas de sección en celeste (no gris) */
+main.axiom-site .shell [class*="eyebrow"], main.axiom-site .shell [class*="kicker"] { color: #7fd3ff !important; }
+main.axiom-site .shell ~ *, main.axiom-site .shell ~ * * { font-size: max(1em, 13px); }
+main.axiom-site [class*="contact"] span, main.axiom-site [class*="contact"] div { font-size: max(1em, 15px) !important; color: #ffffff !important; }
