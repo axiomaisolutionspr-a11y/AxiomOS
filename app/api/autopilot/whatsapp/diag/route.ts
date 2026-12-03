@@ -41,6 +41,10 @@ export async function GET(request: Request) {
       const mid = (firstIn.message_id ?? firstIn.id) as string | undefined;
       if (mid) { const m = await get(`/messages/${mid}`) as { http: number; body: { data?: Record<string, unknown> } | null }; const d = m.body?.data ?? {}; out.inboundMessage = { http: m.http, webhook_url: d.webhook_url, webhook_failover_url: d.webhook_failover_url, type: d.type, direction: d.direction, received_at: d.received_at, errors: d.errors, keys: Object.keys(d) }; }
     }
+    const wid = firstIn?.webhook_id as string | undefined;
+    const trim = (x: unknown) => JSON.stringify(x ?? null).replace(/\+?1?\d{10}/g, (m) => "***" + m.slice(-4)).slice(0, 3000);
+    if (wid) out.delivery = trim((await get(`/webhook_deliveries/${wid}`)).body);
+    out.deliveries = trim((await get(`/webhook_deliveries?page[size]=6&filter[webhook][event_type]=message.received`)).body);
     out.wabaSettings = await get(`/whatsapp/business_accounts/c409b85c-dfda-48cc-8077-d6d35690d802/settings`);
   } catch (e) { out.numberError = e instanceof Error ? e.message : "unknown"; }
 
