@@ -41,6 +41,8 @@ export async function POST(request: Request) {
   const eventType = event.data?.event_type ?? "";
   const p = event.data?.payload;
   if (eventType !== "message.received" || !p) return reply(200, { skipped: eventType || "no_type" });
+  // Solo WhatsApp: un SMS que llegue por el mismo perfil no se contesta por WhatsApp.
+  if (typeof p.type === "string" && /^(sms|mms)$/i.test(p.type)) return reply(200, { skipped: "sms" });
 
   const from = p.from as { phone_number?: string } | string | undefined;
   const customer = typeof from === "string" ? from : from?.phone_number ?? "";
