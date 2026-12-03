@@ -184,10 +184,10 @@ export default function PrivacyPolicyPage() {
             <br />
             Email:{" "}
             <a
-              href="mailto:axiomaisolutionspr@gmail.com"
+              href="mailto:contacto@axiomaisolutions.org"
               style={{ color: "#43b8ff" }}
             >
-              axiomaisolutionspr@gmail.com
+              contacto@axiomaisolutions.org
             </a>
           </p>
         </section>

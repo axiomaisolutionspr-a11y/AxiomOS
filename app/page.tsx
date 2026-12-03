@@ -1053,7 +1053,7 @@ export default function Home() {
               <ul className="ax2-contact-lines">
                 <li><Icon d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /><a href="tel:+17874503679">+1 (787) 450-3679</a></li>
                 <li><Icon d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.9A8 8 0 1 1 21 12Z" /><a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
-                <li><Icon d="M4 6h16v12H4zM4 7l8 6 8-6" /><a href="mailto:axiomaisolutionspr@gmail.com">axiomaisolutionspr@gmail.com</a></li>
+                <li><Icon d="M4 6h16v12H4zM4 7l8 6 8-6" /><a href="mailto:contacto@axiomaisolutions.org">contacto@axiomaisolutions.org</a></li>
               </ul>
               {cameFromBrain && (
                 <div className="ax2-brain-return">
