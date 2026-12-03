@@ -66,7 +66,7 @@ export async function POST(request: Request) {
 
   if (text.trim()) {
     after(async () => {
-      try { console.log("AUTOPILOT_WA_REPLY", JSON.stringify(await autopilotWhatsAppReply(writer, digits(customer), text))); }
+      try { console.log("AUTOPILOT_WA_REPLY", JSON.stringify(await autopilotWhatsAppReply(() => neonCatalogDb(commercialOfferWriterDatabase()), digits(customer), text))); }
       catch (e) { console.error("AUTOPILOT_WA_REPLY_FAILED", e instanceof Error ? e.message : "unknown"); }
     });
   }

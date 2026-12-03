@@ -85,7 +85,11 @@ async function sendText(key: string, to: string, body: string): Promise<string |
 }
 
 /** Contesta un mensaje entrante (si está activado y dentro del límite). `customer` = solo dígitos. */
-export async function autopilotWhatsAppReply(db: Db, customer: string, text: string) {
+// `getDb` crea una conexión nueva en cada uso: la conexión de Neon lleva un límite de 5 s desde que se crea,
+// y la respuesta de la IA puede tardar más, así que el guardado final necesita su propia conexión.
+export async function autopilotWhatsAppReply(getDb: () => Db | null, customer: string, text: string) {
+  const db = getDb();
+  if (!db) return { skipped: "no_db" };
   const key = process.env.TELNYX_API_KEY_AUTOPILOT_QA?.trim();
   if (!key || process.env.AUTOPILOT_WA_AUTOREPLY !== "true") return { skipped: "disabled" };
   const max = Number(process.env.AUTOPILOT_WA_MAX_PER_HOUR || 6);
@@ -105,7 +109,9 @@ export async function autopilotWhatsAppReply(db: Db, customer: string, text: str
   const answer = (await callModel(key, [{ role: "system", content: SYSTEM_PROMPT }, ...convo])) ?? FALLBACK;
   const id = await sendText(key, customer, answer);
   if (!id) return { skipped: "send_failed" };
-  await db.run(
+  const db2 = getDb();
+  if (!db2) return { sent: true, saved: false };
+  await db2.run(
     `INSERT INTO axiomos_commercial.autopilot_whatsapp_messages (external_id, our_number, phone, direction, body, handled_by)
      VALUES ($1, $2, $3, 'outbound', $4, 'axira') ON CONFLICT (external_id) DO NOTHING`, [id, AUTOPILOT_LINE, customer, answer]);
   return { sent: true };
