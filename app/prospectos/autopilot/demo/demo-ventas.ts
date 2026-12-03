@@ -168,7 +168,7 @@ const ES = {
     note: "En el CRM terminado cada venta descuenta del inventario y queda en la ficha del cliente.",
   },
   status: [
-    ["WhatsApp real en la línea 787-454-8757 (en configuración con Telnyx)", false],
+    ["WhatsApp real: Axira contesta en la línea de demostración 787-454-8757", true],
     ["Prospectos, agenda, inventario, seguimientos y campañas (en esta demostración)", true],
     ["Información de productos aprobada por la compañía", false],
     ["Facebook e Instagram del vendedor conectados", false],
@@ -220,7 +220,7 @@ const EN: typeof ES = {
     note: "In the finished CRM each sale deducts inventory and is saved on the client's card.",
   },
   status: [
-    ["Real WhatsApp on line 787-454-8757 (being set up with Telnyx)", false],
+    ["Real WhatsApp: Axira answers on the demo line 787-454-8757", true],
     ["Prospects, calendar, inventory, follow-ups and campaigns (in this demo)", true],
     ["Company-approved product information", false],
     ["Rep's Facebook and Instagram connected", false],
