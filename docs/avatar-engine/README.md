@@ -18,6 +18,10 @@ puede repetir con los comandos de `SETUP_GUIDE.md` y `SUCCESSFUL_CONFIGURATIONS.
 | `SETUP_GUIDE.md` | Instalar y correr desde cero |
 | `SUCCESSFUL_CONFIGURATIONS.md` | Configuraciones probadas con sus parámetros exactos |
 | `CHANGELOG.md` | Historial |
+| `PROJECT_STATE.md` | Qué está validado, probado, pendiente o bloqueado; próximos pasos |
+| `KNOWLEDGE_INDEX.md` | Dónde vive cada tema del prompt maestro |
+| `LEARNING_LOG.md` | Qué se consultó de verdad y qué mejora produjo |
+| `FAILED_APPROACHES.md` | Lo que no funcionó y por qué |
 | `evidence/` | JSON de auditorías e imágenes de comparación |
 
 Documentos anteriores relacionados: `docs/video-engine/SINCRONIA_LABIAL.md`, `docs/video-engine/ESCENAS.md`,

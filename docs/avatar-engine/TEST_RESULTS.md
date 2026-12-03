@@ -55,6 +55,29 @@ justo en parpadeos — los umbrales no son más estrictos que una persona real.
 - Sin parpadeos en su fuente: no se inventan.
 - Conclusión: Axira necesita grabación o referencias nuevas de frente; el método no puede arreglarlo solo.
 
+## Axira de frente con LivePortrait (3-dic-2026, segundo ciclo)
+Fuente: cuadro de frente del video de Axira enviado por Rolando (giro 1°, cara de 184 px, grabación de pantalla).
+Cuerpo: LivePortrait en CPU (sin InsightFace), movido por 4 s de Rolando ajustados con `tune_motion.py`.
+Boca: MuseTalk v3; conducta 2-D suave; desfase corregido con `fix_av_offset.py`. Mismo audio (14.4 s).
+
+| Métrica | Antes (`final_axira_es.mp4`) | lp1/lp3/lp5 (intentos) | **Después v2** | Humano |
+|---|---|---|---|---|
+| Giro medio (yaw) | **35.3°** de lado | — | **2.1°** de frente | — |
+| Movimiento de labios en pausas largas | 0.216 | 0.049–0.102 | **0.038** | 0.077 |
+| Pausas con boca cerrada | 0.51 | 0.92–0.97 | **0.92** | — |
+| p/b/m cerradas (16) | 0.81 | 1.0 | **1.0** | — |
+| Correlación boca-voz | 0.166 | 0.342–0.355 | **0.362** | 0.13 |
+| Desfase | 0 ms | 80 ms → 0 tras corrección | **0 ms** (corregido 2 cuadros) | — |
+| Parpadeos/min | 0 | 0 / 30–33.5 | **16.8** | 6–14 |
+| Cabeza yaw/pitch/roll (°) | 1.99/2.05/4.91 | 1.87/5.68/0.56 | 1.73/4.52/0.45 | 0.9–4.6/3.4–3.8/0.3–2.0 |
+| Nitidez boca/mejillas | 0.97 | 1.26–1.32 | 1.34 | 2.0 |
+| Borde de la boca | 0.067 | 0.15 | 0.131 | 0.05 |
+| **Compuerta** | **5/9** | — | **7/9** | — |
+
+Nitidez y borde fallan por la fuente, no por la boca: el cuerpo de LivePortrait **sin** boca ya mide 1.56 / 0.275
+(la cara mide 184 px y viene de una grabación de la pantalla del teléfono). Con el archivo original del video
+de Axira deberían subir. Tiempo: LivePortrait ~8.5 s por cuadro en 2 núcleos (100 cuadros ≈ 14 min), MuseTalk ~9 min.
+
 ## Prueba de punta a punta
 `render-video.mjs` con Rolando (voz clonada, 4.3 s, 1080×1920): MuseTalk → bocas reales → conducta →
 auditoría. 7.5 min en 2 núcleos. Compuerta 9/9 (nitidez 2.35, 13.8 parpadeos/min, audio−video 3 ms).

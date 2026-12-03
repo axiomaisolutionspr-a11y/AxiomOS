@@ -163,7 +163,7 @@ function libraryOf(ch) {
 /**
  * After MuseTalk: (1) real mouths retrieved from the person's own recordings (sharp, no blurry patch; falls back to
  * MuseTalk when the library has no similar mouths), (2) behaviour layer: real blinks, head nods with intent, breathing,
- * (3) quality audit saved next to the clip (docs/avatar-engine/TEST_RESULTS.md). Each step keeps the previous clip
+ * (3) mouth/voice offset corrected when measured ≥ 1 frame, (4) quality audit saved next to the clip (docs/avatar-engine/TEST_RESULTS.md). Each step keeps the previous clip
  * if it fails, so a render never breaks because of them.
  */
 function humanize(clip, ch, scene, spec, dir, i) {
@@ -178,9 +178,15 @@ function humanize(clip, ch, scene, spec, dir, i) {
   }
   if (ch.neural?.behavior !== false) {
     const o = path.join(dir, `s${i}_conducta.mp4`);
-    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-behavior/behavior.py"), "--video", cur, ...lib.flatMap((l) => ["--library", l]), "--out", o, "--seed", String(i + 7)],
+    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-behavior/behavior.py"), "--video", cur, ...lib.flatMap((l) => ["--library", l]), "--out", o, "--seed", String(i + 7),
+      ...(typeof ch.neural?.behavior === "object" ? ["--head", String(ch.neural.behavior.head ?? 1), "--blinks", String(ch.neural.behavior.blinks ?? 14)] : [])],
       { stdio: ["ignore", "ignore", "pipe"], timeout: 3600 * 1000 });
     if (r.status === 0 && fs.existsSync(o)) cur = o; else process.stderr.write(`Conducta no aplicada: ${String(r.stderr).slice(-300)}\n`);
+  }
+  {  // measured mouth/voice offset ≥ 1 frame → corrected (the audio is never moved)
+    const o = path.join(dir, `s${i}_sincro.mp4`);
+    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-qa/fix_av_offset.py"), cur, o, ...text], { stdio: ["ignore", "ignore", "pipe"], timeout: 1800 * 1000 });
+    if (r.status === 0 && fs.existsSync(o)) cur = o;
   }
   spawnSync("python3", [path.join(ROOT, "tools/avatar-qa/audit.py"), cur, "--gate", "--json", path.join(dir, `s${i}_calidad.json`)], { stdio: "ignore", timeout: 1800 * 1000 });
   return cur;

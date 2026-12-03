@@ -33,3 +33,16 @@
 - FACS: las unidades de acción usadas como guía son AU1+AU2 (cejas arriba en preguntas y énfasis),
   AU6+AU12 (sonrisa real, con mejillas), AU45 (parpadeo). MediaPipe entrega 52 "blendshapes" del mismo
   estilo (browInnerUp, mouthSmile…), que es lo que mide `audit.py`.
+
+## Axira de frente (LivePortrait, 3-dic-2026)
+- Causa medida de "siempre de lado": su único video estaba girado 35°. Ninguna capa de boca podía arreglarlo.
+- Solución: un cuadro de frente de un video autorizado (`assets/characters/axira/frontal_fuente.png`) animado
+  con LivePortrait (puntos clave 3-D implícitos + deformación; Guo et al. 2024, arXiv 2407.03168), movido por
+  movimiento real **ajustado** (`tune_motion.py`):
+  - labios ×0 (la boca la pone MuseTalk con el audio de Axira; nada del habla del conductor se cuela),
+  - ojos: solo cambios rápidos (< 1.2 s) ×1.8 y un solo parpadeo por ciclo (las caídas lentas de los ojos
+    de Rolando se veían como "ojos cerrados 2–3 s"),
+  - cejas/mejillas ×0.45 (al 100 % se copiaban las muecas de Rolando),
+  - cabeza ×1.0 (×1.3 levantaba demasiado la barbilla: pitch 5.7°).
+- Recorte 2.8 en vez de 2.3: el borde del pegado cae en el pelo y el fondo, no en la frente.
+- Resultado: giro 35° → 2°, parpadeo 0 → 16.8/min, compuerta 5/9 → 7/9.

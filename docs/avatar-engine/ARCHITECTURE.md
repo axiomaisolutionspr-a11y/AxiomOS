@@ -6,7 +6,9 @@ guion/voz ──► Kokoro + OpenVoice (voz clonada) ──► audio.wav
                                                ├─► Silero VAD (habla / silencio)        ─┐
                                                ├─► alineador propio (fonemas, p/b/m)    ─┤  "motor de voz"
                                                │                                         │
-video real de la persona ─► MuseTalk 1.5 (CPU) ─► FORMA de la boca por cuadro            │  "motor de labios"
+foto autorizada de frente ─► LivePortrait (CPU, sin InsightFace) movida por una grabación real ajustada
+   (tune_motion.py: labios 0, ojos solo parpadeos, expresión 45 %) ─► "video cuerpo" de frente    (Axira)
+video real de la persona (Rolando) o el "video cuerpo" ─► MuseTalk 1.5 (CPU) ─► FORMA de la boca por cuadro            │  "motor de labios"
                                                │                                         │
 grabaciones reales (biblioteca) ─► mouth_retrieval.py: busca la boca REAL más parecida, ◄┘
                                    Viterbi (continuidad), alinea y mezcla la mitad baja
@@ -28,6 +30,9 @@ grabaciones reales (biblioteca) ─► mouth_retrieval.py: busca la boca REAL m�
 | `tools/avatar-neural/musetalk_cpu.py` | Forma de la boca desde el audio (MuseTalk 1.5, 256 px) |
 | `tools/avatar-neural/mouth_retrieval.py` | **Nuevo.** Bocas reales por recuperación (Video Rewrite) |
 | `tools/avatar-behavior/behavior.py` | **Nuevo.** Estados, parpadeo real, cabeza, hombros, respiración |
+| `tools/avatar-portrait/liveportrait_cpu.py` | **Nuevo.** Anima una foto de frente con el movimiento de una grabación real (cabeza, parpadeo, cejas) |
+| `tools/avatar-portrait/tune_motion.py` | **Nuevo.** Adapta el movimiento de una persona a otra: sin labios, solo parpadeos rápidos, expresión reducida |
+| `tools/avatar-qa/fix_av_offset.py` | **Nuevo.** Corrige el desfase boca-voz medido (el audio nunca se mueve) |
 | `tools/avatar-qa/audit.py` | **Nuevo.** Auditoría automática y compuerta de entrega (`--gate`) |
 | `tools/avatar-neural/lipsync_metrics.py` | Sincronía: desfase, p/b/m, pausas, fuga, nariz |
 | `tools/video-scenes/composite.py` | Persona sobre el escenario; ahora el largo es exactamente el del audio |

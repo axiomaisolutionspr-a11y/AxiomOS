@@ -16,3 +16,18 @@
 - Biblioteca de solo 12 s: correlación 0.26, p/b/m 0.68.
 - Costo de salto ×15 en silencio sin prohibir "seguir reproduciendo": la boca hablaba en la pausa.
 - Mezclar en píxeles dos bocas decodificadas (versión anterior): boca doble y borrosa.
+
+## Axira de frente (3-dic-2026) — compuerta 7/9 (las 2 fallas son de la fuente)
+```bash
+# 1) conductor: 4 s reales de Rolando con 3 parpadeos (17.8–21.8 s de la grabación A)
+ffmpeg -ss 17.8 -t 4 -i ~/axiomai-studio/biblioteca/rolando/2026-12-01_a.mp4 -an -c:v libx264 -crf 16 drv.mp4
+python3 tools/avatar-portrait/liveportrait_cpu.py --source assets/characters/axira/frontal_fuente.png --driving drv.mp4 --out tmp.mp4   # deja drv.pkl
+python3 tools/avatar-portrait/tune_motion.py drv.pkl drv_ok.pkl --exp 0.45 --head 1.0 --eyes 1.8 --keep-blinks 1
+python3 tools/avatar-portrait/liveportrait_cpu.py --source assets/characters/axira/frontal_fuente.png --driving drv_ok.pkl --out cuerpo.mp4  # --scale 2.8
+# 2) boca, conducta y sincronía
+python3 tools/avatar-neural/musetalk_cpu.py --video cuerpo.mp4 --audio voz.wav --out m.mp4 --text "…"
+python3 tools/avatar-behavior/behavior.py --video m.mp4 --out b.mp4 --head 0.4 --blinks 0
+python3 tools/avatar-qa/fix_av_offset.py b.mp4 final.mp4 --text "…"
+```
+Pesos de LivePortrait: `HF_HUB_DISABLE_XET=1` + `hf_hub_download("KlingTeam/LivePortrait", "liveportrait/...")`
+(solo `base_models/*`, `retargeting_models/*` y `landmark.onnx`; **no** la carpeta `insightface/`).

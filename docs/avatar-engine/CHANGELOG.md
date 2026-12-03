@@ -1,5 +1,12 @@
 # Cambios
 
+## 2026-12-03 (segundo ciclo)
+- Axira de frente: `tools/avatar-portrait/liveportrait_cpu.py` (LivePortrait en CPU sin InsightFace) y
+  `tune_motion.py` (adaptar movimiento de otra persona: labios 0, solo parpadeos rápidos, expresión 45 %).
+- `tools/avatar-qa/fix_av_offset.py`: corrige el desfase boca-voz medido; integrado en `humanize()`.
+- `characters.mjs`: Axira usa `assets/characters/axira/frontal.mp4`; `neural.behavior` por personaje.
+- Docs: `KNOWLEDGE_INDEX.md`, `LEARNING_LOG.md`, `FAILED_APPROACHES.md`, `PROJECT_STATE.md`.
+
 ## 2026-12-03
 - Auditoría automática `tools/avatar-qa/audit.py` (Silero VAD + MediaPipe): silencios, nitidez de la boca,
   borde, cabeza, parpadeo, mirada, expresión, hombros, duración audio/video; compuerta `--gate` calibrada
