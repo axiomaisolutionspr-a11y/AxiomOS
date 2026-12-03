@@ -16,18 +16,19 @@ const reply = (status: number, body: Record<string, unknown>) =>
 const digits = (p: unknown) => String(p ?? "").replace(/\D/g, "");
 
 export async function GET() {
+  console.log("AUTOPILOT_WA_GET");
   if (process.env.VERCEL_ENV !== "preview") return new Response(null, { status: 404 });
   return reply(200, { ok: true, service: "AxiomOS Autopilot WhatsApp", ready: Boolean(commercialOfferWriterDatabase()),
     autoreply: process.env.AUTOPILOT_WA_AUTOREPLY === "true" });
 }
 
 export async function POST(request: Request) {
+  console.log("AUTOPILOT_WA_POST", JSON.stringify({ env: process.env.VERCEL_ENV, signed: request.headers.has("telnyx-signature-ed25519"), ua: (request.headers.get("user-agent") ?? "").slice(0, 40) }));
   if (process.env.VERCEL_ENV !== "preview") return new Response(null, { status: 404 });
   const publicKey = process.env.TELNYX_WEBHOOK_PUBLIC_KEY_QA;
   const writer = neonCatalogDb(commercialOfferWriterDatabase());
   if (!publicKey || !writer) return reply(503, { ok: false, reason: "not_configured" });
 
-  console.log("AUTOPILOT_WA_POST", { signed: request.headers.has("telnyx-signature-ed25519") });
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.byteLength > 262144) return new Response(null, { status: 413 });
   let body: string;
