@@ -24,6 +24,12 @@ export async function GET(request: Request) {
       const mj = await m.json() as { data?: Record<string, unknown>; errors?: unknown };
       out.messaging = mj.data ? { messaging_profile_id: mj.data.messaging_profile_id, features: mj.data.features, eligible_messaging_products: mj.data.eligible_messaging_products, messaging_product: mj.data.messaging_product } : { http: m.status, errors: mj.errors };
     }
+    const get = async (path: string) => { const r = await fetch(`https://api.telnyx.com/v2${path}`, { headers: h }); return { http: r.status, body: await r.json().catch(() => null) }; };
+    out.waNumber = await get(`/whatsapp/phone_numbers/${encodeURIComponent(LINE)}`);
+    out.wabaNumbers = await get(`/whatsapp/business_accounts/1440385238270405/phone_numbers`);
+    out.wabaNumbers2 = await get(`/whatsapp/business_accounts/c409b85c-dfda-48cc-8077-d6d35690d802/phone_numbers`);
+    out.waba = await get(`/whatsapp/business_accounts/c409b85c-dfda-48cc-8077-d6d35690d802`);
+    out.profile = await get(`/messaging_profiles/4001a23c-ce56-46af-93e8-5f8ff8b418c9`);
   } catch (e) { out.numberError = e instanceof Error ? e.message : "unknown"; }
 
   if (new URL(request.url).searchParams.get("send") === "1") {
