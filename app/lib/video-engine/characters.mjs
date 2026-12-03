@@ -5,7 +5,9 @@ export const CHARACTERS = [
   { id: "axira", name: "Axira", folder: "public/avatars/axira", voice: { es: "ef_dora", en: "af_heart" }, gender: "f", shot: "5:6", neural: { video: "assets/characters/axira/fuente.mp4", retouch: 0 }, note: "Asistente de AxiomAI (ejemplo)." },
   { id: "rolando", name: "Rolando", folder: "public/avatars/rolando", voice: { es: "em_alex", en: "am_michael" }, gender: "m", shot: "9:16",
     // neural mode (when the open models are installed): his cloned voice + MuseTalk mouth over his real video
-    clone: "assets/characters/rolando/voz.wav", neural: { video: "assets/characters/rolando/fuente.mp4", retouch: 1.0 }, note: "Creado desde un video de celular el 1-dic-2026; la persona es Rolando Oquendo (CEO), que lo aprobó." },
+    clone: "assets/characters/rolando/voz.wav", neural: { video: "assets/characters/rolando/fuente.mp4", retouch: 1.0,
+      // real recordings used for sharp mouths and real blinks (private, outside git): see docs/avatar-engine/SETUP_GUIDE.md
+      library: ["assets/characters/rolando/fuente.mp4", "~/axiomai-studio/biblioteca/rolando/*.mp4"] }, note: "Creado desde un video de celular el 1-dic-2026; la persona es Rolando Oquendo (CEO), que lo aprobó." },
 ];
 
 export const characterById = (id) => CHARACTERS.find((c) => c.id === id) || null;

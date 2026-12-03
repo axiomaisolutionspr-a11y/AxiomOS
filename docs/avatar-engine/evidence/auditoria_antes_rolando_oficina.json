@@ -1,0 +1,77 @@
+{
+ "video": "in.mp4",
+ "frames": 347,
+ "vad": "silero-vad",
+ "speech_segments_s": [
+  [
+   0.2,
+   2.4
+  ],
+  [
+   3.6,
+   6.2
+  ],
+  [
+   7.2,
+   10.1
+  ],
+  [
+   11.4,
+   12.7
+  ],
+  [
+   12.9,
+   13.8
+  ]
+ ],
+ "av_duration_diff_ms": 145,
+ "silence_artic": 0.12,
+ "speech_artic": 0.229,
+ "silence_vs_speech": 0.524,
+ "silence_open_std": 0.0077,
+ "silence_open_mean": 0.0105,
+ "speech_open_mean": 0.0452,
+ "opening_range": 0.1032,
+ "pauses": [
+  {
+   "desde_s": 2.4,
+   "hasta_s": 3.6,
+   "artic": 0.116,
+   "open_std": 0.0051,
+   "open_mean": 0.0067
+  },
+  {
+   "desde_s": 6.2,
+   "hasta_s": 7.2,
+   "artic": 0.139,
+   "open_std": 0.0051,
+   "open_mean": 0.0121
+  },
+  {
+   "desde_s": 10.1,
+   "hasta_s": 11.4,
+   "artic": 0.112,
+   "open_std": 0.0097,
+   "open_mean": 0.0128
+  }
+ ],
+ "blur_ratio": 1.378,
+ "seam_score": 0.121,
+ "head_std_deg": [
+  0.33,
+  1.4,
+  0.2
+ ],
+ "head_mean_deg": [
+  -5.3,
+  -10.1,
+  2.8
+ ],
+ "head_speed_deg_s": 6.86,
+ "blinks_per_min": 0.0,
+ "gaze_std": 0.0493,
+ "expr_std": 0.0154,
+ "shoulder_motion": 0.0828,
+ "long_pause_artic": 0.12233333333333334,
+ "long_pause_open_std": 0.006633333333333334
+}

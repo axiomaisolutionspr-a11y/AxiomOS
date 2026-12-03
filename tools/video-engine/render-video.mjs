@@ -140,13 +140,50 @@ async function talkingClip(layer, scene, spec, voice, dir, i, base) {
       "--out", out, "--fps", "25", "--retouch", String(ch.neural.retouch ?? 0),
       // what is said → lips close on p/b/m/v at the aligned times (closed-mouth reference, pauses, smoothing are defaults)
       ...(scene.voiceover ? ["--text", scene.voiceover, "--lang", spec.lang || "es"] : [])], { stdio: ["ignore", "ignore", "pipe"], timeout: 3 * 3600 * 1000 });
-    if (r.status === 0 && fs.existsSync(out)) return out;
+    if (r.status === 0 && fs.existsSync(out)) return humanize(out, ch, scene, spec, dir, i);
     process.stderr.write(`Boca neuronal falló, uso el avatar de fotos: ${String(r.stderr).slice(-400)}\n`);
   }
   if (fs.existsSync(path.join(dirFace, "manifest.json"))) return presenter({ ...layer, avatar: dirFace }, scene, spec, voice, dir, i);
   if (!GPU) throw new Error(`Escena ${i + 1}: para que hable una foto o video ("${face}") hace falta el servidor GPU. Gratis: crea el avatar con tools/avatar-builder (video autorizado de 20 s) y usa su carpeta.`);
   const out = path.join(dir, `s${i}_habla.mp4`);
   return gpuTask("talk", { face: b64(dirFace), faceName: path.basename(dirFace), audio: b64(voice.wav), fps: spec.fps }, out);
+}
+
+/** Real library frames of a character: repo paths, "~/" paths and simple "*.mp4" folder globs. */
+function libraryOf(ch) {
+  const out = [];
+  for (const p of ch.neural?.library || []) {
+    const abs = p.startsWith("~/") ? path.join(process.env.HOME || "", p.slice(2)) : path.isAbsolute(p) ? p : path.join(ROOT, p);
+    if (abs.endsWith("*.mp4")) { const d = path.dirname(abs); if (fs.existsSync(d)) for (const f of fs.readdirSync(d).sort()) if (f.endsWith(".mp4")) out.push(path.join(d, f)); }
+    else if (fs.existsSync(abs)) out.push(abs);
+  }
+  return out;
+}
+
+/**
+ * After MuseTalk: (1) real mouths retrieved from the person's own recordings (sharp, no blurry patch; falls back to
+ * MuseTalk when the library has no similar mouths), (2) behaviour layer: real blinks, head nods with intent, breathing,
+ * (3) quality audit saved next to the clip (docs/avatar-engine/TEST_RESULTS.md). Each step keeps the previous clip
+ * if it fails, so a render never breaks because of them.
+ */
+function humanize(clip, ch, scene, spec, dir, i) {
+  const lib = libraryOf(ch);
+  let cur = clip;
+  const text = scene.voiceover ? ["--text", scene.voiceover, "--lang", spec.lang || "es"] : [];
+  if (lib.length) {
+    const o = path.join(dir, `s${i}_boca_real.mp4`);
+    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-neural/mouth_retrieval.py"), "--driven", cur, ...lib.flatMap((l) => ["--library", l]), "--out", o, ...text],
+      { stdio: ["ignore", "ignore", "pipe"], timeout: 3600 * 1000 });
+    if (r.status === 0 && fs.existsSync(o)) cur = o; else process.stderr.write(`Bocas reales no aplicadas: ${String(r.stderr).slice(-300)}\n`);
+  }
+  if (ch.neural?.behavior !== false) {
+    const o = path.join(dir, `s${i}_conducta.mp4`);
+    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-behavior/behavior.py"), "--video", cur, ...lib.flatMap((l) => ["--library", l]), "--out", o, "--seed", String(i + 7)],
+      { stdio: ["ignore", "ignore", "pipe"], timeout: 3600 * 1000 });
+    if (r.status === 0 && fs.existsSync(o)) cur = o; else process.stderr.write(`Conducta no aplicada: ${String(r.stderr).slice(-300)}\n`);
+  }
+  spawnSync("python3", [path.join(ROOT, "tools/avatar-qa/audit.py"), cur, "--gate", "--json", path.join(dir, `s${i}_calidad.json`)], { stdio: "ignore", timeout: 1800 * 1000 });
+  return cur;
 }
 
 /** Composites one scene (background + images + presenter + voice) into a clip. */

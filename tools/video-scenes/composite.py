@@ -29,6 +29,10 @@ def main():
     info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", a.video], capture_output=True, text=True).stdout)
     W, H = info["streams"][0]["width"], info["streams"][0]["height"]
     dur = float(info["format"]["duration"]); n = int(dur * a.fps)
+    adur = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration", "-of", "csv=p=0", a.video], capture_output=True, text=True).stdout.strip()
+    # exact length = the audio's. "-shortest" with a copied audio stream cut the last video frames (audit: audio 145 ms
+    # longer than the picture); the last frame is held if the picture is shorter.
+    tail = ["-af", "apad", "-t", adur] if adur else []
 
     bg0 = cv2.imread(a.background)
     s = max(W / bg0.shape[1], H / bg0.shape[0]) * (1 + a.push + 0.01)
@@ -43,7 +47,7 @@ def main():
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", a.video, "-r", str(a.fps), "-pix_fmt", "bgr24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(a.fps), "-i", "-",
                             "-i", a.video, "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                            "-c:a", "copy", "-shortest", a.out], stdin=subprocess.PIPE)
+                            "-vf", "tpad=stop_mode=clone:stop_duration=1", "-c:a", "aac", "-b:a", "192k", *tail, a.out], stdin=subprocess.PIPE)
     prev = None; i = 0; fl = W * H * 3
     while True:
         buf = dec.stdout.read(fl)

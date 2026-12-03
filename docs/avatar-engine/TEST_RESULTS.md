@@ -1,0 +1,63 @@
+# Resultados de pruebas (3-dic-2026)
+
+Herramientas: `tools/avatar-qa/audit.py` (auditoría + `--gate`) y `tools/avatar-neural/lipsync_metrics.py`.
+Mismo audio en antes y después (`bil_rolando.wav`, 14.0 s: frases lentas, rápidas, p/b/m, vocales, 3 pausas
+largas). JSON completos en `evidence/`.
+
+## Referencia humana (Rolando real, sin edición)
+| Métrica | Grabación A (22 s) | Grabación B (20 s) |
+|---|---|---|
+| Movimiento de labios en pausas ≥ 1 s | 0.077 | — (sin pausas largas) |
+| Nitidez boca/mejillas | 2.02 | 2.03 |
+| Borde de la boca | 0.058 | 0.048 |
+| Parpadeos/min | 13.5 | 5.9 |
+| Desviación cabeza yaw/pitch/roll (°) | 0.87 / 3.43 / 0.32 | 4.57 / 3.81 / 1.95 |
+| Variación de mirada | 0.118 | 0.192 |
+| Variación de expresión | 0.083 | 0.148 |
+| Hombros | 0.139 | 0.178 |
+
+## Antes / después — Rolando en la oficina
+| Métrica | Antes (`rolando_oficina.mp4`) | Después (`rolando_oficina_v2.mp4`) |
+|---|---|---|
+| Movimiento de labios en pausas largas | 0.122 | **0.057** |
+| Variación de apertura en pausas largas | 0.0066 | 0.0015 |
+| Nitidez boca/mejillas | 1.38 | **2.22** |
+| Borde de la boca | 0.121 | **0.058** |
+| Audio − video | 145 ms | **−15 ms** |
+| Parpadeos/min | 0 | **12.8** |
+| Cabeza yaw/pitch/roll (°) | 0.33 / 1.40 / 0.20 | 0.47 / 1.58 / 0.80 |
+| Mirada | 0.049 | 0.079 |
+| Expresión | 0.015 | 0.020 |
+| Hombros | 0.083 | 0.115 |
+| Desfase boca-voz | 0 ms | 0 ms |
+| Pausas con boca cerrada | 0.85 | 0.97 |
+| p/b/m cerradas (22) | 0.91 | 0.86 |
+| **Compuerta de entrega** | **4/9** | **9/9** |
+
+La grabación real A pasa 9/9; la B falla en duración del contenedor (54 ms, archivo de celular) y queda
+justo en parpadeos — los umbrales no son más estrictos que una persona real.
+
+## Ajustes probados de la recuperación (mismo audio, `final_rolando_pbm.mp4` como entrada)
+| Versión | Cambio | Correlación | p/b/m | Pausas cerradas | Mov. en silencio |
+|---|---|---|---|---|---|
+| MuseTalk solo | — | 0.345 | 0.91 | 0.91 | 0.133 |
+| r1 | biblioteca 12 s | 0.256 | 0.68 | 0.77 | 0.086 |
+| r2 | biblioteca 56 s (3 grabaciones) | 0.362 | 0.82 | 0.88 | 0.112 |
+| r3 | apertura ×6, silencio ×15 | 0.300 | 0.73 | 0.69 | 0.108 — peor: seguía "reproduciendo" la grabación |
+| r4 | en silencio solo se permite quedarse | 0.299 | 0.77 | 0.78 | 0.094 |
+| r5 | + p/b/m exigen boca real cerrada | 0.331 | 0.91 | 0.91 | 0.090 |
+| **r6** | + reposo sin labios en "u" | **0.332** | **0.91** | **0.94** | **0.056** |
+
+## Axira (mismo método)
+- Su fuente está girada **35°** (yaw medio −35.3°): es la causa medida de que "siempre está de lado".
+- La biblioteca (5.6 s) no tiene bocas parecidas: error de forma 0.13 (Rolando 0.03); la correlación cae de
+  0.17 a −0.02. El sistema ahora lo detecta y **se queda con MuseTalk** (`shape_err > 0.06`).
+- Sin parpadeos en su fuente: no se inventan.
+- Conclusión: Axira necesita grabación o referencias nuevas de frente; el método no puede arreglarlo solo.
+
+## Prueba de punta a punta
+`render-video.mjs` con Rolando (voz clonada, 4.3 s, 1080×1920): MuseTalk → bocas reales → conducta →
+auditoría. 7.5 min en 2 núcleos. Compuerta 9/9 (nitidez 2.35, 13.8 parpadeos/min, audio−video 3 ms).
+
+## Escenarios pedidos que aún no se probaron
+Inglés, preguntas, alegría, videos largos (> 1 min), manos y torso, tiempo real. Ver `KNOWN_ISSUES.md`.
