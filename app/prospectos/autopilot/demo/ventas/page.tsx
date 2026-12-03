@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import BrainButton from "../../brain-button";
 import AppNav from "../../app-nav";
@@ -9,6 +10,24 @@ import DemoTour from "../demo-tour";
 import { VENTAS_CATALOG, VENTAS_TEXT } from "../demo-ventas";
 
 export const dynamic = "force-dynamic";
+
+// Vista previa con la marca de AxiomAI cuando se comparte el enlace (WhatsApp, mensajes, redes).
+export const metadata: Metadata = {
+  metadataBase: new URL("https://autopilot-qa.axiomaisolutions.org"),
+  title: "Axira para vendedores independientes · AxiomAI Solutions",
+  description: "Demostración del CRM con Axira: conversaciones, agenda, inventario y seguimiento para vendedores de purificadores de agua y baterías solares.",
+  icons: { icon: "/logo.png", apple: "/logo.png" },
+  openGraph: {
+    title: "Axira para vendedores independientes",
+    description: "Demostración del CRM de AxiomAI Solutions con Axira, tu asistente de ventas.",
+    siteName: "AxiomAI Solutions",
+    images: [{ url: "/LOGO_HOME_FINAL.png", alt: "AxiomAI Solutions" }],
+    type: "website",
+    locale: "es_PR",
+  },
+  twitter: { card: "summary_large_image", title: "Axira para vendedores independientes", images: ["/LOGO_HOME_FINAL.png"] },
+  robots: { index: false, follow: false },
+};
 
 // Recorrido para vendedores independientes (purificadores de agua, baterías solares y otros equipos).
 // Solo datos de demostración; activo en vistas de prueba, en producción solo si se habilita.
