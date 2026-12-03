@@ -21,6 +21,7 @@ import { checkQuality } from "../../app/lib/video-engine/quality.mjs";
 import { characterById } from "../../app/lib/video-engine/characters.mjs";
 import { levelMusic, musicChain } from "./music_level.mjs";
 import { runAvatarAudit, exportVerdict, QA_MODES } from "./avatar_gate.mjs";
+import { checkSafeZones } from "./safe_zone.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const FONTS = path.join(ROOT, "tools/video-engine/fonts");
@@ -398,6 +399,12 @@ export async function renderVideo(specInput, outFile, opts = {}) {
 
   const info = { out: outFile, format: spec.format, w: spec.w, h: spec.h, durationS: +total.toFixed(2), scenes: spec.scenes.map((s, i) => ({ id: s.id, start: +s.start.toFixed(2), length: +s.length.toFixed(2), words: s.words.length, voice: !!voices[i] })), renderS: +((Date.now() - t0) / 1000).toFixed(1) };
   info.quality = checkQuality(spec, spec.scenes);
+  // text measured where it really lands vs. the destination's interface (tools/video-engine/safe_zone.mjs)
+  try {
+    const sz = checkSafeZones(spec, total, { fontsDir: FONTS, workDir: dir });
+    info.safeZone = sz;
+    for (const x of sz.issues) info.quality.issues.push({ level: "aviso", rule: "zona segura", msg: `Texto en la zona "${x.zone}" de ${sz.dest} entre ${x.from_s} y ${x.to_s} s (la interfaz de la app lo tapa).` });
+  } catch (e) { info.safeZone = { checked: false, error: e.message }; }
   // avatar gate verdict: in "comercial" an export that is not fully approved is renamed, never left as the approved file
   info.qa = { ...exportVerdict(spec._qa, spec._qaMode), scenes: spec._qa };
   if (spec._qaMode === "comercial" && !info.qa.approved) {

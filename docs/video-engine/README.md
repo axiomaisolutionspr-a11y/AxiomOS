@@ -80,3 +80,22 @@ trae `music` con los números. Nivel medido en RMS por cuadros de 20 ms (sin pon
 ## Compuerta del avatar en el render
 Ver `docs/avatar-engine/QA_V6_RESPUESTA.md`: `AXIOM_QA_MODE=comercial` bloquea la exportación aprobada si una
 escena con avatar no pasa todo lo requerido.
+
+## Zonas seguras medidas sobre el texto real (3-dic-2026)
+`tools/video-engine/safe_zone.mjs`: el texto (el mismo guion ASS que se quema en el video, sin las decoraciones del
+fondo) se dibuja con libass sobre negro a 4 cuadros por segundo y se busca texto dentro de las zonas que tapa cada app.
+Cada render trae `safeZone` en su reporte y un aviso por zona invadida.
+
+| Destino | Zonas (en 1080×1920) | Fuente |
+|---|---|---|
+| tiktok | arriba 240, abajo 660, lados 120, columna de botones 180 px de ancho que sube 1080 px | P (ManyPixels, plantilla In-Feed) |
+| tiktok-ad | igual, abajo 1014 (pie de anuncio de 4 líneas) | P |
+| reels | arriba 14 %, abajo 35 %, lados 6 % | P (Billo, anuncios de Meta) |
+| shorts, whatsapp | unión de TikTok y Reels (sin fuente primaria) | C |
+| youtube, web | 5 % por lado (SMPTE por verificar) | C |
+
+Primer hallazgo y arreglo: en vertical, el panel de las viñetas empezaba a 60 px del borde (dentro de los 120 px de
+TikTok). Se movió a 120 px; el ejemplo `promo-vertical` queda limpio para TikTok, Reels y Shorts. Para **anuncio de
+TikTok** el teléfono y la última viñeta caen en la zona del pie (906 px hacia abajo): el aviso sale en el reporte;
+la solución es un "modo destino" que suba el contenido en anuncios (siguiente tarea). Imagen:
+`evidence/zonas_seguras_tiktok_anuncio.png`. Pruebas: `tests/safe-zone.test.mjs` (4).

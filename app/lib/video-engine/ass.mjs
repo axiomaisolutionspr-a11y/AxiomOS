@@ -117,7 +117,7 @@ function textEvents(spec, layer, t0, t1) {
     }
     case "bullets": {
       const items = Array.isArray(layer.items) ? layer.items : String(layer.text).split(/\n|•|;/).map(s => s.trim()).filter(Boolean);
-      const x = (vertical ? 110 : 160) * u, y0 = h * (vertical ? 0.29 : 0.3), step = (vertical ? 125 : 100) * u, stagger = 0.45;
+      const x = (vertical ? 170 : 160) * u, y0 = h * (vertical ? 0.29 : 0.3), step = (vertical ? 125 : 100) * u, stagger = 0.45; // vertical: panel edge (x − 50) at 120 px = TikTok side safe zone (safe_zone.mjs)
       const pw = vertical ? w - 2 * (x - 50 * u) : w * 0.5;
       ev.push(panel(x - 50 * u, y0 - step * 0.75, pw, step * (items.length - 1) + step * 1.5, 28 * u, t0, t1));
       items.forEach((it, i) => {

@@ -13,8 +13,8 @@ no se duplica.
 | Lo que lo destraba | Nada: se puede avanzar sin gasto | 1–2 min de Axira hablando de frente, con pausas (o GPU autorizada) |
 
 ## Orden del Proyecto 1 (plataforma) — sin gasto
-1. Reglas del currículo que faltan en el motor: nivel de música medido contra la voz (≥ 20 dB por debajo) y
-   validador de zonas seguras con el texto real renderizado, por destino (TikTok, Reels, Shorts…).
+1. ~~Música medida contra la voz~~ y ~~validador de zonas seguras~~ (hechos 3-dic). Siguiente: modo destino que
+   reubica el contenido en anuncios de TikTok (pie de 4 líneas).
 2. Modo destino completo (márgenes, duración y densidad de texto por red).
 3. Editor del Studio: más control por escena (reordenar, duplicar, cambiar plano, quitar texto).
 4. Plantillas por industria (autopartes, robótica, servicios) que pasen el validador.
