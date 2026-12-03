@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axira AutoParts 360 · Demo</title>
+<meta name="description" content="Prueba Axira AutoParts 360: CRM, inventario, POS, facturación con IVU y Axira para tiendas de piezas de autos en Puerto Rico. Demo con datos ficticios.">
+<meta property="og:title" content="Axira AutoParts 360 · Demo interactivo">
+<meta property="og:description" content="CRM, inventario, POS y facturación con IVU para tiendas de piezas de autos. Por AxiomAI Solutions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: mostrador de piezas profesional, directo, confiable.
+IDEA: la página se comporta como el mostrador y la caja de una tienda de autopartes.
+PICTURE: vista explotada de un freno (disco, caliper, pastillas) con números de parte.
+COLOUR and TYPE: acero claro, grafito de taller, rojo de caliper como acento, azul AxiomAI de apoyo; Barlow Condensed + Barlow.
+LAYOUT: barra de marca, pestañas del sistema, módulo activo a todo el ancho. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef0f2,#15171a);--panel:light-dark(#ffffff,#1f2226);--panel2:light-dark(#f6f7f8,#262a2f);
+--ink:light-dark(#16191d,#eceef1);--mute:light-dark(#5b636d,#a3abb5);--line:light-dark(#d9dde2,#343a41);
+--steel:light-dark(#2b3036,#0e1012);--red:light-dark(#c8231b,#ff5a4e);--blue:light-dark(#1f5fd6,#6aa1ff);--ok:light-dark(#1d7a4a,#4fd18b);--warn:light-dark(#9a6200,#f2b64a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}.btn.sec{background:var(--steel);color:#fff;border-color:var(--steel)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);width:100%}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;}#invTable td:first-child,#qTable td:first-child{white-space:nowrap}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}
+.chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.c-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.c-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.c-red{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}.c-blue{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+.top{background:var(--steel);color:#fff;padding:12px max(4vw,16px);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top img{height:46px;width:auto}
+.brand b{display:block;font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:26px;letter-spacing:.3px;line-height:1}
+.brand b span{color:#ff5a4e}
+.brand small{color:#b9c0c8;font-size:13px}
+.top .demo{margin-inline-start:auto;font-size:13px;color:#d8dde2;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top .demo .btn{background:transparent;color:#fff;border-color:#59616b;min-height:40px}
+.tabs{display:flex;gap:4px;overflow-x:auto;background:var(--steel);padding:0 max(4vw,16px);border-top:1px solid #3a4048}
+.tab{flex:none;min-height:48px;padding:0 16px;border:0;background:transparent;color:#c9cfd6;font-weight:600;cursor:pointer;border-bottom:3px solid transparent}
+.tab[aria-selected=true]{color:#fff;border-bottom-color:#ff5a4e}
+main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,16px) 40px}
+.view{display:none}.view.on{display:block}
+.sh{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.sh h1{font-size:clamp(30px,4vw,44px)}
+</style>
+<header class="top">
+<img src="/autoparts-demo/logo.webp" alt="AxiomAI Solutions">
+<div class="brand"><b>Axira <span>AutoParts</span> 360</b><small>Sistema para tiendas de piezas de autos · CRM, inventario, POS y facturación</small></div>
+<div class="demo"><span>Demo con datos ficticios · no procesa pagos reales</span><button class="btn" id="reset">Reiniciar demo</button></div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Módulos">
+<button class="tab" role="tab" data-v="panel">Panel</button>
+<button class="tab" role="tab" data-v="buscar">Buscar pieza</button>
+<button class="tab" role="tab" data-v="pos">POS y caja</button>
+<button class="tab" role="tab" data-v="facturas">Facturación</button>
+<button class="tab" role="tab" data-v="cotiz">Cotizaciones</button>
+<button class="tab" role="tab" data-v="inv">Inventario</button>
+<button class="tab" role="tab" data-v="axira">Axira</button>
+<button class="tab" role="tab" data-v="planes">Planes y precios</button>
+</nav>
+<main>
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.hero .copy{background:var(--steel);color:#fff;border-radius:20px;padding:clamp(20px,3vw,36px);display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.hero h1{font-size:clamp(34px,4.6vw,52px)}.hero h1 em{font-style:normal;color:#ff5a4e}
+.hero p{color:#cfd5dc;max-width:52ch;margin:0}
+.fig{position:relative;min-height:320px;background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.kpi .v{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:34px;font-weight:700}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rotor{transform-origin:190px 205px;animation:spin 24s linear infinite}
+</style>
+<section class="view" id="v-panel">
+<div class="hero">
+<div class="copy">
+<div>
+<h1>La pieza correcta, cotizada, cobrada y facturada <em>en un solo mostrador</em>.</h1>
+<p style="margin-top:14px">Busca por VIN o por año, marca y modelo, confirma compatibilidad con evidencia, cobra en el POS con IVU de Puerto Rico y deja todo en el CRM. Axira te ayuda a contestar al cliente.</p>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<button class="btn pri" data-go="buscar">Buscar una pieza</button>
+<button class="btn" data-go="pos" style="background:transparent;color:#fff;border-color:#59616b">Abrir la caja</button>
+</div>
+</div>
+<div class="fig" aria-label="Vista explotada de un sistema de frenos con números de parte">
+<svg viewBox="0 0 560 400" role="img">
+<defs>
+<radialGradient id="g1" cx=".4" cy=".35"><stop offset="0" stop-color="#eef1f3"/><stop offset=".7" stop-color="#a9b0b8"/><stop offset="1" stop-color="#6c747d"/></radialGradient>
+<linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#ff6b5f"/><stop offset="1" stop-color="#a5150e"/></linearGradient>
+<linearGradient id="g3" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4a5159"/><stop offset="1" stop-color="#22262b"/></linearGradient>
+<circle id="hole" cx="190" cy="124" r="8"/>
+</defs>
+<ellipse cx="215" cy="362" rx="175" ry="14" fill="var(--line)"/>
+<g class="rotor">
+<circle cx="190" cy="205" r="135" fill="url(#g1)" stroke="#59616b" stroke-width="2"/>
+<circle cx="190" cy="205" r="112" fill="none" stroke="#8d949c" stroke-width="1.5" stroke-dasharray="3 7"/>
+<g fill="#7b838c"><use href="#hole"/><use href="#hole" transform="rotate(72 190 205)"/><use href="#hole" transform="rotate(144 190 205)"/><use href="#hole" transform="rotate(216 190 205)"/><use href="#hole" transform="rotate(288 190 205)"/></g>
+<circle cx="190" cy="205" r="55" fill="url(#g3)"/><circle cx="190" cy="205" r="20" fill="#15181b"/>
+</g>
+<g transform="translate(252 112)"><rect width="16" height="186" rx="6" fill="#3a3f45"/><rect x="16" width="7" height="186" rx="3" fill="#9aa1a9"/></g>
+<g transform="translate(282 96)">
+<path d="M18 0 h62 a26 26 0 0 1 26 26 v166 a26 26 0 0 1 -26 26 h-62 a18 18 0 0 1 -18 -18 v-182 a18 18 0 0 1 18 -18z" fill="url(#g2)"/>
+<rect x="16" y="12" width="56" height="10" rx="4" fill="#ffffff55"/>
+<text x="62" y="150" fill="#fff" font-family="Barlow Condensed, Barlow, sans-serif" font-weight="700" font-size="22" transform="rotate(-90 62 150)">AXIRA 360</text>
+</g>
+<g font-family="Barlow, system-ui, sans-serif" font-size="13" fill="var(--ink)">
+<line x1="96" y1="56" x2="118" y2="96" stroke="var(--mute)"/><text x="14" y="34" font-weight="600">Disco ventilado</text><text x="14" y="50" fill="var(--mute)">BR-31420 · confirmado</text>
+<line x1="388" y1="128" x2="414" y2="128" stroke="var(--mute)"/><text x="420" y="124" font-weight="600">Caliper delantero</text><text x="420" y="140" fill="var(--mute)">CL-88215</text>
+<path d="M262 300 V334 H414" fill="none" stroke="var(--mute)"/><text x="420" y="330" font-weight="600">Pastillas cerámicas</text><text x="420" y="346" fill="var(--mute)">PD-1210 · 14 en stock</text>
+</g>
+</svg>
+</div>
+</div>
+<div class="kpis" id="kpis"></div>
+<div class="two">
+<div class="card"><h2 style="font-size:24px">Actividad de hoy</h2><div id="actividad" class="small" style="margin-top:8px"></div></div>
+<div class="card"><h2 style="font-size:24px">Piezas bajo el mínimo</h2><div id="bajos" style="margin-top:8px"></div></div>
+</div>
+</section>
+<style>
+.search{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:10px;align-items:end}
+.search label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.vin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:12px}
+.veh{margin:14px 0;padding:12px 16px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+@media(max-width:860px){.search{grid-template-columns:repeat(2,minmax(0,1fr))}.search .btn{grid-column:1/-1}}
+</style>
+<section class="view" id="v-buscar">
+<div class="sh"><h1>Buscar pieza por vehículo</h1><span class="small">Inventario ficticio de “Autopiezas La Central”, sucursales Caguas y Ponce</span></div>
+<div class="card">
+<div class="vin"><input id="vinIn" maxlength="17" placeholder="VIN de 17 caracteres" aria-label="VIN"><button class="btn sec" id="vinBtn">Decodificar VIN</button></div>
+<div class="small" style="margin:-4px 0 12px">VIN de ejemplo: <button class="btn" style="min-height:32px;padding:0 10px" data-vin="2T1BURHE0LC123456">Corolla 2020</button> <button class="btn" style="min-height:32px;padding:0 10px" data-vin="2HGFC2F59JH123456">Civic 2018</button> <button class="btn" style="min-height:32px;padding:0 10px" data-vin="1C4HJXDG2JW123456">Wrangler 2018</button></div>
+<div class="search">
+<label>Año<select id="sY"></select></label>
+<label>Marca<select id="sM"></select></label>
+<label>Modelo<select id="sMo"></select></label>
+<label>Motor<select id="sE"></select></label>
+<label>Pieza<input id="sQ" placeholder="Ej.: pastillas, filtro, alternador"></label>
+<button class="btn pri" id="sBtn">Buscar</button>
+</div>
+<div id="vehBox"></div>
+<div class="scroll"><table class="stack" id="resTable"><thead><tr><th>Pieza</th><th>Número</th><th>Compatibilidad</th><th>Caguas</th><th>Ponce</th><th class="num">Precio</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="small" id="resNote">Elige un vehículo para ver las piezas compatibles.</p>
+</div>
+</section>
+<style>
+.pos{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+.reg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tot{font-variant-numeric:tabular-nums}.tot div{display:flex;justify-content:space-between;padding:4px 0}
+.tot .big{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:34px;font-weight:700;border-top:2px solid var(--ink);margin-top:6px;padding-top:8px}
+.pay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.pay .btn[aria-pressed=true]{outline:3px solid var(--red)}
+.receipt{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#fff;color:#111;border:1px dashed #999;border-radius:8px;padding:14px;max-width:340px;margin-top:12px;white-space:pre-wrap}
+.msg{padding:10px 14px;border-radius:10px;margin:10px 0;font-weight:500}
+@media(max-width:860px){.pos{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-pos">
+<div class="sh"><h1>POS y caja</h1><span class="small" id="regState"></span></div>
+<div class="card reg" id="regBar"></div>
+<div class="pos">
+<div class="card">
+<div class="vin"><input id="scanIn" placeholder="Escanea o escribe el número de pieza (ej.: PD-1210)" aria-label="Código de barras o número de pieza"><button class="btn sec" id="scanBtn">Añadir</button></div>
+<div class="small" id="scanHint">El lector de códigos de barras escribe aquí. Prueba: FL-2201, PD-1210, BAT-24F</div>
+<div class="scroll"><table class="stack" id="cart"><thead><tr><th>Pieza</th><th class="num">Cant.</th><th class="num">Precio</th><th>IVU</th><th class="num">Importe</th><th></th></tr></thead><tbody></tbody></table></div>
+<label class="small" style="display:grid;gap:4px;margin-top:12px">Cliente<select id="posCli"></select></label>
+</div>
+<div class="card">
+<div class="tot" id="tot"></div>
+<div class="pay" id="payBtns"></div>
+<label class="small" style="display:grid;gap:4px">Monto recibido<input id="tender" inputmode="decimal" placeholder="0.00"></label>
+<div id="posMsg"></div>
+<button class="btn pri" style="width:100%;margin-top:10px" id="cobrar">Cobrar y facturar</button>
+<div id="rcpt"></div>
+</div>
+</div>
+</section>
+<style>
+.doc{background:#fff;color:#111;border-radius:12px;padding:clamp(16px,3vw,32px);margin-top:16px;border:1px solid var(--line)}
+.doc h3{font-size:28px}.doc table td,.doc table th{border-color:#ddd;color:#111}
+.doc .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0;font-size:14px}
+</style>
+<section class="view" id="v-facturas">
+<div class="sh"><h1>Facturación</h1><span class="small">IVU de ejemplo: 10.5 % estatal + 1 % municipal, configurable por negocio y por pieza</span></div>
+<div class="card scroll"><table class="stack" id="invTable"><thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Tipo</th><th class="num">Total</th><th class="num">Pagado</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
+<div id="invDoc"></div>
+</section>
+<section class="view" id="v-cotiz">
+<div class="sh"><h1>Cotizaciones</h1><span class="small">Se crean desde “Buscar pieza” o desde Axira</span></div>
+<div class="card scroll"><table class="stack" id="qTable"><thead><tr><th>Número</th><th>Cliente</th><th>Vehículo</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
+<div id="qDoc"></div>
+</section>
+<section class="view" id="v-inv">
+<div class="sh"><h1>Inventario</h1><span class="small">Importa tu inventario en Excel o CSV; aquí se muestran piezas ficticias</span></div>
+<div class="card">
+<div class="vin"><input id="invQ" placeholder="Buscar por descripción, marca o número" aria-label="Buscar en inventario"><select id="invF" aria-label="Filtro"><option value="">Todas</option><option value="bajo">Bajo el mínimo</option></select></div>
+<div class="scroll"><table class="stack" id="invList"><thead><tr><th>Número</th><th>Pieza</th><th>Marca</th><th class="num">Caguas</th><th class="num">Ponce</th><th class="num">Mínimo</th><th class="num">Costo</th><th class="num">Precio</th><th></th></tr></thead><tbody></tbody></table></div>
+</div>
+<div class="card" style="margin-top:16px"><h2 style="font-size:24px">Transferencias entre sucursales</h2><p class="small">Disponible en el plan Business.</p><div id="trf"></div></div>
+</section>
+<style>
+.chat{display:flex;flex-direction:column;gap:10px;max-height:460px;overflow-y:auto;padding:4px}
+.b{max-width:78%;padding:10px 14px;border-radius:14px;line-height:1.45}
+.b.u{align-self:flex-end;background:var(--steel);color:#fff;border-bottom-right-radius:4px}
+.b.a{align-self:flex-start;background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.sug{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+</style>
+<section class="view" id="v-axira">
+<div class="sh"><h1>Axira, tu asistente de mostrador</h1><span class="small">En este demo Axira usa respuestas preparadas sobre el inventario ficticio; no se conecta a un proveedor de IA</span></div>
+<div class="card">
+<div class="chat" id="chat" aria-live="polite"></div>
+<div class="sug" id="sug"></div>
+<form class="vin" id="chatF"><input id="chatIn" placeholder="Ej.: ¿Tienen pastillas para Corolla 2020?" aria-label="Mensaje para Axira"><button class="btn pri">Enviar</button></form>
+</div>
+</section>
+<style>
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.plan{display:flex;flex-direction:column;gap:10px}
+.plan.rec{border:2px solid var(--red)}
+.plan .p{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:46px;font-weight:700;line-height:1}
+.plan ul{margin:0;padding-inline-start:18px}.plan li{margin:3px 0}
+.soon{color:var(--mute)}
+@media(max-width:900px){.plans{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-planes">
+<div class="sh"><h1>Planes cada 30 días, 4 usuarios incluidos</h1><span class="small">IVU no incluido · sin contrato de permanencia</span></div>
+<div class="plans">
+<article class="card plan">
+<h2 style="font-size:28px">Essential</h2><div class="p">$29.95</div><span class="small">cada 30 días · 4 usuarios</span>
+<ul><li>CRM de clientes y prospectos</li><li>Inventario con importación Excel/CSV y lector de códigos</li><li>Búsqueda por VIN y por año, marca y modelo</li><li>Compatibilidad basada en evidencia</li><li>Cotizaciones digitales con enlace</li><li>POS con apertura y cierre de caja</li><li>Facturación, recibos e IVU configurable</li><li>Cuentas por cobrar, pagos parciales, notas de crédito</li><li>Axira Asiste</li><li>Soporte por chat y correo</li></ul>
+</article>
+<article class="card plan rec">
+<span class="chip c-red" style="align-self:start">Recomendado</span>
+<h2 style="font-size:28px">Professional</h2><div class="p">$95.95</div><span class="small">cada 30 días · 4 usuarios</span>
+<ul><li>Todo Essential</li><li>Garantías y devoluciones a suplidor</li><li>Cascos (core charges)</li><li>Órdenes de compra a suplidores</li><li>Listas de precios de suplidores</li><li>Límites de crédito y términos por cliente</li><li>Reportes de ventas e inventario</li><li class="soon">Próximamente: comisiones y conciliación</li></ul>
+</article>
+<article class="card plan">
+<h2 style="font-size:28px">Business</h2><div class="p">$215.95</div><span class="small">cada 30 días · 4 usuarios</span>
+<ul><li>Todo Professional</li><li>Varias sucursales y almacenes</li><li>Transferencias de inventario con envío y recibo</li><li>Caja por sucursal</li><li>Control centralizado de operaciones</li><li class="soon">Próximamente: portal B2B y precios por cliente</li></ul>
+</article>
+</div>
+<div class="card" style="margin-top:16px">
+<h2 style="font-size:26px">Módulos adicionales</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Módulo</th><th>Incluye</th><th class="num">Precio</th></tr></thead><tbody>
+<tr><td>Usuario adicional</td><td>Acceso individual con permisos</td><td class="num">$2.95 / 30 días</td></tr>
+<tr><td>WhatsApp empresarial</td><td>Bandeja en el CRM, 1,000 mensajes por ciclo</td><td class="num">$29.95 / 30 días</td></tr>
+<tr><td>Axira telefónica</td><td>Axira contesta llamadas, 500 minutos; minuto adicional $0.15</td><td class="num">$65.95 / 30 días</td></tr>
+<tr><td>WhatsApp + Axira telefónica</td><td>Ambos módulos</td><td class="num">$85.95 / 30 días</td></tr>
+<tr><td>Telefonía empresarial</td><td>2 usuarios telefónicos</td><td class="num">$24.95 / 30 días</td></tr>
+<tr><td>Smart Supply</td><td>300 búsquedas de suplidores por ciclo</td><td class="num">$9.99 / 30 días</td></tr>
+<tr><td>Configuración guiada</td><td>El sistema te lleva paso a paso</td><td class="num">Gratis</td></tr>
+<tr><td>Instalación asistida</td><td>Un técnico configura tus comunicaciones</td><td class="num">$99 una vez</td></tr>
+<tr><td>Catálogo profesional de piezas</td><td>Referencias originales y diagramas</td><td class="num">Próximamente</td></tr>
+</tbody></table></div>
+<p class="small">Precios en dólares, cada 30 días. El IVU aplicable se añade a la factura. Los servicios de terceros (Meta, operadoras) pueden tener condiciones propias.</p>
+</div>
+</section>
+</main>
+<style>
+.cta{background:var(--steel);color:#fff;padding:clamp(24px,4vw,44px) max(4vw,16px)}
+.cta .in{max-width:1240px;margin:0 auto;display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cta h2{font-size:clamp(26px,3vw,36px)}.cta p{margin:6px 0 0;color:#cfd5dc}
+.cta a.btn{display:inline-flex;align-items:center;text-decoration:none}
+</style>
+<section class="cta" aria-label="Solicitar demostración">
+<div class="in">
+<div><h2>¿Te gustaría verlo con tu inventario?</h2><p>Coordinamos una demostración en vivo, gratis y sin compromiso, en español.<br>Escríbenos a <b>contacto@axiomaisolutions.org</b> · <b>axiomaisolutions.org</b></p></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn pri" href="mailto:contacto@axiomaisolutions.org?subject=Demostraci%C3%B3n%20de%20Axira%20AutoParts%20360">Solicitar demostración</a><a class="btn" style="background:transparent;color:#fff;border-color:#59616b" href="https://axiomaisolutions.org">Visitar AxiomAI</a></div>
+</div>
+</section>
+<style>
+footer{border-top:1px solid var(--line);padding:22px max(4vw,16px);display:flex;justify-content:center}
+.pw{display:inline-flex;align-items:center;gap:10px;background:#0d1730;color:#dfe7ff;border-radius:99px;padding:6px 16px 6px 18px;text-decoration:none;font-weight:600;font-size:14px}
+.pw img{height:38px}
+</style>
+<footer><a class="pw" href="https://axiomaisolutions.org">Powered by <img src="/autoparts-demo/logo.webp" alt="AxiomAI Solutions"></a></footer>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>(c<0?'-':'')+'$'+(Math.abs(c)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ST=1050,MU=100; // puntos base: 10.5 % estatal, 1 % municipal
+const VEH=[
+{id:'cor20',y:2020,m:'Toyota',mo:'Corolla',e:'1.8 L 4 cil.',vin:'2T1BURHE0LC123456'},
+{id:'civ18',y:2018,m:'Honda',mo:'Civic',e:'2.0 L 4 cil.',vin:'2HGFC2F59JH123456'},
+{id:'sen19',y:2019,m:'Nissan',mo:'Sentra',e:'1.8 L 4 cil.'},
+{id:'ela21',y:2021,m:'Hyundai',mo:'Elantra',e:'2.0 L 4 cil.'},
+{id:'wra18',y:2018,m:'Jeep',mo:'Wrangler JL',e:'3.6 L V6',vin:'1C4HJXDG2JW123456'}];
+const P0=[
+['PD-1210','Pastillas de freno cerámicas delanteras','Bosch',4890,2200,14,6,4,{cor20:'ok',sen19:'ok'}],
+['BR-31420','Disco de freno ventilado delantero','ACDelco',6450,3100,6,3,2,{cor20:'ok',sen19:'rev'}],
+['CL-88215','Caliper delantero derecho','Cardone',11900,6400,0,5,2,{cor20:'ok'},1800],
+['FL-2201','Filtro de aceite','Denso',895,320,40,25,10,{cor20:'ok',civ18:'ok',sen19:'ok',ela21:'ok'}],
+['AF-5530','Filtro de aire de motor','Fram',1650,700,12,9,5,{cor20:'ok',ela21:'rev'}],
+['ALT-7310','Alternador remanufacturado 130 A','Denso',24900,15800,2,1,2,{civ18:'ok'},4500],
+['BAT-24F','Batería 24F 650 CCA','Interstate',16900,10500,5,4,3,{cor20:'ok',civ18:'ok',sen19:'ok',ela21:'ok'},1800],
+['SP-9001','Bujía iridio (unidad)','NGK',1290,520,48,30,16,{cor20:'ok',civ18:'ok',sen19:'ok',ela21:'ok'}],
+['TB-4410','Punta de eje exterior','Moog',5890,2900,3,1,2,{cor20:'rev',sen19:'ok'}],
+['WP-6620','Bomba de agua','Aisin',8990,4700,1,0,2,{civ18:'ok',ela21:'ok'}],
+['SH-2780','Amortiguadores delanteros (par)','Monroe',18900,11200,2,2,2,{wra18:'ok'}],
+['WB-1922','Plumillas 22 pulgadas','Bosch',1495,600,20,14,6,{cor20:'ok',civ18:'ok',ela21:'ok'}],
+['OIL-5W30','Aceite sintético 5W-30, 5 qt','Mobil 1',3299,2100,18,10,8,{cor20:'ok',civ18:'ok',sen19:'ok',ela21:'ok'},0,1],
+['RD-4420','Radiador de aluminio','Spectra',21500,13400,1,1,1,{wra18:'ok'}]];
+const CLI=['Cliente de mostrador','Taller Hermanos Ortiz (ficticio)','Ana Rivera (ficticia)','Flota Caribe Transport (ficticia)'];
+let S;
+const fresh=()=>({
+parts:P0.map(p=>({sku:p[0],d:p[1],b:p[2],price:p[3],cost:p[4],cg:p[5],po:p[6],min:p[7],fit:p[8],core:p[9]||0,ex:!!p[10]})),
+reg:{open:false,fondo:0,cash:0,card:0,ath:0,credit:0,tickets:0},
+cart:[],pay:'efectivo',cli:0,veh:null,
+inv:[
+{n:'F-000231',f:'2 dic',c:'Taller Hermanos Ortiz (ficticio)',t:'Factura',lines:[['PD-1210',2],['BR-31420',2]],paid:-1,st:'Pagada'},
+{n:'F-000232',f:'2 dic',c:'Flota Caribe Transport (ficticia)',t:'Factura',lines:[['BAT-24F',3]],paid:30000,st:'Parcial'},
+{n:'F-000233',f:'2 dic',c:'Cliente de mostrador',t:'Factura',lines:[['FL-2201',1],['OIL-5W30',1]],paid:-1,st:'Pagada'}],
+q:[{n:'C-00118',c:'Ana Rivera (ficticia)',v:'Toyota Corolla 2020',lines:[['CL-88215',1],['PD-1210',1]],st:'Enviada'}],
+seq:{f:234,c:119,nc:12,t:7},
+act:['9:05 a. m. · Se abrió la caja de Caguas con $150.00','9:22 a. m. · Axira identificó un Corolla 2020 por VIN y creó la cotización C-00118','10:10 a. m. · Factura F-000232 con pago parcial de $300.00'],
+trf:[{n:'T-00006',de:'Caguas',a:'Ponce',sku:'FL-2201',q:10,st:'Recibida'}],
+chat:[]
+});
+const part=sku=>S.parts.find(p=>p.sku===sku);
+const lineCalc=(lines)=>{let sub=0,tax=0,st=0,mu=0,core=0;for(const[sku,q,pr]of lines){const p=part(sku);const amt=(pr??p.price)*q;sub+=amt;core+=p.core*q;if(!p.ex){const s=Math.round(amt*ST/10000),m=Math.round(amt*MU/10000);st+=s;mu+=m}}return{sub,st,mu,core,tot:sub+st+mu+core}};
+/* navegación */
+const show=v=>{$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));render()};
+$$('.tab').forEach(t=>t.onclick=()=>show(t.dataset.v));
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
+$('#reset').onclick=()=>{S=fresh();boot();show('panel')};
+/* panel */
+function renderPanel(){
+const ventas=S.reg.cash+S.reg.card+S.reg.ath+S.reg.credit;
+const cxc=S.inv.filter(i=>i.t==='Factura').reduce((a,i)=>{const t=lineCalc(i.lines).tot;const p=i.paid<0?t:i.paid;return a+Math.max(0,t-p-(i.credited||0))},0);
+const bajos=S.parts.filter(p=>p.cg+p.po<p.min*2||p.cg<p.min);
+$('#kpis').innerHTML=[['Ventas en esta caja',money(ventas)],['Cotizaciones abiertas',S.q.filter(q=>q.st!=='Facturada').length],['Por cobrar',money(cxc)],['Piezas bajo el mínimo',bajos.length]].map(k=>`<div class="card kpi"><div class="small">${k[0]}</div><div class="v num" style="text-align:left">${k[1]}</div></div>`).join('');
+$('#actividad').innerHTML=S.act.slice().reverse().map(a=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);color:var(--ink)">${esc(a)}</div>`).join('');
+$('#bajos').innerHTML=bajos.slice(0,6).map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(p.d)} <span class="small">${p.sku}</span></span><span class="chip c-warn">Caguas ${p.cg} · Ponce ${p.po}</span></div>`).join('')||'<p class="small">Todo el inventario está sobre el mínimo.</p>';
+}
+/* buscar */
+const fillSel=(el,opts,ph)=>{el.innerHTML=`<option value="">${ph}</option>`+opts.map(o=>`<option>${esc(o)}</option>`).join('')};
+function syncSel(){
+const y=$('#sY').value,m=$('#sM').value,mo=$('#sMo').value;
+const f=VEH.filter(v=>(!y||v.y==y)&&(!m||v.m===m)&&(!mo||v.mo===mo));
+const keep=(el,arr,ph)=>{const cur=el.value;fillSel(el,[...new Set(arr)],ph);if(arr.map(String).includes(cur))el.value=cur};
+keep($('#sM'),VEH.filter(v=>!y||v.y==y).map(v=>v.m),'Marca');
+keep($('#sMo'),f.map(v=>v.mo),'Modelo');keep($('#sE'),f.map(v=>v.e),'Motor');
+}
+function pickVeh(v,src){S.veh=v;$('#sY').value=v.y;syncSel();$('#sM').value=v.m;syncSel();$('#sMo').value=v.mo;syncSel();$('#sE').value=v.e;
+$('#vehBox').innerHTML=`<div class="veh"><b>${v.y} ${esc(v.m)} ${esc(v.mo)}</b> · ${esc(v.e)} <span class="chip c-blue">${src}</span></div>`;renderResults()}
+function renderResults(){
+const v=S.veh,q=$('#sQ').value.trim().toLowerCase();const tb=$('#resTable tbody');
+if(!v){tb.innerHTML='';$('#resNote').textContent='Elige un vehículo para ver las piezas compatibles.';return}
+const rows=S.parts.filter(p=>p.fit[v.id]&&(!q||(p.d+' '+p.b+' '+p.sku).toLowerCase().includes(q)));
+tb.innerHTML=rows.map(p=>`<tr><td>${esc(p.d)}<div class="small">${esc(p.b)}</div></td><td>${p.sku}</td><td>${p.fit[v.id]==='ok'?'<span class="chip c-ok">Confirmada con evidencia</span>':'<span class="chip c-warn">Verificar lado o fecha</span>'}</td><td class="num">${p.cg}</td><td class="num">${p.po}</td><td class="num">${money(p.price)}${p.core?`<div class="small">+ casco ${money(p.core)}</div>`:''}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-add="${p.sku}">A la venta</button><button class="btn" data-quote="${p.sku}">Cotizar</button></div></td></tr>`).join('');
+$('#resNote').textContent=rows.length?`${rows.length} piezas compatibles en el inventario. “Verificar” significa que falta evidencia y el vendedor debe confirmar antes de vender.`:'No hay piezas en inventario para esa búsqueda. Smart Supply puede buscarla con tus suplidores.';
+}
+$('#vinBtn').onclick=()=>{const vin=$('#vinIn').value.trim().toUpperCase();const v=VEH.find(x=>x.vin===vin);
+if(vin.length!==17){$('#vehBox').innerHTML='<div class="veh">El VIN debe tener 17 caracteres.</div>';return}
+if(!v){$('#vehBox').innerHTML='<div class="veh">Este VIN no está en el demo. Usa un VIN de ejemplo o busca por año, marca y modelo.</div>';return}
+pickVeh(v,'Identificado por VIN')};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vin]');if(b){$('#vinIn').value=b.dataset.vin;$('#vinBtn').click()}});
+['#sY','#sM','#sMo','#sE'].forEach(id=>$(id).onchange=()=>{syncSel();const f=VEH.filter(v=>v.y==$('#sY').value&&v.m===$('#sM').value&&v.mo===$('#sMo').value);if(f.length===1)pickVeh(f[0],'Selección manual');else{S.veh=null;$('#vehBox').innerHTML='';renderResults()}});
+$('#sBtn').onclick=renderResults;$('#sQ').oninput=renderResults;
+/* carrito y POS */
+function addCart(sku,from){const p=part(sku);if(!p)return false;const c=S.cart.find(x=>x[0]===sku);if(c)c[1]++;else S.cart.push([sku,1]);if(from)flash(`${p.d} añadida a la venta.`,'c-ok');return true}
+function flash(t,cls){const el=$('#posMsg');if(el)el.innerHTML=`<div class="msg chip ${cls}" style="display:block;white-space:normal">${esc(t)}</div>`}
+document.addEventListener('click',e=>{
+const a=e.target.closest('[data-add]');if(a){addCart(a.dataset.add,true);show('pos')}
+const q=e.target.closest('[data-quote]');if(q){newQuote([[q.dataset.quote,1]]);show('cotiz')}
+});
+$('#scanBtn').onclick=()=>{const v=$('#scanIn').value.trim().toUpperCase();if(!v)return;if(addCart(v)){$('#scanIn').value='';$('#scanHint').textContent=`Añadida: ${part(v).d}`}else $('#scanHint').textContent=`No se encontró ${v} en el inventario.`;renderPOS()};
+$('#scanIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#scanBtn').click()}};
+const PAYS=[['efectivo','Efectivo'],['tarjeta','Tarjeta'],['ath','ATH Móvil'],['credito','A crédito']];
+function renderPOS(){
+const r=S.reg;
+$('#regState').textContent=r.open?`Caja abierta · Caguas · ${r.tickets} ${r.tickets===1?'venta':'ventas'}`:'Caja cerrada';
+$('#regBar').innerHTML=r.open?`<span class="chip c-ok">Caja 1 · Caguas abierta</span><span class="small">Fondo ${money(r.fondo)} · Efectivo esperado ${money(r.fondo+r.cash)}</span><span style="margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="contado" inputmode="decimal" placeholder="Efectivo contado" style="width:170px"><button class="btn sec" id="cerrar">Cerrar caja</button></span><div id="arqueo" style="width:100%"></div>`
+:`<span class="chip c-red">Caja cerrada</span><span class="small">Abre la caja para vender</span><span style="margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap"><input id="fondo" inputmode="decimal" value="150.00" style="width:130px" aria-label="Fondo inicial"><button class="btn pri" id="abrir">Abrir caja</button></span><div id="arqueo" style="width:100%"></div>`;
+if(r.open)$('#cerrar').onclick=closeReg;else $('#abrir').onclick=()=>{r.open=true;r.fondo=Math.round(parseFloat($('#fondo').value||'0')*100);Object.assign(r,{cash:0,card:0,ath:0,credit:0,tickets:0});S.act.push(`${now()} · Se abrió la caja de Caguas con ${money(r.fondo)}`);renderPOS()};
+$('#cart tbody').innerHTML=S.cart.map(([sku,q],i)=>{const p=part(sku);return`<tr><td>${esc(p.d)}<div class="small">${sku}${p.core?' · casco '+money(p.core):''}</div></td><td class="num"><span style="display:inline-flex;gap:4px;align-items:center"><button class="btn" style="min-height:36px;padding:0 10px" data-dq="${i}" aria-label="Menos">−</button>${q}<button class="btn" style="min-height:36px;padding:0 10px" data-iq="${i}" aria-label="Más">+</button></span></td><td class="num">${money(p.price)}</td><td>${p.ex?'<span class="chip c-blue">Exento</span>':'11.5 %'}</td><td class="num">${money(p.price*q)}</td><td><button class="btn" data-rm="${i}" aria-label="Quitar">Quitar</button></td></tr>`}).join('')||'<tr><td colspan="6" class="small">La venta está vacía. Escanea una pieza o añádela desde “Buscar pieza”.</td></tr>';
+const t=lineCalc(S.cart);
+$('#tot').innerHTML=`<div><span>Subtotal</span><span>${money(t.sub)}</span></div>${t.core?`<div><span>Cascos (reembolsables)</span><span>${money(t.core)}</span></div>`:''}<div><span>IVU estatal 10.5 %</span><span>${money(t.st)}</span></div><div><span>IVU municipal 1 %</span><span>${money(t.mu)}</span></div><div class="big"><span>Total</span><span>${money(t.tot)}</span></div>`;
+$('#payBtns').innerHTML=PAYS.map(([k,l])=>`<button class="btn" data-pay="${k}" aria-pressed="${S.pay===k}">${l}</button>`).join('');
+fillSel($('#posCli'),CLI,'Cliente');$('#posCli').value=CLI[S.cli];
+$('#cobrar').disabled=!r.open||!S.cart.length;
+$('#tender').disabled=S.pay==='credito';
+}
+document.addEventListener('click',e=>{
+const d=e.target.closest('[data-dq],[data-iq],[data-rm],[data-pay]');if(!d)return;
+if(d.dataset.pay){S.pay=d.dataset.pay;renderPOS();return}
+const i=+(d.dataset.dq??d.dataset.iq??d.dataset.rm);
+if(d.dataset.iq!==undefined)S.cart[i][1]++;else if(d.dataset.dq!==undefined){S.cart[i][1]--;if(!S.cart[i][1])S.cart.splice(i,1)}else S.cart.splice(i,1);renderPOS()});
+$('#posCli').onchange=e=>S.cli=CLI.indexOf(e.target.value);
+const now=()=>new Date().toLocaleTimeString('es-PR',{hour:'numeric',minute:'2-digit'});
+$('#cobrar').onclick=()=>{
+const r=S.reg,t=lineCalc(S.cart);let paid=t.tot,change=0;
+const ten=Math.round(parseFloat($('#tender').value||'0')*100);
+if(S.pay==='efectivo'){if(!ten){flash('Escribe el monto recibido en efectivo. Si es menor que el total, queda como pago parcial.','c-warn');return}paid=Math.min(ten,t.tot);change=Math.max(0,ten-t.tot);r.cash+=paid}
+else if(S.pay==='credito'){paid=0;r.credit+=t.tot;if(S.cli===0){flash('Para vender a crédito elige un cliente con cuenta.','c-warn');return}}
+else{if(ten&&ten<t.tot)paid=ten;r[S.pay==='tarjeta'?'card':'ath']+=paid}
+const n='F-'+String(S.seq.f++).padStart(6,'0');const cli=CLI[S.cli];
+S.inv.push({n,f:'Hoy',c:cli,t:'Factura',lines:S.cart.map(x=>[...x]),paid:paid>=t.tot?-1:paid,st:paid>=t.tot?'Pagada':paid>0?'Parcial':'Pendiente'});
+for(const[sku,q]of S.cart){const p=part(sku);p.cg=Math.max(0,p.cg-q)}
+r.tickets++;S.act.push(`${now()} · Venta ${n} por ${money(t.tot)} (${PAYS.find(p=>p[0]===S.pay)[1]})`);
+const lines=S.cart.map(([sku,q])=>{const p=part(sku);return`${q} x ${p.d.slice(0,22).padEnd(22)} ${money(p.price*q).padStart(9)}`}).join('\n');
+$('#rcpt').innerHTML=`<div class="receipt">AUTOPIEZAS LA CENTRAL (ficticio)\nCaguas, Puerto Rico\nRecibo ${n} · ${new Date().toLocaleDateString('es-PR')}\n${'-'.repeat(36)}\n${esc(lines)}\n${'-'.repeat(36)}\nSubtotal          ${money(t.sub).padStart(12)}\n${t.core?`Cascos            ${money(t.core).padStart(12)}\n`:''}IVU estatal       ${money(t.st).padStart(12)}\nIVU municipal     ${money(t.mu).padStart(12)}\nTOTAL             ${money(t.tot).padStart(12)}\n${S.pay==='efectivo'?`Recibido          ${money(ten).padStart(12)}\n`:''}Pagado            ${money(paid).padStart(12)}\n${change?`Cambio            ${money(change).padStart(12)}\n`:''}${paid<t.tot?`Balance pendiente ${money(t.tot-paid).padStart(12)}\n`:''}\nGracias por su compra\nPowered by AxiomAI</div><p class="small">En el sistema el recibo se imprime o se envía por correo y WhatsApp.</p>`;
+flash(change?`Venta registrada. Entrega ${money(change)} de cambio.`:paid<t.tot?`Venta registrada con balance pendiente de ${money(t.tot-paid)} en cuentas por cobrar.`:'Venta registrada y facturada.','c-ok');
+S.cart=[];$('#tender').value='';renderPOS();
+};
+function closeReg(){const r=S.reg;const cont=$('#contado').value;if(cont===''){$('#arqueo').innerHTML='<p class="small">Escribe el efectivo contado para cerrar.</p>';return}
+const counted=Math.round(parseFloat(cont)*100),exp=r.fondo+r.cash,diff=counted-exp;
+const html=`<div class="card" style="margin-top:12px;background:var(--panel2)"><h3 style="font-size:22px">Cierre de caja · Caguas</h3><table><tbody><tr><td>Fondo inicial</td><td class="num">${money(r.fondo)}</td></tr><tr><td>Ventas en efectivo</td><td class="num">${money(r.cash)}</td></tr><tr><td>Tarjeta</td><td class="num">${money(r.card)}</td></tr><tr><td>ATH Móvil</td><td class="num">${money(r.ath)}</td></tr><tr><td>A crédito</td><td class="num">${money(r.credit)}</td></tr><tr><td><b>Efectivo esperado</b></td><td class="num"><b>${money(exp)}</b></td></tr><tr><td>Efectivo contado</td><td class="num">${money(counted)}</td></tr><tr><td><b>Diferencia</b></td><td class="num"><b style="color:${diff?'var(--red)':'var(--ok)'}">${money(diff)}</b></td></tr></tbody></table></div>`;
+S.act.push(`${now()} · Cierre de caja: esperado ${money(exp)}, contado ${money(counted)}`);r.open=false;renderPOS();$('#arqueo').innerHTML=html}
+/* facturas */
+function invTotals(i){const t=lineCalc(i.lines);const sign=i.t==='Nota de crédito'?-1:1;return{...t,tot:t.tot*sign,paid:i.paid<0?t.tot*sign:i.paid}}
+function renderInv(){
+$('#invTable tbody').innerHTML=S.inv.slice().reverse().map(i=>{const t=invTotals(i);const cls=i.st==='Pagada'?'c-ok':i.st==='Parcial'?'c-warn':i.st==='Acreditada'||i.t==='Nota de crédito'?'c-blue':'c-red';
+return`<tr><td>${i.n}</td><td>${esc(i.f)}</td><td>${esc(i.c)}</td><td>${i.t}</td><td class="num">${money(t.tot)}</td><td class="num">${money(t.paid)}</td><td><span class="chip ${cls}">${i.st}</span></td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-view="${i.n}">Ver</button>${i.t==='Factura'&&i.st!=='Pagada'&&i.st!=='Acreditada'?`<button class="btn" data-abono="${i.n}">Abonar $50</button>`:''}${i.t==='Factura'&&i.st!=='Acreditada'?`<button class="btn" data-nc="${i.n}">Nota de crédito</button>`:''}</div></td></tr>`}).join('');
+}
+function viewInv(n){const i=S.inv.find(x=>x.n===n);const t=invTotals(i);const sg=i.t==='Nota de crédito'?-1:1;
+$('#invDoc').innerHTML=`<div class="doc"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3>${i.t} ${i.n}</h3><div style="font-size:14px">Autopiezas La Central (negocio ficticio) · Caguas, PR</div></div><div style="text-align:right;font-size:14px">Fecha: ${esc(i.f)}<br>Estado: ${i.st}</div></div>
+<div class="meta"><div><b>Cliente</b><br>${esc(i.c)}</div><div><b>Condiciones</b><br>${i.c.includes('Flota')?'Crédito 30 días':'Contado'}</div>${i.ref?`<div><b>Aplica a</b><br>${i.ref}</div>`:''}</div>
+<div class="scroll"><table><thead><tr><th>Número</th><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Importe</th></tr></thead><tbody>${i.lines.map(([s,q])=>{const p=part(s);return`<tr><td>${s}</td><td>${esc(p.d)}${p.ex?' (exento)':''}</td><td class="num">${q}</td><td class="num">${money(p.price*sg)}</td><td class="num">${money(p.price*q*sg)}</td></tr>`}).join('')}</tbody></table></div>
+<table style="max-width:340px;margin-left:auto;margin-top:10px"><tbody><tr><td>Subtotal</td><td class="num">${money(t.sub*sg)}</td></tr>${t.core?`<tr><td>Cascos</td><td class="num">${money(t.core*sg)}</td></tr>`:''}<tr><td>IVU estatal 10.5 %</td><td class="num">${money(t.st*sg)}</td></tr><tr><td>IVU municipal 1 %</td><td class="num">${money(t.mu*sg)}</td></tr><tr><td><b>Total</b></td><td class="num"><b>${money(t.tot)}</b></td></tr><tr><td>Pagado</td><td class="num">${money(t.paid)}</td></tr><tr><td>Balance</td><td class="num">${money(sg>0?Math.max(0,t.tot-t.paid-(i.credited||0)):0)}</td></tr></tbody></table>
+<p style="font-size:13px;color:#555;margin-top:14px">En el sistema este documento se descarga en PDF o se envía por correo y WhatsApp. Powered by AxiomAI.</p></div>`;
+$('#invDoc').scrollIntoView({behavior:'smooth',block:'start'})}
+document.addEventListener('click',e=>{
+const v=e.target.closest('[data-view]');if(v)viewInv(v.dataset.view);
+const a=e.target.closest('[data-abono]');if(a){const i=S.inv.find(x=>x.n===a.dataset.abono);const t=lineCalc(i.lines).tot;i.paid=Math.min(t,(i.paid<0?t:i.paid)+5000);if(i.paid>=t){i.paid=-1;i.st='Pagada'}else i.st='Parcial';S.act.push(`${now()} · Abono de $50.00 a ${i.n}`);renderInv();viewInv(i.n)}
+const c=e.target.closest('[data-nc]');if(c){const i=S.inv.find(x=>x.n===c.dataset.nc);const n='NC-'+String(S.seq.nc++).padStart(5,'0');const t=lineCalc(i.lines).tot;
+S.inv.push({n,f:'Hoy',c:i.c,t:'Nota de crédito',lines:i.lines.map(x=>[...x]),paid:-1,st:'Aplicada',ref:i.n});i.st='Acreditada';i.credited=t;
+for(const[sku,q]of i.lines)part(sku).cg+=q;S.act.push(`${now()} · Nota de crédito ${n} aplicada a ${i.n}; las piezas volvieron al inventario`);renderInv();viewInv(n)}
+});
+/* cotizaciones */
+function newQuote(lines){const n='C-'+String(S.seq.c++).padStart(5,'0');const v=S.veh?`${S.veh.m} ${S.veh.mo} ${S.veh.y}`:'Sin vehículo';S.q.push({n,c:'Cliente de mostrador',v,lines,st:'Borrador'});S.act.push(`${now()} · Cotización ${n} creada`);return n}
+function renderQ(){
+$('#qTable tbody').innerHTML=S.q.slice().reverse().map(q=>`<tr><td>${q.n}</td><td>${esc(q.c)}</td><td>${esc(q.v)}</td><td class="num">${money(lineCalc(q.lines).tot)}</td><td><span class="chip ${q.st==='Facturada'?'c-ok':q.st==='Enviada'?'c-blue':'c-warn'}">${q.st}</span></td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-qv="${q.n}">Ver</button>${q.st!=='Facturada'?`<button class="btn" data-qs="${q.n}">Enviar enlace</button><button class="btn pri" data-qf="${q.n}">Pasar a caja</button>`:''}</div></td></tr>`).join('');
+}
+function viewQ(n){const q=S.q.find(x=>x.n===n);const t=lineCalc(q.lines);
+$('#qDoc').innerHTML=`<div class="doc"><h3>Cotización ${q.n}</h3><div class="meta"><div><b>Cliente</b><br>${esc(q.c)}</div><div><b>Vehículo</b><br>${esc(q.v)}</div><div><b>Vigencia</b><br>7 días</div></div><table><thead><tr><th>Pieza</th><th class="num">Cant.</th><th class="num">Importe</th></tr></thead><tbody>${q.lines.map(([s,c])=>`<tr><td>${esc(part(s).d)} · ${s}</td><td class="num">${c}</td><td class="num">${money(part(s).price*c)}</td></tr>`).join('')}</tbody></table><p style="text-align:right;font-size:18px"><b>Total con IVU ${money(t.tot)}</b></p>${q.link?`<p style="font-size:14px">Enlace para el cliente (ejemplo): <code>${q.link}</code></p>`:''}</div>`}
+document.addEventListener('click',e=>{
+const v=e.target.closest('[data-qv]');if(v)viewQ(v.dataset.qv);
+const s=e.target.closest('[data-qs]');if(s){const q=S.q.find(x=>x.n===s.dataset.qs);q.st='Enviada';q.link='https://tu-tienda.axira360.app/cotizacion/'+q.n.toLowerCase();S.act.push(`${now()} · Enlace de ${q.n} listo para enviar por WhatsApp`);renderQ();viewQ(q.n)}
+const f=e.target.closest('[data-qf]');if(f){const q=S.q.find(x=>x.n===f.dataset.qf);q.st='Facturada';for(const[sku,c]of q.lines)for(let k=0;k<c;k++)addCart(sku);show('pos');flash(`Cotización ${q.n} cargada en la caja.`,'c-ok')}
+});
+/* inventario */
+function renderInvList(){
+const q=$('#invQ').value.trim().toLowerCase(),f=$('#invF').value;
+const rows=S.parts.filter(p=>(!q||(p.d+' '+p.b+' '+p.sku).toLowerCase().includes(q))&&(!f||p.cg<p.min||p.po<p.min));
+$('#invList tbody').innerHTML=rows.map(p=>`<tr><td>${p.sku}</td><td>${esc(p.d)}</td><td>${esc(p.b)}</td><td class="num" style="${p.cg<p.min?'color:var(--red);font-weight:700':''}">${p.cg}</td><td class="num" style="${p.po<p.min?'color:var(--red);font-weight:700':''}">${p.po}</td><td class="num">${p.min}</td><td class="num">${money(p.cost)}</td><td class="num">${money(p.price)}</td><td>${p.po>p.min&&p.cg<p.min?`<button class="btn" data-trf="${p.sku}">Traer de Ponce</button>`:''}</td></tr>`).join('');
+$('#trf').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Número</th><th>Pieza</th><th>De</th><th>A</th><th class="num">Cant.</th><th>Estado</th></tr></thead><tbody>${S.trf.slice().reverse().map(t=>`<tr><td>${t.n}</td><td>${t.sku}</td><td>${t.de}</td><td>${t.a}</td><td class="num">${t.q}</td><td><span class="chip ${t.st==='Recibida'?'c-ok':'c-warn'}">${t.st}</span>${t.st==='En camino'?` <button class="btn" data-rcv="${t.n}">Recibir</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+$('#invQ').oninput=renderInvList;$('#invF').onchange=renderInvList;
+document.addEventListener('click',e=>{
+const t=e.target.closest('[data-trf]');if(t){const p=part(t.dataset.trf);const q=Math.max(1,Math.min(p.po-p.min,p.min-p.cg));p.po-=q;S.trf.push({n:'T-'+String(S.seq.t++).padStart(5,'0'),de:'Ponce',a:'Caguas',sku:p.sku,q,st:'En camino'});S.act.push(`${now()} · Transferencia de ${q} ${p.sku} de Ponce a Caguas`);renderInvList()}
+const r=e.target.closest('[data-rcv]');if(r){const x=S.trf.find(y=>y.n===r.dataset.rcv);x.st='Recibida';part(x.sku).cg+=x.q;renderInvList()}
+});
+/* Axira */
+const SUG=['¿Tienen pastillas de freno para Corolla 2020?','Necesito un alternador para Civic 2018','¿Qué batería le sirve a un Elantra 2021?','No sé el número de pieza de la punta de eje'];
+function axira(txt){
+const t=txt.toLowerCase();const v=VEH.find(x=>t.includes(x.mo.toLowerCase().split(' ')[0])&&(t.includes(String(x.y))||!/\b(19|20)\d\d\b/.test(t)));
+const kw=[['pastilla','PD-1210'],['freno','PD-1210'],['disco','BR-31420'],['caliper','CL-88215'],['alternador','ALT-7310'],['bater','BAT-24F'],['filtro de aire','AF-5530'],['filtro','FL-2201'],['buj','SP-9001'],['punta de eje','TB-4410'],['bomba','WP-6620'],['amortigu','SH-2780'],['radiador','RD-4420'],['aceite','OIL-5W30'],['plumilla','WB-1922']].find(k=>t.includes(k[0]));
+if(kw&&!v)return{t:`Puedo ayudarte con ${part(kw[1]).d.toLowerCase()}. ¿Para qué vehículo es? Dime año, marca y modelo, o envíame el VIN para confirmar compatibilidad.`};
+if(!kw&&v)return{t:`Tengo identificado un ${v.m} ${v.mo} ${v.y} ${v.e}. ¿Qué pieza necesitas?`};
+if(!kw)return{t:'Hola, soy Axira. Dime la pieza y el vehículo (año, marca y modelo) o el VIN, y reviso el inventario de las dos sucursales.'};
+const p=part(kw[1]),f=p.fit[v.id];
+if(!f)return{t:`No tengo ${p.d.toLowerCase()} compatible con ${v.m} ${v.mo} ${v.y} en inventario. Puedo dejar el caso para que un vendedor lo busque con los suplidores. No voy a inventar un número de pieza.`};
+if(f==='rev')return{t:`Tengo ${p.d.toLowerCase()} (${p.sku}) que podría servir para ${v.m} ${v.mo} ${v.y}, pero falta confirmar ${p.sku.startsWith('TB')?'el lado y la fecha de fabricación':'un dato del vehículo'}. ¿Me envías el VIN?`,q:[[p.sku,1]],v};
+const st=p.cg+p.po;return{t:`Sí. ${p.d} ${p.b} (${p.sku}) es compatible con ${v.m} ${v.mo} ${v.y} según la evidencia registrada. Hay ${p.cg} en Caguas y ${p.po} en Ponce. Precio ${money(p.price)} + IVU${p.core?` y casco de ${money(p.core)}`:''}.${st?' ¿Te preparo la cotización?':' Está agotada; puedo pedirla al suplidor.'}`,q:st?[[p.sku,1]]:null,v};
+}
+function renderChat(){
+$('#chat').innerHTML=S.chat.map(m=>`<div class="b ${m.who}">${esc(m.t)}${m.q?`<div style="margin-top:8px"><button class="btn pri" data-axq="${S.chat.indexOf(m)}">Crear cotización</button></div>`:''}</div>`).join('');
+$('#sug').innerHTML=SUG.map(s=>`<button class="btn" data-sug="${esc(s)}">${esc(s)}</button>`).join('');
+$('#chat').scrollTop=1e6}
+function ask(txt){S.chat.push({who:'u',t:txt});const r=axira(txt);S.chat.push({who:'a',t:r.t,q:r.q,v:r.v});renderChat()}
+$('#chatF').onsubmit=e=>{e.preventDefault();const v=$('#chatIn').value.trim();if(v){ask(v);$('#chatIn').value=''}};
+document.addEventListener('click',e=>{
+const s=e.target.closest('[data-sug]');if(s)ask(s.dataset.sug);
+const q=e.target.closest('[data-axq]');if(q){const m=S.chat[+q.dataset.axq];S.veh=m.v;const n=newQuote(m.q);m.q=null;S.chat.push({who:'a',t:`Listo, creé la cotización ${n}. La puedes enviar por enlace o pasarla a la caja.`});renderChat()}
+});
+function render(){renderPanel();renderPOS();renderInv();renderQ();renderInvList();renderResults();renderChat()}
+function boot(){fillSel($('#sY'),[...new Set(VEH.map(v=>v.y))].sort(),'Año');syncSel();$('#vehBox').innerHTML='';$('#rcpt').innerHTML='';$('#invDoc').innerHTML='';$('#qDoc').innerHTML='';$('#posMsg').innerHTML='';
+S.chat=[{who:'a',t:'Hola, soy Axira. Pregúntame por una pieza y un vehículo, y reviso el inventario de Caguas y Ponce.'}]}
+S=fresh();boot();show('panel');
+}
+</script>
+</body>
+</html>
