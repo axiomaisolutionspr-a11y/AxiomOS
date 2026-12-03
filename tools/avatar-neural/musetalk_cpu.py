@@ -250,6 +250,7 @@ def main():
             x = tiny.decode(pred).sample.clamp(-1, 1)
             faces = ((x + 1) * 127.5).permute(0, 2, 3, 1).numpy().astype(np.uint8)[..., ::-1]
         for j_, (k, face) in enumerate(zip(idx, faces)):
+            M_ = None
             x1, y1, x2, y2 = boxes[k]
 
             fw, fh = x2 - x1, y2 - y1
@@ -325,7 +326,19 @@ def main():
                     g = g + detail * 0.9 * skin
             else:
                 g = g + detail * (0.25 + 0.65 * skin)
-            comp = np.clip(o * (1 - m) + g * m, 0, 255).astype(np.uint8)
+            comp = o * (1 - m) + g * m
+            # listening / long pauses: the REAL closed-mouth frame (aligned to this pose) over the whole lower face,
+            # so the source's lowered jaw cannot show as a double chin at the mask edge
+            wk = float(wsil[s + j_]) if s + j_ < len(wsil) else 0.0
+            if wk > 0.01 and a.blend == "v3" and M_ is not None:
+                big = np.zeros(o.shape[:2], np.float32)
+                jaw = np.array([P[i] for i in JAW], np.float32)
+                cx_, cy_ = jaw.mean(0); jaw = (jaw - [cx_, cy_]) * [1.06, 1.12] + [cx_, cy_]  # a bit beyond the jaw line
+                cv2.fillPoly(big, [np.r_[jaw, np.array([P[i] for i in UNDER_NOSE], np.float32)].astype(np.int32)], 1.0)
+                big = cv2.GaussianBlur(big, (0, 0), fw * 0.05)[..., None]
+                rr = rf + (cv2.GaussianBlur(o, (0, 0), sL) - cv2.GaussianBlur(rf, (0, 0), sL)) * 0.7  # same light as now
+                comp = comp * (1 - big * wk) + rr * (big * wk)
+            comp = np.clip(comp, 0, 255).astype(np.uint8)
             if retouch:
                 fx = min(P[CHEEK_L][0], P[CHEEK_R][0]); fs = abs(P[CHEEK_R][0] - P[CHEEK_L][0])
                 comp = retouch(comp, fx, P[10][1], fs, lines=a.retouch, smooth=0.5 * a.retouch)

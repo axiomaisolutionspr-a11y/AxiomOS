@@ -85,3 +85,4 @@ Notas completas con fecha de consulta: `research_notes/Sincronía labial y rostr
 - El tono dentro de la zona de la boca se toma del cuadro de referencia cerrado (quitaba un anillo pálido alrededor de la boca al escuchar).
 - Axira: de sus 142 cuadros **ninguno** tiene la boca cerrada y relajada a la vez; con su material actual (480×576, 5.6 s) no se puede llegar más lejos.
 - Pendiente: el alineador no encontró las p/b/m en una pista con 6 s de silencio en medio (diálogo); hay que alinear cada turno por separado.
+- **Escuchando** (silencios largos, p. ej. mientras habla el otro avatar): sobre toda la mitad baja de la cara se pone el **cuadro real con la boca cerrada** alineado a la pose actual (con la luz del momento), en vez de la boca generada; así no aparece el doble mentón del video fuente que estaba hablando. Probado en el diálogo Rolando–Axira.
