@@ -34,6 +34,13 @@ export async function GET(request: Request) {
     const mdr = await get(`/detail_records?filter[record_type]=messaging&filter[date_range]=today&page[size]=40&sort=-created_at`) as { http: number; body: { data?: Array<Record<string, unknown>>; errors?: unknown } | null };
     const tail = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-4);
     out.mdr = { http: mdr.http, errors: mdr.body?.errors, rows: (mdr.body?.data ?? []).map((r) => ({ at: r.created_at ?? r.sent_at, dir: r.direction, type: r.message_type ?? r.type, from: tail(r.from ?? r.cld), to: tail(r.to ?? r.cli), status: r.status, profile: r.profile_name ?? r.messaging_profile_id, err: r.errors ?? r.error_code })) };
+    const firstIn = (mdr.body?.data ?? []).find((r) => r.direction === "inbound" && String(r.profile_name ?? "").startsWith("Autopilot"));
+    if (firstIn) {
+      const safe = Object.fromEntries(Object.entries(firstIn).filter(([k]) => !/secret|token|key/i.test(k)).map(([k, v]) => [k, typeof v === "string" && /^\+?\d{10,}$/.test(v) ? "***" + v.slice(-4) : v]));
+      out.firstInbound = safe;
+      const mid = (firstIn.message_id ?? firstIn.id) as string | undefined;
+      if (mid) { const m = await get(`/messages/${mid}`) as { http: number; body: { data?: Record<string, unknown> } | null }; const d = m.body?.data ?? {}; out.inboundMessage = { http: m.http, webhook_url: d.webhook_url, webhook_failover_url: d.webhook_failover_url, type: d.type, direction: d.direction, received_at: d.received_at, errors: d.errors, keys: Object.keys(d) }; }
+    }
     out.wabaSettings = await get(`/whatsapp/business_accounts/c409b85c-dfda-48cc-8077-d6d35690d802/settings`);
   } catch (e) { out.numberError = e instanceof Error ? e.message : "unknown"; }
 
