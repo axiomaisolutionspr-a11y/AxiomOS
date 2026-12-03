@@ -48,3 +48,18 @@ python3 tools/avatar-qa/fix_av_offset.py b.mp4 final.mp4 --text "…"
 python3 tools/avatar-qa/audit.py final.mp4 --gate --ref-json auditoria_de_la_fuente.json
 ```
 Nota: LivePortrait reduce la fuente a 1280 px de alto (`source_max_dim`); el cuerpo sale en 720×1280.
+
+## Axira v5 (3-dic-2026, cuarto ciclo) — compuerta 8/9, cuerpo tan largo como la voz
+```bash
+# 1) su movimiento ya extraído: assets/characters/axira/movimiento_v4.pkl (132 cuadros del cuerpo v4)
+python3 tools/avatar-portrait/extend_motion.py assets/characters/axira/movimiento_v4.pkl mov.pkl \
+        --audio voz.wav --text "…" --plan-out plan.json            # --blink-depth 16 --brow 0.009 --seed 7
+python3 tools/avatar-portrait/liveportrait_cpu.py --source assets/characters/axira/frontal_fuente_v4.jpg \
+        --driving mov.pkl --out cuerpo.mp4                          # ≈ 8.8 s/cuadro en 2 núcleos
+# 2) boca, conducta (sin parpadeos extra: ya vienen en el cuerpo), sincronía, control
+python3 tools/avatar-neural/musetalk_cpu.py --video cuerpo.mp4 --audio voz.wav --out m.mp4 --retouch 0 --text "…"
+python3 tools/avatar-behavior/behavior.py --video m.mp4 --out b.mp4 --head 0.3 --blinks 0
+python3 tools/avatar-qa/fix_av_offset.py b.mp4 final.mp4 --text "…"
+python3 tools/avatar-qa/audit.py final.mp4 --gate --ref-json docs/avatar-engine/evidence/auditoria_axira_real_video_nuevo.json
+```
+En la plataforma: `AXIOM_LONG_BODY=1 node tools/video-engine/render-video.mjs …` (Axira tiene `neural.longBody`).

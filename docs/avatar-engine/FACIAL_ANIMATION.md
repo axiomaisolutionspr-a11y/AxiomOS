@@ -12,6 +12,13 @@
 - Medido: 0 → 12.8 parpadeos/min (Rolando real: 5.9–13.5).
 - Si la biblioteca no tiene parpadeos (Axira hoy) **no se inventan**: el registro lo dice.
 
+### Parpadeo de Axira dibujado (4.º ciclo)
+No había parpadeos reales utilizables (el de v4 era copiado y débil; la grabación de Rolando de esta sesión no
+tiene ninguno). Se dibujan con los puntos de ojos de LivePortrait (11, 13, 15, 16 en y), calibrados en su cara:
+valor relativo 12–18 cierra los ojos, ≥ 24 ya es mueca (`evidence/calibracion_parpadeo_axira.png`). Forma en el
+tiempo: 3 cuadros cerrando, 1 cerrado, 4 abriendo. Se ponen al terminar un tramo de voz y cada 3.2–5.6 s.
+Resultado: los 4 parpadeos planificados se ven cerrados y los detectan las dos reglas de `audit.py`.
+
 ## Nariz e identidad
 - La máscara de la boca termina en la línea bajo la nariz (puntos 2, 50, 280, 205, 425): la nariz es
   siempre la del cuadro real. Desviación de la nariz respecto a los ojos: 5 px en 1080×1920 (antes 4 px;
@@ -33,6 +40,11 @@
 - FACS: las unidades de acción usadas como guía son AU1+AU2 (cejas arriba en preguntas y énfasis),
   AU6+AU12 (sonrisa real, con mejillas), AU45 (parpadeo). MediaPipe entrega 52 "blendshapes" del mismo
   estilo (browInnerUp, mouthSmile…), que es lo que mide `audit.py`.
+
+### Cejas con intención (4.º ciclo)
+Las preguntas se ubican con `sentences.py` + los tiempos de palabra del alineador, y las cejas (puntos 1 y 2 de
+LivePortrait, 0.009) suben sobre las últimas ~3 palabras; las exclamaciones, un poco menos y más corto. Medido
+con MediaPipe: browInnerUp 0.70–0.71 durante las preguntas vs. 0.59 el resto. Es sutil a propósito.
 
 ## Axira de frente (LivePortrait, 3-dic-2026)
 - Causa medida de "siempre de lado": su único video estaba girado 35°. Ninguna capa de boca podía arreglarlo.

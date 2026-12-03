@@ -81,6 +81,35 @@ def vad_mask(video, n):
     return speech, segs, src, len(a) / 16000
 
 
+BLINK_DETECTOR = "rel"
+
+
+def blink_events(blink, fps=None):
+    """Blinks as SHORT closures relative to the person's own resting eyes (CS50 AI week 5: convolution).
+
+    The absolute rule (score > 0.35) assumes resting eyes near 0.1. A smiling face with narrow eyes (Axira:
+    resting 0.13, a full closure only reaches ~0.39 on MediaPipe's eyeBlink) never crosses it. Here:
+      1. subtract the slow baseline (median over 1.5 s): squinting or looking down for seconds is not a blink;
+      2. convolve with a blink-shaped kernel (~0.3 s triangle, normalised) = matched filter: one-frame noise
+         averages out, a 3–10 frame closure adds up;
+      3. peaks above max(0.08, 5 × robust noise) and ≥ 0.25 s apart.
+    Validated in docs/avatar-engine/TEST_RESULTS.md (planned blinks found, 0 on videos without blinks)."""
+    from scipy.ndimage import median_filter
+    fps = fps or FPS
+    b = np.asarray(blink, np.float64)
+    if len(b) < 9: return 0
+    r = b - median_filter(b, size=max(3, int(1.5 * fps) | 1), mode="nearest")
+    k = np.bartlett(max(5, int(0.32 * fps) | 1)); k /= k.sum()
+    c = np.convolve(r, k, mode="same")
+    noise = 1.4826 * np.median(np.abs(c - np.median(c)))
+    thr = max(0.08, 5 * noise)
+    ev, last = 0, -10 ** 9
+    for i in range(1, len(c) - 1):
+        if c[i] > thr and c[i] >= c[i - 1] and c[i] >= c[i + 1] and i - last >= 0.25 * fps:
+            ev += 1; last = i
+    return ev
+
+
 def run(video, limit=0):
     v, a = probe(video)
     w, h = int(v["width"]), int(v["height"])
@@ -130,7 +159,9 @@ def run(video, limit=0):
 
     # blinks: peaks of the blink score crossing an adaptive threshold
     thr = max(0.35, np.percentile(blink, 50) + 0.25)
-    above = blink > thr; blinks = int(np.sum(above[1:] & ~above[:-1]) + (1 if above[0] else 0))
+    above = blink > thr; blinks_abs = int(np.sum(above[1:] & ~above[:-1]) + (1 if above[0] else 0))
+    blinks_rel = blink_events(blink)
+    blinks = blinks_rel if BLINK_DETECTOR == "rel" else blinks_abs
 
     # mouth-ring sharpness vs cheeks, and seam across the edge
     blur_r, seam = [], []
@@ -190,7 +221,8 @@ def run(video, limit=0):
         "blur_ratio": round(float(np.median(blur_r)), 3), "seam_score": round(float(np.median(seam)), 3),
         "head_std_deg": [round(float(x), 2) for x in ang.std(0)], "head_mean_deg": [round(float(x), 1) for x in ang.mean(0)],
         "head_speed_deg_s": round(float(head_speed.mean()), 2),
-        "blinks_per_min": round(blinks / (n / FPS) * 60, 1), "gaze_std": round(float(gaze.std(0).mean()), 4),
+        "blinks_per_min": round(blinks / (n / FPS) * 60, 1), "blink_detector": BLINK_DETECTOR,
+        "blinks_per_min_abs": round(blinks_abs / (n / FPS) * 60, 1), "blinks_per_min_rel": round(blinks_rel / (n / FPS) * 60, 1), "gaze_std": round(float(gaze.std(0).mean()), 4),
         "expr_std": round(float(expr.std(0).mean()), 4), "shoulder_motion": round(float(np.mean(sh)), 4),
     }
     series = np.column_stack([np.arange(n) / FPS, speech, opening, artic, ang, blink, blur_r, sh])

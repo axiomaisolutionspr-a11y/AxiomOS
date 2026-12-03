@@ -33,3 +33,24 @@ Harvard CS50 AI: semanas 2 y 4 consultadas y aplicadas (arriba). Pendientes: sem
 y 6 (lenguaje); Stanford CS231n/CS229, MIT Flow Matching, fast.ai, Hugging Face. Son gratis y públicos. Cuando una técnica concreta los necesite (por
 ejemplo, entrenar un adaptador de identidad para Axira o flow matching para video), se anotará aquí qué
 unidad se usó y qué cambió en el proyecto.
+
+## 3-dic-2026 (cuarto ciclo) — Harvard CS50 AI, semanas 5 y 6
+Material consultado: notas de la semana 5 "Neural Networks" (https://cs50.harvard.edu/ai/notes/5/) y de la
+semana 6 "Language" (https://cs50.harvard.edu/ai/notes/6/). Con esto quedan consultadas 2, 4, 5 y 6.
+
+| Concepto del curso | Cómo se aplicó en AxiomAI | Resultado medido |
+|---|---|---|
+| Convolución: un núcleo (kernel) que se desliza y suma vecinos ponderados | Detector de parpadeo de `audit.py`: la señal de párpado (blendshape) se resta de su línea base de 1.5 s y se convoluciona en el tiempo con un núcleo con forma de parpadeo (triángulo de ~0.3 s) = filtro adaptado; picos sobre 5× el ruido | Video v4 de Axira: parpadeo real en cuadros 59–61 (verificado a ojo). Regla absoluta anterior: 0; nueva: 1. Videos sin parpadeo (Rolando fuente, Axira fuente): 0 y 0 con ambas |
+| Redes convolucionales (filtros aprendidos, pooling) | Entender por qué LivePortrait mueve "puntos implícitos": sus 21 puntos salen de un extractor convolucional, no son puntos de la cara; por eso hubo que calibrar cuáles cierran ojos (11/13/15/16) y suben cejas (1/2) | Calibración en Axira: valor relativo 12–18 cierra los ojos; ≥ 24 ya es mueca |
+| Sobreajuste | Las reglas de oraciones se ajustaron con 20 frases y se probaron una sola vez con 12 frases nuevas que no se usaron para ajustar | ver abajo |
+| Tokenización (cortar en oraciones/palabras; problemas con "Mr.", apóstrofos, puntos) | `tools/avatar-portrait/sentences.py`: corta oraciones en ES/EN respetando abreviaturas (Sr., Dra., EE. UU., a.m.), decimales, dominios, "…" y ¿…? | Conjunto de ajuste: 20/20 (el corte ingenuo: 12/20). Conjunto nuevo: **10/12** (ingenuo 6/12); fallan "P.R." al final y un "…" seguido de minúscula |
+| Modelos de Markov / atención: qué partes de la entrada importan en cada salida | Cejas con intención: cada pregunta se ubica con los tiempos de palabra del alineador propio (`word_times.mjs`) y las cejas suben sobre sus últimas ~3 palabras (donde sube la entonación), no en todo el tramo | Plan de prueba: preguntas en 5.2–6.1 s y 11.8–13.6 s del audio de 16.6 s |
+
+Notas honestas:
+- El detector nuevo de parpadeo se validó con pocos videos (3 con verdad a ojo + los parpadeos planificados del
+  cuerpo largo). Las grabaciones privadas de Rolando no estaban en esta sesión; hay que repetir la validación
+  con ellas antes de cambiar umbrales otra vez.
+- El alineador ubicó la palabra "hoy" ~0.3 s tarde en la prueba; la ceja de esa pregunta dura un poco más.
+
+Pendientes de los cursos: Stanford CS231n/CS229, MIT Flow Matching, fast.ai, Hugging Face (se usarán cuando una
+técnica concreta lo pida, por ejemplo entrenar un adaptador de identidad o flow matching para video con GPU).

@@ -1,5 +1,16 @@
 # Cambios
 
+## 2026-12-03 (cuarto ciclo)
+- Axira: cuerpo tan largo como la voz, sin ida y vuelta (`tools/avatar-portrait/extend_motion.py`: grafo de
+  movimiento sobre su propio movimiento de 5.3 s, saltos mezclados en 0.4 s, nunca se reproduce hacia atrás).
+- Parpadeos dibujados con los puntos de ojos de LivePortrait (calibrados en Axira) y planificados en las pausas
+  y cada 3.2–5.6 s; cejas que suben en las últimas palabras de cada pregunta (tiempos de palabra del alineador).
+- `sentences.py` (+ pruebas): corte de oraciones ES/EN con abreviaturas, decimales y ¿…?; `word_times.mjs`.
+- `audit.py`: detector de parpadeo relativo a los ojos de reposo de la persona (filtro adaptado, CS50 AI sem. 5).
+- Plataforma: `neural.longBody` en Axira (se activa con `AXIOM_LONG_BODY=1`; ~9 s de CPU por cuadro, con caché).
+- `get_models.sh` ahora baja TAESD (faltaba: la boca neuronal no arrancaba en una máquina nueva).
+- `LEARNING_LOG.md`: CS50 AI semanas 5 y 6.
+
 ## 2026-12-03 (tercer ciclo)
 - Axira v4 desde el video nuevo: cuerpo LivePortrait con la cabeza y la cara de la propia Axira y labios cerrados.
 - `calibrate_articulation.py`: verdad de terreno de sincronía y calibración de apertura (regresión ridge + validación cruzada, CS50 AI semana 4).

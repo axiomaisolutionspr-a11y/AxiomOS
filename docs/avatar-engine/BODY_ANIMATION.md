@@ -18,6 +18,18 @@ Medido con el mismo audio: suma de desviaciones de la cabeza 1.96° → 2.85°, 
 desplazamiento, y el giro izquierda-derecha (yaw) apenas cambia (0.33° → 0.47°; real 0.87–4.57°). Para
 girar de verdad hace falta grabarlo (la recuperación lo copiaría) o un modelo en GPU.
 
+## Cuerpo de Axira tan largo como la voz (4.º ciclo, 3-dic-2026)
+Problema: el único movimiento usable de Axira dura 5.3 s; repetirlo hace que la cabeza "rebobine".
+Solución en CPU, sin grabación nueva: `tools/avatar-portrait/extend_motion.py`.
+- Grafo de movimiento: cada cuadro de su movimiento real es un nodo; se puede saltar de i a j cuando la pose,
+  la posición y la expresión alrededor de ambos se parecen (ventana de ±3 cuadros). Se camina siempre hacia
+  adelante, con tramos de ≥ 1.6 s, y cada salto se mezcla en 10 cuadros. Idea tomada de Kovar, Gleicher y
+  Pighin, "Motion Graphs" (SIGGRAPH 2002); la implementación es propia.
+- Prueba de 16.9 s: 9 saltos, 0 cuadros hacia atrás; velocidad de cabeza p99 46 °/s (el movimiento real: 66 °/s),
+  o sea los saltos no crean tirones más bruscos que los suyos.
+- Costo: LivePortrait en CPU ≈ 8.8 s por cuadro (17 s de video ≈ 62 min en 2 núcleos). En la plataforma se
+  activa con `AXIOM_LONG_BODY=1` y queda en caché por voz + texto.
+
 ## Manos, torso, caminar (necesita GPU o grabación)
 Igual que en `docs/video-engine/ESCENAS.md`: con grabación de la persona caminando/gesticulando se
 guía el movimiento con Wan2.2-Animate o MimicMotion (Apache); gestos desde el audio con EchoMimic V2/V3

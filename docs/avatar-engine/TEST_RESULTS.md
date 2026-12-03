@@ -104,6 +104,30 @@ v3 falló porque el cuerpo era el propio clip hablando y sonriendo con los labio
 cerrada de reposo. v4 parte de un solo cuadro con los labios cerrados y toma de Axira solo la cabeza y la cara.
 La búsqueda de bocas reales se descartó sola (error de forma 0.076 > 0.06): 5 s de Axira no alcanzan.
 
+## Axira v5: cuerpo tan largo como la voz (3-dic-2026, cuarto ciclo)
+Mismo método que v4 (LivePortrait desde `frontal_fuente_v4.jpg` + MuseTalk + conducta + sincronía), pero el
+cuerpo sale de `extend_motion.py` (16.9 s, sin repetir ni rebobinar) con parpadeos y cejas planificados. Voz Kokoro
+`ef_dora`, 16.6 s, 5 oraciones con 2 preguntas. Archivo: `evidence/axira_v5_cuerpo_largo.mp4`.
+
+| Medida | v4 (cuerpo de 5.3 s en bucle) | v5 |
+|---|---|---|
+| Compuerta (relativa a la fuente) | 7/9 | **8/9** |
+| Parpadeos/min (regla absoluta · relativa) | 0 · — | 14.5 · 14.5 |
+| Parpadeos planificados vistos cerrados a ojo | — | 4 de 4 |
+| Cabeza (suma de desviaciones) | 8.6° | 7.1° |
+| Expresividad (expr_std) | 0.162 | 0.162 |
+| Nitidez de la boca (blur_ratio, mínimo 1.26) | 1.19 | **1.08 (falla)** |
+| Borde de la boca (seam) | 0.082 | 0.105 |
+| Audio vs video | 16 ms | 3 ms |
+| Cejas en preguntas (browInnerUp) | — | 0.70 vs 0.59 resto |
+
+- Pausas de ≥ 1 s: esta voz no tiene ninguna, así que esas dos reglas "no aplican" (no se probó silencio largo).
+- Saltos del grafo: los cambios más grandes entre cuadros caen en 3 de los 9 saltos (cuadros 142, 228, 313), con
+  0.93 de diferencia media contra 0.66 del p99 normal; a ojo se ve como un giro de cabeza continuo, sin corte.
+- Detector de parpadeo: en v5 las dos reglas coinciden. En v4 (cuadros 59–61, ojos cerrados a ojo) la absoluta
+  daba 0 y la relativa 1; en Rolando fuente y Axira fuente, 0 y 0. `frontal_v2` (grabación de pantalla) no se
+  pudo verificar a ojo. La validación es pequeña; repetirla con las grabaciones privadas de Rolando.
+
 ## Prueba de punta a punta
 `render-video.mjs` con Rolando (voz clonada, 4.3 s, 1080×1920): MuseTalk → bocas reales → conducta →
 auditoría. 7.5 min en 2 núcleos. Compuerta 9/9 (nitidez 2.35, 13.8 parpadeos/min, audio−video 3 ms).

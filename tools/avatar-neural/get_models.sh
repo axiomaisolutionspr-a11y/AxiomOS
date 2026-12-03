@@ -11,6 +11,8 @@ get $H/TMElyralab/MuseTalk/resolve/main/musetalkV15/unet.pth $M/musetalk/musetal
 for f in config.json diffusion_pytorch_model.safetensors; do get $H/stabilityai/sd-vae-ft-mse/resolve/main/$f $M/musetalk/sd-vae/$f; done
 for f in config.json model.safetensors preprocessor_config.json; do get $H/openai/whisper-tiny/resolve/main/$f $M/musetalk/whisper/$f; done
 for f in config.json converter.onnx pipeline.py ref_encoder.onnx; do get $H/moonbox-dev/OpenVoiceV2-ONNX/resolve/main/fp16/$f $M/openvoice/fp16/$f; done
+mkdir -p $M/musetalk/taesd  # TAESD (MIT): fast decoder used by musetalk_cpu.py (was missing from this script)
+for f in config.json diffusion_pytorch_model.safetensors; do get $H/madebyollin/taesd/resolve/main/$f $M/musetalk/taesd/$f; done
 get https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task $M/mediapipe/face_landmarker.task
 [ -d ${MUSETALK_SRC:-/home/claude/vendor/MuseTalk} ] || git clone --depth 1 https://github.com/TMElyralab/MuseTalk ${MUSETALK_SRC:-/home/claude/vendor/MuseTalk}
 pip install --break-system-packages -q torch==2.9.1 diffusers transformers librosa einops omegaconf accelerate mediapipe soxr soundfile onnxruntime

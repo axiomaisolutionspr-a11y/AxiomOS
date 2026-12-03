@@ -9,6 +9,7 @@
 // presenter → scene clip. Then: transitions (xfade) → text & karaoke captions (ASS) → logo and
 // "Powered by AxiomAI" → music with ducking → loudness −14 LUFS → H.264/AAC MP4.
 import { spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,7 +137,8 @@ async function talkingClip(layer, scene, spec, voice, dir, i, base) {
   if (ch?.neural && layer.engine !== "fotos" && neuralReady().lips) {
     // neural mouth (MuseTalk 1.5, CPU) over the character's real video: real head, eyes and body
     const out = path.join(dir, `s${i}_neural.mp4`);
-    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-neural/musetalk_cpu.py"), "--video", path.join(ROOT, ch.neural.video), "--audio", voice.wav,
+    const body = longBody(ch, scene, spec, voice, dir, i) || path.join(ROOT, ch.neural.video);
+    const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-neural/musetalk_cpu.py"), "--video", body, "--audio", voice.wav,
       "--out", out, "--fps", "25", "--retouch", String(ch.neural.retouch ?? 0),
       // what is said → lips close on p/b/m/v at the aligned times (closed-mouth reference, pauses, smoothing are defaults)
       ...(scene.voiceover ? ["--text", scene.voiceover, "--lang", spec.lang || "es"] : [])], { stdio: ["ignore", "ignore", "pipe"], timeout: 3 * 3600 * 1000 });
@@ -147,6 +149,32 @@ async function talkingClip(layer, scene, spec, voice, dir, i, base) {
   if (!GPU) throw new Error(`Escena ${i + 1}: para que hable una foto o video ("${face}") hace falta el servidor GPU. Gratis: crea el avatar con tools/avatar-builder (video autorizado de 20 s) y usa su carpeta.`);
   const out = path.join(dir, `s${i}_habla.mp4`);
   return gpuTask("talk", { face: b64(dirFace), faceName: path.basename(dirFace), audio: b64(voice.wav), fps: spec.fps }, out);
+}
+
+/**
+ * Body as long as the voice (no rewinding loop), with planned blinks and brows on questions: the character's own
+ * motion template is extended with a motion graph (tools/avatar-portrait/extend_motion.py) and LivePortrait renders
+ * it from the authorized frontal frame. CPU cost ≈ 4 s per frame, so it only runs when the voice is longer than the
+ * stock body and AXIOM_LONG_BODY=1 (or neural.longBody.always). Cached by voice + text. Any failure → stock body.
+ */
+function longBody(ch, scene, spec, voice, dir, i) {
+  const lb = ch.neural?.longBody;
+  if (!lb) return null;
+  const stock = path.join(ROOT, ch.neural.video), need = probeDur(voice.wav);
+  if (!(lb.always || process.env.AXIOM_LONG_BODY === "1") || need <= probeDur(stock) + 0.5) return null;
+  const key = crypto.createHash("sha1").update(fs.readFileSync(voice.wav)).update(String(scene.voiceover || "")).update(JSON.stringify(lb)).digest("hex").slice(0, 16);
+  const cache = path.join(process.env.NEURAL_CACHE || path.join(process.env.HOME || "/tmp", ".cache/axiomai-neural"), `cuerpo_${ch.id}_${key}.mp4`);
+  if (fs.existsSync(cache)) return cache;
+  const pkl = path.join(dir, `s${i}_movimiento.pkl`);
+  const text = scene.voiceover ? ["--text", scene.voiceover, "--lang", spec.lang || "es"] : [];
+  let r = spawnSync("python3", [path.join(ROOT, "tools/avatar-portrait/extend_motion.py"), path.join(ROOT, lb.motion), pkl, "--audio", voice.wav, ...text,
+    "--seed", String(i + 7), "--plan-out", path.join(dir, `s${i}_plan_cuerpo.json`)], { stdio: ["ignore", "ignore", "pipe"], timeout: 600 * 1000 });
+  if (r.status !== 0 || !fs.existsSync(pkl)) { process.stderr.write(`Cuerpo largo no planificado: ${String(r.stderr).slice(-300)}\n`); return null; }
+  fs.mkdirSync(path.dirname(cache), { recursive: true });
+  r = spawnSync("python3", [path.join(ROOT, "tools/avatar-portrait/liveportrait_cpu.py"), "--source", path.join(ROOT, lb.source), "--driving", pkl, "--out", cache],
+    { stdio: ["ignore", "ignore", "pipe"], timeout: 6 * 3600 * 1000 });
+  if (r.status !== 0 || !fs.existsSync(cache)) { process.stderr.write(`Cuerpo largo no generado: ${String(r.stderr).slice(-300)}\n`); return null; }
+  return cache;
 }
 
 /** Real library frames of a character: repo paths, "~/" paths and simple "*.mp4" folder globs. */
