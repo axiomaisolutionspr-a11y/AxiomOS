@@ -137,7 +137,9 @@ async function talkingClip(layer, scene, spec, voice, dir, i, base) {
     // neural mouth (MuseTalk 1.5, CPU) over the character's real video: real head, eyes and body
     const out = path.join(dir, `s${i}_neural.mp4`);
     const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-neural/musetalk_cpu.py"), "--video", path.join(ROOT, ch.neural.video), "--audio", voice.wav,
-      "--out", out, "--fps", "25", "--retouch", String(ch.neural.retouch ?? 0)], { stdio: ["ignore", "ignore", "pipe"], timeout: 3 * 3600 * 1000 });
+      "--out", out, "--fps", "25", "--retouch", String(ch.neural.retouch ?? 0),
+      // what is said → lips close on p/b/m/v at the aligned times (closed-mouth reference, pauses, smoothing are defaults)
+      ...(scene.voiceover ? ["--text", scene.voiceover, "--lang", spec.lang || "es"] : [])], { stdio: ["ignore", "ignore", "pipe"], timeout: 3 * 3600 * 1000 });
     if (r.status === 0 && fs.existsSync(out)) return out;
     process.stderr.write(`Boca neuronal falló, uso el avatar de fotos: ${String(r.stderr).slice(-400)}\n`);
   }
