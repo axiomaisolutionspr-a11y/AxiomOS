@@ -6,7 +6,9 @@ export const CHARACTERS = [
       // body = authorized frontal frame animated with LivePortrait (head, blinks); see docs/avatar-engine/FACIAL_ANIMATION.md
       behavior: { head: 0.3, blinks: 0 },
       // body as long as the voice, from her own motion (motion graph + planned blinks/brows); AXIOM_LONG_BODY=1 to enable on CPU
-      longBody: { source: "assets/characters/axira/frontal_fuente_v4.jpg", motion: "assets/characters/axira/movimiento_v4.pkl" } }, note: "Asistente de AxiomAI (ejemplo)." },
+      longBody: { source: "assets/characters/axira/frontal_fuente_v4.jpg", motion: "assets/characters/axira/movimiento_v4.pkl" },
+      // sharpness/seam judged against her own source video (a generated face is smoother than a phone recording)
+      qaRef: "docs/avatar-engine/evidence/auditoria_axira_real_video_nuevo.json" }, note: "Asistente de AxiomAI (ejemplo)." },
   { id: "rolando", name: "Rolando", folder: "public/avatars/rolando", voice: { es: "em_alex", en: "am_michael" }, gender: "m", shot: "9:16",
     // neural mode (when the open models are installed): his cloned voice + MuseTalk mouth over his real video
     clone: "assets/characters/rolando/voz.wav", neural: { video: "assets/characters/rolando/fuente.mp4", retouch: 1.0,

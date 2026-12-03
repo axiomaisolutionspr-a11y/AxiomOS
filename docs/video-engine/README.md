@@ -60,3 +60,23 @@ Escenas sin foto llevan círculos suaves en los colores de la marca que se mueve
 
 ## Investigación, arquitectura y hoja de ruta
 [INVESTIGACION_PLATAFORMA.md](INVESTIGACION_PLATAFORMA.md): cómo se construyen InVideo, Steve AI, Google Vids, CapCut y Kapwing; motores y licencias (Remotion descartado por licencia de pago; Revideo/Mediabunny como opciones abiertas); modelos generativos con licencia limpia; arquitectura (Vercel + Neon como cerebro, cola, servidores de render propios, R2); costos a 10/100/1,000 clientes; riesgos y fases.
+
+
+## Música medida contra la voz (3-dic-2026)
+`tools/video-engine/music_level.mjs`: en cada render se mide la voz y la música (con el mismo "ducking" de la
+mezcla) y la música queda **entre 20 y 25 dB bajo la voz mientras se habla** (WCAG 1.4.7; banda práctica 18–24 dB).
+Antes el volumen era fijo (0.18) y nuestras 4 pistas difieren 16 dB entre sí. Con la misma voz de 16.6 s:
+
+| Pista (nivel propio) | Antes: separación | Ahora |
+|---|---|---|
+| axiomai-ambient (−14.8 LUFS) | 26.1 dB | 22.0 dB |
+| axiomai-future-drive (−15.2) | 26.0 dB | 22.0 dB |
+| axiomai-presentacion-roger (−23.7) | 36.1 dB (casi no se oía) | 22.0 dB |
+| game-on-dopestuff (−7.3) | 20.3 dB (al límite) | 22.0 dB |
+
+Render real de `examples/promo-vertical.json` con la pista más fuerte: 22.8 dB, 2 rondas. El reporte del render
+trae `music` con los números. Nivel medido en RMS por cuadros de 20 ms (sin ponderación K).
+
+## Compuerta del avatar en el render
+Ver `docs/avatar-engine/QA_V6_RESPUESTA.md`: `AXIOM_QA_MODE=comercial` bloquea la exportación aprobada si una
+escena con avatar no pasa todo lo requerido.

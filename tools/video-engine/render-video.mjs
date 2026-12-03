@@ -19,6 +19,8 @@ import { buildASS } from "../../app/lib/video-engine/ass.mjs";
 import { normalizeSpec, timeline } from "../../app/lib/video-engine/spec.mjs";
 import { checkQuality } from "../../app/lib/video-engine/quality.mjs";
 import { characterById } from "../../app/lib/video-engine/characters.mjs";
+import { levelMusic, musicChain } from "./music_level.mjs";
+import { runAvatarAudit, exportVerdict, QA_MODES } from "./avatar_gate.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const FONTS = path.join(ROOT, "tools/video-engine/fonts");
@@ -144,6 +146,7 @@ async function talkingClip(layer, scene, spec, voice, dir, i, base) {
       ...(scene.voiceover ? ["--text", scene.voiceover, "--lang", spec.lang || "es"] : [])], { stdio: ["ignore", "ignore", "pipe"], timeout: 3 * 3600 * 1000 });
     if (r.status === 0 && fs.existsSync(out)) return humanize(out, ch, scene, spec, dir, i);
     process.stderr.write(`Boca neuronal falló, uso el avatar de fotos: ${String(r.stderr).slice(-400)}\n`);
+    spec._qa.push({ scene: i + 1, character: ch.id, fallback: "boca neuronal falló → avatar de fotos" });
   }
   if (fs.existsSync(path.join(dirFace, "manifest.json"))) return presenter({ ...layer, avatar: dirFace }, scene, spec, voice, dir, i);
   if (!GPU) throw new Error(`Escena ${i + 1}: para que hable una foto o video ("${face}") hace falta el servidor GPU. Gratis: crea el avatar con tools/avatar-builder (video autorizado de 20 s) y usa su carpeta.`);
@@ -216,7 +219,10 @@ function humanize(clip, ch, scene, spec, dir, i) {
     const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-qa/fix_av_offset.py"), cur, o, ...text], { stdio: ["ignore", "ignore", "pipe"], timeout: 1800 * 1000 });
     if (r.status === 0 && fs.existsSync(o)) cur = o;
   }
-  spawnSync("python3", [path.join(ROOT, "tools/avatar-qa/audit.py"), cur, "--gate", "--json", path.join(dir, `s${i}_calidad.json`)], { stdio: "ignore", timeout: 1800 * 1000 });
+  // quality gate: the result is RECORDED and decides the export label (tools/video-engine/avatar_gate.mjs)
+  const audit = runAvatarAudit(cur, path.join(dir, `s${i}_calidad.json`), { script: path.join(ROOT, "tools/avatar-qa/audit.py"), mode: spec._qaMode,
+    refJson: ch.neural?.qaRef ? path.join(ROOT, ch.neural.qaRef) : null, text: scene.voiceover });
+  spec._qa.push({ scene: i + 1, character: ch.id, audit });
   return cur;
 }
 
@@ -276,6 +282,10 @@ async function sceneClip(scene, spec, len, voice, dir, i, base) {
 export async function renderVideo(specInput, outFile, opts = {}) {
   const t0 = Date.now();
   const spec = normalizeSpec(specInput);
+  // QA mode: "preview" (default; drafts) or "comercial" (strict). Not part of the spec on purpose: the client
+  // cannot mark its own video as commercially approved.
+  spec._qaMode = QA_MODES.includes(opts.mode) ? opts.mode : QA_MODES.includes(process.env.AXIOM_QA_MODE) ? process.env.AXIOM_QA_MODE : "preview";
+  spec._qa = [];
   const base = opts.base || process.cwd();
   fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
   const dir = opts.workDir || fs.mkdtempSync(path.join(path.dirname(path.resolve(outFile)), ".render-"));
@@ -346,13 +356,20 @@ export async function renderVideo(specInput, outFile, opts = {}) {
     lastV = "[t2]"; idx++;
   }
   let af = `[0:a]aresample=48000[voz]`, lastA = "[voz]";
-  // music under speech: measured with Kokoro voice (−24 LUFS) → ducked music −44.5 LUFS = 20.5 dB below
-  // the voice (rule: background ≥20 dB under speech). Volume capped at 0.18 when ducking.
+  // music MEASURED against this video's voice (tools/video-engine/music_level.mjs): ≥ 20 dB under the voice while
+  // someone speaks, but not buried (≤ 25 dB); the same ducking chain is used to measure and to mix.
+  let musicReport = null;
   if (spec.music) {
-    inputs.push("-stream_loop", "-1", "-i", resolveSrc(spec.music.src, base));
-    af += `;[${idx}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${spec.music.duck ? Math.min(spec.music.volume, 0.18) : spec.music.volume},atrim=0:${total.toFixed(3)},afade=t=in:d=1,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(3)}:d=1.5[mus]`;
-    if (spec.music.duck) af += `;[voz]asplit=2[voz1][voz2];[mus][voz2]sidechaincompress=threshold=0.006:ratio=20:attack=15:release=350[musd];[voz1][musd]amix=inputs=2:duration=first:normalize=0[mix]`;
-    else af += `;[voz][mus]amix=inputs=2:duration=first:normalize=0[mix]`;
+    const mfile = resolveSrc(spec.music.src, base);
+    let gain = spec.music.duck ? Math.min(spec.music.volume, 0.18) : spec.music.volume;
+    try {
+      const lv = levelMusic(joined, mfile, total, { duck: !!spec.music.duck, pref: spec.music.volume });
+      gain = lv.gain; musicReport = lv.report;
+    } catch (e) { log(`nivel de música no medido (uso el fijo): ${e.message}`); }
+    inputs.push("-stream_loop", "-1", "-i", mfile);
+    af += `;[${idx}:a]aresample=48000,aformat=channel_layouts=stereo[mraw]`;
+    if (spec.music.duck) af += `;[voz]asplit=2[voz1][voz2];${musicChain(gain, total, true, "[voz2]", "[mraw]", "[musd]")};[voz1][musd]amix=inputs=2:duration=first:normalize=0[mix]`;
+    else af += `;${musicChain(gain, total, false, null, "[mraw]", "[mus]")};[voz][mus]amix=inputs=2:duration=first:normalize=0[mix]`;
     lastA = "[mix]"; idx++;
   }
   // sound design (own effects, tools/video-engine/sfx): whoosh on transitions, pop on key text, riser before the CTA
@@ -381,6 +398,17 @@ export async function renderVideo(specInput, outFile, opts = {}) {
 
   const info = { out: outFile, format: spec.format, w: spec.w, h: spec.h, durationS: +total.toFixed(2), scenes: spec.scenes.map((s, i) => ({ id: s.id, start: +s.start.toFixed(2), length: +s.length.toFixed(2), words: s.words.length, voice: !!voices[i] })), renderS: +((Date.now() - t0) / 1000).toFixed(1) };
   info.quality = checkQuality(spec, spec.scenes);
+  // avatar gate verdict: in "comercial" an export that is not fully approved is renamed, never left as the approved file
+  info.qa = { ...exportVerdict(spec._qa, spec._qaMode), scenes: spec._qa };
+  if (spec._qaMode === "comercial" && !info.qa.approved) {
+    const blocked = outFile.replace(/(\.[a-z0-9]+)?$/i, (m) => `_NO_APROBADO${m || ".mp4"}`);
+    fs.renameSync(outFile, blocked); info.out = blocked;
+    log(`[QA comercial] exportación NO aprobada: ${info.qa.problems.map((p) => `escena ${p.scene} ${p.kind} ${p.detail}`).join("; ")}`);
+  }
+  if (musicReport) {
+    info.music = musicReport;
+    if (!musicReport.ok) info.quality.issues.push({ level: "aviso", rule: "música", msg: `La música quedó a ${musicReport.separation_db} dB de la voz; debe estar entre 20 y 25 dB por debajo mientras se habla.` });
+  }
   if (!opts.keep) fs.rmSync(dir, { recursive: true, force: true });
   return info;
 }
@@ -389,6 +417,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const [specFile, out] = process.argv.slice(2);
   if (!specFile || !out) { console.error("Uso: node tools/video-engine/render-video.mjs spec.json salida.mp4"); process.exit(1); }
   renderVideo(JSON.parse(fs.readFileSync(specFile, "utf8")), out, { base: path.dirname(path.resolve(specFile)), keep: process.env.KEEP === "1" })
-    .then(i => console.log(JSON.stringify(i)))
+    .then(i => { console.log(JSON.stringify(i)); if (i.qa && !i.qa.approved) process.exitCode = 3; })
     .catch(e => { console.error(e.message); process.exit(1); });
 }

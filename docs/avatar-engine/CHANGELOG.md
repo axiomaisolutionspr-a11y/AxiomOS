@@ -1,5 +1,13 @@
 # Cambios
 
+## 2026-12-03 (quinto ciclo) — respuesta a QA V6, motor compartido
+- Compuerta con estados PASS / FAIL / NO_EVALUADO y modos `preview` / `comercial` (`audit.py --mode`,
+  `--allow-unevaluated` con registro). Desfase de boca medido aparte de la duración A/V.
+- `tools/avatar-qa/torso.py`: torso con Pose Landmarker y flujo de la zona relativo al fondo.
+- `tools/video-engine/avatar_gate.mjs`: el renderizador ya no ignora al auditor (errores, timeout, JSON ausente);
+  en comercial la salida no aprobada se renombra `_NO_APROBADO`.
+- Pruebas: `tests/avatar-gate.test.mjs`, `tools/avatar-qa/test_gate.py`. Detalle: `QA_V6_RESPUESTA.md`.
+
 ## 2026-12-03 (cuarto ciclo)
 - Axira: cuerpo tan largo como la voz, sin ida y vuelta (`tools/avatar-portrait/extend_motion.py`: grafo de
   movimiento sobre su propio movimiento de 5.3 s, saltos mezclados en 0.4 s, nunca se reproduce hacia atrás).

@@ -1,0 +1,107 @@
+{
+  "file": "axira_v5_cuerpo_largo.mp4",
+  "sha256": "dd88f978f480b4152481354539176d2a4485cee0bf0e8a9021e8579a9b595d71",
+  "frames": 415,
+  "fps": 25.0,
+  "duration_s": 16.6,
+  "resolution": [
+    720,
+    1280
+  ],
+  "regions_xyxy": {
+    "face": [
+      230,
+      300,
+      490,
+      635
+    ],
+    "mouth": [
+      300,
+      495,
+      425,
+      570
+    ],
+    "nose": [
+      315,
+      435,
+      405,
+      495
+    ],
+    "torso": [
+      150,
+      770,
+      560,
+      1150
+    ],
+    "background": [
+      20,
+      20,
+      180,
+      225
+    ]
+  },
+  "motion": {
+    "face": {
+      "mean_mad": 2.2747654703073263,
+      "median_mad": 1.8226808266360504,
+      "pct_below_0_1": 0.0
+    },
+    "mouth": {
+      "mean_mad": 4.775615845410628,
+      "median_mad": 4.241066666666667,
+      "pct_below_0_1": 0.0
+    },
+    "nose": {
+      "mean_mad": 3.6162497763463946,
+      "median_mad": 2.506111111111111,
+      "pct_below_0_1": 0.4830917874396135
+    },
+    "torso": {
+      "mean_mad": 0.027160998555065645,
+      "median_mad": 0.009191270860077021,
+      "pct_below_0_1": 92.512077294686
+    },
+    "background": {
+      "mean_mad": 0.2882278042889125,
+      "median_mad": 0.10591463414634146,
+      "pct_below_0_1": 48.06763285024155
+    }
+  },
+  "low_energy_intervals": [
+    {
+      "start_s": 0.0,
+      "end_s": 0.16
+    },
+    {
+      "start_s": 2.6,
+      "end_s": 3.0
+    },
+    {
+      "start_s": 5.92,
+      "end_s": 6.44
+    },
+    {
+      "start_s": 7.24,
+      "end_s": 7.48
+    },
+    {
+      "start_s": 11.04,
+      "end_s": 11.44
+    },
+    {
+      "start_s": 13.16,
+      "end_s": 13.6
+    },
+    {
+      "start_s": 16.16,
+      "end_s": 16.6
+    }
+  ],
+  "low_energy_threshold_dbfs": -35,
+  "limitations": [
+    "Fixed regions, pixel intensity change is not landmark motion.",
+    "Energy threshold is not voice activity detection or phoneme alignment.",
+    "Mouth change during silence may be a legitimate expression.",
+    "No SyncNet or subjective naturalness assessment."
+  ]
+}

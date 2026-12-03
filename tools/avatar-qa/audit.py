@@ -230,49 +230,105 @@ def run(video, limit=0):
 
 
 # Delivery gate. Thresholds come from Rolando's real recordings (82691.mp4, VID_…_2.mp4), measured with this
-# same script — see docs/avatar-engine/TEST_RESULTS.md. A video that fails is not delivered as "listo".
+# same script — see docs/avatar-engine/TEST_RESULTS.md. Each check ends PASS, FAIL or NO_EVALUADO (never "OK because it
+# did not apply"). Two modes:
+#   preview   — FAIL blocks; NO_EVALUADO is reported but allowed (drafts, internal review).
+#   comercial — every REQUIRED check must be PASS; FAIL or NO_EVALUADO blocks the approved export, unless a person
+#               approved that check by name (--allow-unevaluated, recorded in the JSON).
+# (key, op, threshold, why, required_in_comercial)
 GATE = [
-    ("long_pause_artic", "<=", 0.09, "boca quieta en pausas de 1 s o más (humano 0.077)"),
-    ("long_pause_open_std", "<=", 0.04, "no simula palabras en pausas largas (humano 0.040)"),
-    ("blur_ratio", ">=", 1.8, "sin mancha borrosa alrededor de la boca (humano 2.0)"),
-    ("seam_score", "<=", 0.09, "sin borde visible de la zona de la boca (humano 0.05)"),
-    ("av_abs_ms", "<=", 40, "audio y video del mismo largo (±1 cuadro)"),
-    ("blinks_per_min", ">=", 5, "parpadea (humano 6–14/min en estas grabaciones)"),
-    ("blinks_per_min", "<=", 30, "no parpadea de más"),
-    ("head_motion_deg", ">=", 1.5, "la cabeza no está congelada (suma de desviaciones yaw+pitch+roll)"),
-    ("yaw_abs_deg", "<=", 20, "de frente o tres cuartos suaves, no de lado"),
+    ("long_pause_artic", "<=", 0.09, "boca quieta en pausas de 1 s o más (humano 0.077)", True),
+    ("long_pause_open_std", "<=", 0.04, "no simula palabras en pausas largas (humano 0.040)", True),
+    ("blur_ratio", ">=", 1.8, "sin mancha borrosa alrededor de la boca (humano 2.0)", True),
+    ("seam_score", "<=", 0.09, "sin borde visible de la zona de la boca (humano 0.05)", True),
+    ("av_abs_ms", "<=", 40, "audio y video duran lo mismo (±1 cuadro) — NO es la sincronía de la boca", True),
+    ("mouth_lag_abs_ms", "<=", 80, "boca a tiempo con la voz (desfase medido por correlación boca/voz; provisional)", True),
+    ("blinks_per_min", ">=", 5, "parpadea (humano 6–14/min en estas grabaciones)", True),
+    ("blinks_per_min", "<=", 30, "no parpadea de más", True),
+    ("head_motion_deg", ">=", 1.5, "la cabeza no está congelada (suma de desviaciones yaw+pitch+roll)", True),
+    ("yaw_abs_deg", "<=", 20, "de frente o tres cuartos suaves, no de lado", True),
+    # torso (tools/avatar-qa/torso.py): provisional, calibrated on ONE real recording (Rolando fuente.mp4: 0.010 sw/s,
+    # 30 % still frames). A frozen torso measured 0.0022 / 84 %. Re-calibrate with more human recordings.
+    ("torso_flow_sw_s", ">=", 0.005, "el torso se mueve (respiración/postura), relativo al fondo; provisional", True),
+    ("torso_flow_still_pct", "<=", 60, "el torso no está congelado la mayor parte del tiempo; provisional", True),
 ]
+STATUSES = ("PASS", "FAIL", "NO_EVALUADO")
 
 
-def gate(r, ref=None):
+def gate(r, ref=None, mode="preview", allow=()):
     """ref = audit of the character's own source video. Sharpness/seam are then judged against THAT video:
     a smooth-skinned generated presenter (Axira: blur 1.45, seam 0.145 with no edit at all) cannot be held to
-    the numbers of a phone recording of a bearded man (2.0 / 0.05)."""
+    the numbers of a phone recording of a bearded man (2.0 / 0.05). Returns (checks, verdict)."""
     rules = list(GATE)
     if ref:
         rules = [(k, op, (min(thr, round(0.85 * ref["blur_ratio"], 3)) if k == "blur_ratio" else
                           max(thr, round(1.25 * ref["seam_score"], 3)) if k == "seam_score" else thr),
-                  why + (" (relativo a la fuente)" if k in ("blur_ratio", "seam_score") else "")) for k, op, thr, why in rules]
-    v = dict(r); v["av_abs_ms"] = abs(r["av_duration_diff_ms"]); v["head_motion_deg"] = sum(r["head_std_deg"]); v["yaw_abs_deg"] = abs(r["head_mean_deg"][0])
+                  why + (" (relativo a la fuente)" if k in ("blur_ratio", "seam_score") else ""), req) for k, op, thr, why, req in rules]
+    v = dict(r)
+    v["av_abs_ms"] = abs(r["av_duration_diff_ms"]) if r.get("av_duration_diff_ms") is not None else None
+    v["head_motion_deg"] = sum(r["head_std_deg"]) if r.get("head_std_deg") else None
+    v["yaw_abs_deg"] = abs(r["head_mean_deg"][0]) if r.get("head_mean_deg") else None
+    v["mouth_lag_abs_ms"] = abs(r["mouth_lag_ms"]) if r.get("mouth_lag_ms") is not None else None
+    t = r.get("torso") or {}
+    v["torso_flow_sw_s"] = t.get("torso_flow_sw_s"); v["torso_flow_still_pct"] = t.get("torso_flow_still_pct")
+    reasons = {"long_pause_artic": "el audio no tiene pausas de 1 s o más", "long_pause_open_std": "el audio no tiene pausas de 1 s o más",
+               "mouth_lag_abs_ms": r.get("mouth_lag_error", "desfase de boca no medido"),
+               "torso_flow_sw_s": t.get("error", "torso no medido"), "torso_flow_still_pct": t.get("error", "torso no medido")}
     out = []
-    for k, op, thr, why in rules:
-        if v.get(k) is None: out.append({"check": k, "value": None, "rule": f"{op} {thr}", "ok": True, "why": why + " (no aplica)"}); continue
-        ok = v[k] <= thr if op == "<=" else v[k] >= thr
-        out.append({"check": k, "value": round(float(v[k]), 4), "rule": f"{op} {thr}", "ok": bool(ok), "why": why})
-    return out
+    for k, op, thr, why, req in rules:
+        x = v.get(k)
+        if x is None or (isinstance(x, float) and not np.isfinite(x)):
+            out.append({"check": k, "status": "NO_EVALUADO", "value": None, "rule": f"{op} {thr}", "required": req,
+                        "why": why, "reason": reasons.get(k, "sin medición")}); continue
+        ok = x <= thr if op == "<=" else x >= thr
+        out.append({"check": k, "status": "PASS" if ok else "FAIL", "value": round(float(x), 4), "rule": f"{op} {thr}", "required": req, "why": why})
+    fails = [c["check"] for c in out if c["status"] == "FAIL"]
+    unevaluated = [c["check"] for c in out if c["status"] == "NO_EVALUADO" and c["required"]]
+    approved_by_person = [c for c in unevaluated if c in allow]
+    if mode == "comercial":
+        blocking = fails + [c for c in unevaluated if c not in allow]
+    else:
+        blocking = fails
+    verdict = {"mode": mode, "gate_pass": not blocking, "fails": fails, "no_evaluado": unevaluated,
+               "approved_by_person": approved_by_person, "blocking": blocking,
+               "status": "APROBADO" if not blocking else ("FALLA" if fails else "NO_EVALUADO")}
+    return out, verdict
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("video"); ap.add_argument("--json"); ap.add_argument("--series"); ap.add_argument("--max-frames", type=int, default=0)
     ap.add_argument("--ref-json", help="audit JSON of the character's source video (relative sharpness/seam)")
-    ap.add_argument("--gate", action="store_true", help="apply the delivery gate; exit code 2 if any check fails")
+    ap.add_argument("--gate", action="store_true", help="apply the delivery gate; exit 2 = FAIL, 3 = required checks not evaluated (comercial)")
+    ap.add_argument("--mode", choices=["preview", "comercial"], default="preview")
+    ap.add_argument("--allow-unevaluated", nargs="*", default=[], help="checks a PERSON approved without measurement (recorded)")
+    ap.add_argument("--no-torso", action="store_true"); ap.add_argument("--text", help="script, improves the mouth-lag measurement")
     a = ap.parse_args()
     r, ser = run(a.video, a.max_frames)
+    if "error" not in r:
+        try:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "avatar-neural"))
+            from lipsync_metrics import analyze as lip_analyze
+            lm = lip_analyze(a.video, fps=FPS, text=a.text)
+            if "error" in lm: r["mouth_lag_error"] = lm["error"]
+            else: r["mouth_lag_ms"] = int(lm.get("lag_ms", 0)); r["mouth_lag_corr"] = round(float(lm.get("corr", 0)), 3)
+        except Exception as ex: r["mouth_lag_error"] = f"medición falló: {ex}"
+        if not a.no_torso:
+            try:
+                import torso as _torso
+                rows, tfps = _torso.measure(a.video, max_frames=a.max_frames); r["torso"] = _torso.summarize(rows, tfps)
+            except Exception as ex: r["torso"] = {"error": f"medición falló: {ex}"}
     print(json.dumps(r, ensure_ascii=False, indent=1))
-    if a.gate and "error" not in r:
-        g = gate(r, json.load(open(a.ref_json)) if a.ref_json else None); r["gate"] = g; r["gate_pass"] = all(x["ok"] for x in g)
-        for x in g: print(("OK   " if x["ok"] else "FALLA"), x["check"], x["value"], x["rule"], "-", x["why"], file=sys.stderr)
+    code = 0
+    if a.gate:
+        if "error" in r:
+            r["gate"], r["gate_verdict"] = [], {"mode": a.mode, "gate_pass": False, "status": "ERROR", "blocking": ["auditoría"], "error": r["error"]}
+        else:
+            g, verdict = gate(r, json.load(open(a.ref_json)) if a.ref_json else None, a.mode, set(a.allow_unevaluated))
+            r["gate"], r["gate_verdict"] = g, verdict
+            for x in g: print(f'{x["status"]:<11}', x["check"], x["value"], x["rule"], "-", x["why"], ("· " + x["reason"]) if "reason" in x else "", file=sys.stderr)
+        r["gate_pass"] = r["gate_verdict"]["gate_pass"]
+        code = 0 if r["gate_pass"] else (2 if r["gate_verdict"].get("fails") or r["gate_verdict"]["status"] == "ERROR" else 3)
     if a.json: json.dump(r, open(a.json, "w"), ensure_ascii=False, indent=1)
-    if a.gate and not r.get("gate_pass", False): sys.exit(2)
     if a.series and ser is not None:
         np.savetxt(a.series, ser, delimiter=",", fmt="%.4f", header="t,speech,opening,artic,yaw,pitch,roll,blink,blur_ratio,shoulder", comments="")
+    sys.exit(code)

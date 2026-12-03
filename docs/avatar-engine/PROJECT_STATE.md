@@ -1,5 +1,7 @@
 # Estado del proyecto y próximos pasos (3-dic-2026)
 
+> Proyecto 2 (Axira). Está en pausa; el foco actual es la plataforma. Ver `docs/proyectos/README.md`.
+
 Rama: `feat/axira-avatar-engine` (QA). Producción, CRM, telefonía y redes: sin tocar. Gasto: $0.
 
 | Área | Estado | Evidencia |
