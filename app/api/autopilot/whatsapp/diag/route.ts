@@ -29,7 +29,12 @@ export async function GET(request: Request) {
     out.wabaNumbers = await get(`/whatsapp/business_accounts/1440385238270405/phone_numbers`);
     out.wabaNumbers2 = await get(`/whatsapp/business_accounts/c409b85c-dfda-48cc-8077-d6d35690d802/phone_numbers`);
     out.waba = await get(`/whatsapp/business_accounts/c409b85c-dfda-48cc-8077-d6d35690d802`);
-    out.profile = await get(`/messaging_profiles/4001a23c-ce56-46af-93e8-5f8ff8b418c9`);
+    const prof = await get(`/messaging_profiles/4001a23c-ce56-46af-93e8-5f8ff8b418c9`) as { http: number; body: { data?: Record<string, unknown> } | null };
+    out.profile = { http: prof.http, webhook_url: prof.body?.data?.webhook_url, webhook_api_version: prof.body?.data?.webhook_api_version, enabled: prof.body?.data?.enabled };
+    const mdr = await get(`/detail_records?filter[record_type]=messaging&filter[date_range]=today&page[size]=40&sort=-created_at`) as { http: number; body: { data?: Array<Record<string, unknown>>; errors?: unknown } | null };
+    const tail = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-4);
+    out.mdr = { http: mdr.http, errors: mdr.body?.errors, rows: (mdr.body?.data ?? []).map((r) => ({ at: r.created_at ?? r.sent_at, dir: r.direction, type: r.message_type ?? r.type, from: tail(r.from ?? r.cld), to: tail(r.to ?? r.cli), status: r.status, profile: r.profile_name ?? r.messaging_profile_id, err: r.errors ?? r.error_code })) };
+    out.wabaSettings = await get(`/whatsapp/business_accounts/c409b85c-dfda-48cc-8077-d6d35690d802/settings`);
   } catch (e) { out.numberError = e instanceof Error ? e.message : "unknown"; }
 
   if (new URL(request.url).searchParams.get("send") === "1") {
