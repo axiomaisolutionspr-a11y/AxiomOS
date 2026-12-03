@@ -1,0 +1,47 @@
+// Diagnóstico temporal (solo Preview/QA) de la línea de WhatsApp 787-454-8757.
+// GET            → estado del número en Telnyx (perfil de mensajes y funciones), sin datos secretos.
+// GET ?send=1    → manda UN mensaje de prueba al número del dueño (787-232-0132), máximo 1 cada 10 minutos.
+import { neonCatalogDb } from "../../../../lib/axira-catalog-store.js";
+import { commercialOfferWriterDatabase } from "../../../../lib/commercial-identity";
+
+const LINE = "+17874548757";
+const OWNER = "+17872320132";
+
+export async function GET(request: Request) {
+  if (process.env.VERCEL_ENV !== "preview") return new Response(null, { status: 404 });
+  const key = process.env.TELNYX_API_KEY_AUTOPILOT_QA?.trim();
+  if (!key) return Response.json({ ok: false, reason: "no_key" });
+  const h = { Authorization: `Bearer ${key}`, Accept: "application/json", "Content-Type": "application/json" };
+  const out: Record<string, unknown> = {};
+
+  try {
+    const r = await fetch(`https://api.telnyx.com/v2/phone_numbers?filter[phone_number]=${encodeURIComponent(LINE)}`, { headers: h });
+    const j = await r.json() as { data?: Array<Record<string, unknown>> };
+    const n = j.data?.[0];
+    out.number = n ? { status: n.status, messaging_profile_id: n.messaging_profile_id, messaging_profile_name: n.messaging_profile_name, connection_name: n.connection_name } : { http: r.status };
+    if (n?.id) {
+      const m = await fetch(`https://api.telnyx.com/v2/phone_numbers/${n.id}/messaging`, { headers: h });
+      const mj = await m.json() as { data?: Record<string, unknown>; errors?: unknown };
+      out.messaging = mj.data ? { messaging_profile_id: mj.data.messaging_profile_id, features: mj.data.features, eligible_messaging_products: mj.data.eligible_messaging_products, messaging_product: mj.data.messaging_product } : { http: m.status, errors: mj.errors };
+    }
+  } catch (e) { out.numberError = e instanceof Error ? e.message : "unknown"; }
+
+  if (new URL(request.url).searchParams.get("send") === "1") {
+    const db = neonCatalogDb(commercialOfferWriterDatabase());
+    const recent = db ? await db.run(
+      `SELECT count(*)::int AS n FROM axiomos_commercial.autopilot_whatsapp_messages
+       WHERE phone = $1 AND direction = 'outbound' AND occurred_at > now() - interval '10 minutes'`, ["17872320132"]) as Array<{ n: number }> : [];
+    if ((recent[0]?.n ?? 0) > 0) { out.send = { skipped: "ya_se_envio_hace_poco" }; return Response.json(out); }
+    const body = "Prueba de Axira (AxiomAI) desde la línea 787-454-8757. Puedes ignorar este mensaje.";
+    const r = await fetch("https://api.telnyx.com/v2/messages/whatsapp", {
+      method: "POST", headers: h,
+      body: JSON.stringify({ from: LINE, to: OWNER, whatsapp_message: { type: "text", text: { body, preview_url: false } } }),
+    });
+    const j = await r.json().catch(() => null) as { data?: { id?: string }; errors?: Array<{ code?: string; title?: string; detail?: string }> } | null;
+    out.send = { http: r.status, id: j?.data?.id ?? null, errors: j?.errors?.map((e) => ({ code: e.code, title: e.title, detail: e.detail })) ?? null };
+    if (db && j?.data?.id) await db.run(
+      `INSERT INTO axiomos_commercial.autopilot_whatsapp_messages (external_id, our_number, phone, direction, body, handled_by)
+       VALUES ($1, '17874548757', '17872320132', 'outbound', $2, 'diag') ON CONFLICT (external_id) DO NOTHING`, [j.data.id, body]);
+  }
+  return Response.json(out, { headers: { "Cache-Control": "no-store" } });
+}
