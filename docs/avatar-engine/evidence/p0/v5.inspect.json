@@ -1,0 +1,48 @@
+{
+ "file": "/tmp/tq/v5.mp4",
+ "format": "mov,mp4,m4a,3gp,3g2,mj2",
+ "duration_s": 16.6,
+ "streams": [
+  {
+   "index": 0,
+   "codec_type": "video",
+   "codec_name": "h264",
+   "time_base": "1/12800",
+   "start_time": "0.000000",
+   "duration": "16.600000",
+   "r_frame_rate": "25/1",
+   "avg_frame_rate": "25/1",
+   "sample_rate": null,
+   "channels": null,
+   "width": 720,
+   "height": 1280,
+   "nb_frames": "415"
+  },
+  {
+   "index": 1,
+   "codec_type": "audio",
+   "codec_name": "aac",
+   "time_base": "1/24000",
+   "start_time": "0.000000",
+   "duration": "16.597000",
+   "r_frame_rate": "0/0",
+   "avg_frame_rate": "0/0",
+   "sample_rate": "24000",
+   "channels": 1,
+   "width": null,
+   "height": null,
+   "nb_frames": "390"
+  }
+ ],
+ "problems": [],
+ "warnings": [],
+ "fps_nominal": 25.0,
+ "fps_average": 25.0,
+ "frame_interval_ms_median": 40.0,
+ "frame_interval_irregular_pct": 0.0,
+ "fps_measured": 25.0,
+ "packets_out_of_order_in_decode": 200,
+ "audio_start_offset_ms": 0.0,
+ "av_duration_diff_ms": -3.0,
+ "audio_sample_rate": 24000
+}

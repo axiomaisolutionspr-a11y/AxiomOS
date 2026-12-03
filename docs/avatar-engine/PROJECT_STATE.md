@@ -1,6 +1,7 @@
 # Estado del proyecto y próximos pasos (3-dic-2026)
 
-> Proyecto 2 (Axira). Está en pausa; el foco actual es la plataforma. Ver `docs/proyectos/README.md`.
+> Proyecto 2 (Axira). 3-dic-2026: el CEO autorizó la prueba de GPU (≈ $5–7, tope 4 h); paquete listo en `lab/gpu/`,
+> pendiente de que se cree el pod (runpod.io no es alcanzable desde esta sesión). Banco de conocimiento: `research/`.
 
 Rama: `feat/axira-avatar-engine` (QA). Producción, CRM, telefonía y redes: sin tocar. Gasto: $0.
 

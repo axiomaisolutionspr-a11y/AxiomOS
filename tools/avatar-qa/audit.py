@@ -253,6 +253,7 @@ GATE = [
     ("torso_flow_still_pct", "<=", 60, "el torso no está congelado la mayor parte del tiempo; provisional", True),
 ]
 STATUSES = ("PASS", "FAIL", "NO_EVALUADO")
+LAG_MIN_CORR = 0.25   # below this the mouth-lag reading is not trusted (offset test)
 
 
 def gate(r, ref=None, mode="preview", allow=()):
@@ -310,6 +311,11 @@ if __name__ == "__main__":
             from lipsync_metrics import analyze as lip_analyze
             lm = lip_analyze(a.video, fps=FPS, text=a.text)
             if "error" in lm: r["mouth_lag_error"] = lm["error"]
+            elif float(lm.get("corr", 0)) < LAG_MIN_CORR:
+                # offset test (tools/avatar-qa/offset_test.py, 3-dic-2026): with corr 0.07 (Axira V5) a known +5-frame
+                # shift was read as −7 frames (wrong sign); with corr 0.48 (Rolando) all 6 shifts within ±1 frame
+                r["mouth_lag_corr"] = round(float(lm.get("corr", 0)), 3)
+                r["mouth_lag_error"] = f"medición poco confiable: correlación boca/voz {lm.get('corr')} < {LAG_MIN_CORR}"
             else: r["mouth_lag_ms"] = int(lm.get("lag_ms", 0)); r["mouth_lag_corr"] = round(float(lm.get("corr", 0)), 3)
         except Exception as ex: r["mouth_lag_error"] = f"medición falló: {ex}"
         if not a.no_torso:

@@ -1,0 +1,35 @@
+# Experimentos (hipótesis → comando → resultado → decisión)
+
+## E1 (3-dic-2026) — ¿El medidor de desfase de boca encuentra desfases conocidos? (prompt §4.4 Lab C, §5.4)
+- Hipótesis: si se atrasa o adelanta el audio k cuadros, el medidor debe moverse −k cuadros con el signo correcto.
+- Comando: `python3 tools/avatar-qa/offset_test.py clip.mp4 --shifts -5 -2 -1 1 2 5` (la imagen no se toca).
+- Resultado:
+
+| Clip | Correlación boca/voz | Signo correcto | Dentro de ±1 cuadro | Error medio |
+|---|---|---|---|---|
+| Rolando, corpus con pausas (MuseTalk) | 0.48 | 5/6 (falla el +1) | **6/6** | 27 ms |
+| Axira V5 | **0.07** | 5/6 (el +5 se lee **al revés**: +280 ms en vez de −200) | 5/6 | 80 ms |
+
+- Decisión: el medidor sirve cuando la correlación es buena y es engañoso cuando no. **Cambio aplicado**: `audit.py`
+  ya no acepta una lectura con correlación < 0.25 (queda NO_EVALUADO con el motivo). Con esto, V5 pasa de
+  "boca a tiempo: PASS" a "NO_EVALUADO". Resolución del método: 1 cuadro (40 ms), con un sesgo de ~1 cuadro.
+- Evidencia: `docs/avatar-engine/evidence/p0/desfases_artificiales_*.json`.
+
+## E2 (3-dic-2026) — SyncNet como segundo medidor, en CPU
+- Comando: `python3 tools/avatar-qa/syncnet_conf.py clip.mp4` (evaluador de LatentSync, pesos SyncNet + S3FD).
+- Resultado: Rolando −3 cuadros (confianza 3.95); el mismo clip con el audio atrasado 2 cuadros: **−5** (detecta el
+  cambio exacto y su signo). Axira V5 −2 (4.23); V6 −2 (4.29).
+- Hallazgo: los dos medidores siguen bien los cambios relativos pero **no coinciden en el desfase absoluto**
+  (Rolando: +40 ms el nuestro, −120 ms SyncNet). Sin un video humano real con su audio original no se sabe cuál
+  acierta en lo absoluto. Confianzas de 4.0–4.3 están por debajo de lo típico de un video real (LatentSync descarta
+  clips de entrenamiento con < 3; videos reales suelen estar bastante por encima de 5).
+- Siguiente: medir con los dos una grabación real de Rolando **con su audio** para fijar el cero de cada medidor.
+
+## E3 (3-dic-2026) — Inspector de tiempos (prompt §5.1)
+- `tools/avatar-qa/inspect_media.py` + 6 pruebas con archivos sintéticos (limpio, audio 200 ms tarde, VFR, sin audio,
+  44.1 kHz, archivo corrupto): 6/6.
+- Sobre V5 y el corpus de Rolando: 25 fps constantes, audio arranca con el video (0 ms), diferencia de largo −3 y
+  −40 ms. **No hay problema de timestamps**: el desfase no viene del contenedor ni del FPS.
+
+## E4 (3-dic-2026) — Torso (respuesta a QA V6)
+Ver `docs/avatar-engine/QA_V6_RESPUESTA.md`.

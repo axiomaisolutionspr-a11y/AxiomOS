@@ -1,0 +1,7 @@
+AxiomAI — prueba de GPU (laboratorio). Contiene solo material de Axira (imagen, cuerpo, voz Kokoro) y el script.
+1) RunPod > Pods > Deploy: GPU "A100 PCIe 80GB" (o A100 SXM 80GB), plantilla "RunPod PyTorch", disco del contenedor/volumen >= 200 GB.
+2) Abrir "Connect" > Jupyter Lab > subir gpu_kit.zip a /workspace.
+3) En la terminal de Jupyter:   cd /workspace && unzip gpu_kit.zip && bash gpu_kit/run.sh
+4) Al terminar (tope automático 4 h), descargar /workspace/axiomai/resultados_gpu.zip y subirlo al chat.
+5) Detener y BORRAR el pod en RunPod (si solo se detiene, el disco sigue cobrando).
+Nada de claves ni contraseñas pasa por el chat.

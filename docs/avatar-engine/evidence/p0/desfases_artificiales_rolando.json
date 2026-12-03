@@ -1,0 +1,60 @@
+{
+ "clip": "rolando_pausas.mp4",
+ "baseline_lag_ms": 40,
+ "baseline_corr": 0.479,
+ "fps": 25,
+ "shifts": [
+  {
+   "shift_frames": -5,
+   "expected_ms": 200,
+   "measured_ms": 240,
+   "error_ms": 40,
+   "sign_ok": true,
+   "corr": 0.486
+  },
+  {
+   "shift_frames": -2,
+   "expected_ms": 80,
+   "measured_ms": 80,
+   "error_ms": 0,
+   "sign_ok": true,
+   "corr": 0.478
+  },
+  {
+   "shift_frames": -1,
+   "expected_ms": 40,
+   "measured_ms": 40,
+   "error_ms": 0,
+   "sign_ok": true,
+   "corr": 0.478
+  },
+  {
+   "shift_frames": 1,
+   "expected_ms": -40,
+   "measured_ms": 0,
+   "error_ms": 40,
+   "sign_ok": false,
+   "corr": 0.479
+  },
+  {
+   "shift_frames": 2,
+   "expected_ms": -80,
+   "measured_ms": -40,
+   "error_ms": 40,
+   "sign_ok": true,
+   "corr": 0.48
+  },
+  {
+   "shift_frames": 5,
+   "expected_ms": -200,
+   "measured_ms": -160,
+   "error_ms": 40,
+   "sign_ok": true,
+   "corr": 0.476
+  }
+ ],
+ "sign_ok": 5,
+ "n": 6,
+ "mean_abs_error_ms": 26.7,
+ "within_1_frame": 6
+}

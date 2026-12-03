@@ -39,8 +39,8 @@ cuadros quietos) es **provisional**: sale de una sola grabación humana; se reca
 
 ### Compuerta estricta sobre V5 y V6 (modo comercial)
 V5 antes: "8/9" (dos pruebas no aplicables contaban como OK). Ahora: 7 PASS, **3 FAIL** (nitidez de la boca
-1.076 < 1.26; torso 0.0035; torso quieto 75 %), **2 NO_EVALUADO** (no hay pausas ≥ 1 s). Desfase de boca medido:
-40 ms (PASS, provisional). V6: mismo resultado. **Ninguno está aprobado.**
+1.076 < 1.26; torso 0.0035; torso quieto 75 %), **2 NO_EVALUADO** (no hay pausas ≥ 1 s). Desfase de boca: 40 ms, pero
+con correlación 0.07 la lectura no es confiable (ver `research/EXPERIMENTS.md` E1) → ahora NO_EVALUADO. V6: mismo resultado. **Ninguno está aprobado.**
 
 ### Corpus con pausas (la compuerta ya puede evaluar los silencios)
 Voz Kokoro `em_alex`: "Hola, soy Rolando, de AxiomAI." + 1.3 s + "¿Necesitas ayuda con tus llamadas?" + 1.3 s +
