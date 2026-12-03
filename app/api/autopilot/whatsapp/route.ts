@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   const writer = neonCatalogDb(commercialOfferWriterDatabase());
   if (!publicKey || !writer) return reply(503, { ok: false, reason: "not_configured" });
 
+  console.log("AUTOPILOT_WA_POST", { signed: request.headers.has("telnyx-signature-ed25519") });
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.byteLength > 262144) return new Response(null, { status: 413 });
   let body: string;
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
   try { event = JSON.parse(body); } catch { return reply(400, { ok: false }); }
   const eventType = event.data?.event_type ?? "";
   const p = event.data?.payload;
+  console.log("AUTOPILOT_WA_EVENT", JSON.stringify({ eventType, type: p?.type, to: JSON.stringify(p?.to ?? "").replace(/\d(?=\d{4})/g, "*").slice(0, 80) }));
   if (eventType !== "message.received" || !p) return reply(200, { skipped: eventType || "no_type" });
   // Solo WhatsApp: un SMS que llegue por el mismo perfil no se contesta por WhatsApp.
   if (typeof p.type === "string" && /^(sms|mms)$/i.test(p.type)) return reply(200, { skipped: "sms" });
