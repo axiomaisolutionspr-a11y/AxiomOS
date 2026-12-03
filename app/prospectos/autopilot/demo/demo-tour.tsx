@@ -10,37 +10,63 @@ import {
   CALLS, CLIENT_REPLIES, CONVERSATIONS, FOLLOWUPS, PROSPECTS, STAGES, demoText, pick,
   type DemoCall, type DemoConversation, type DemoFollowup, type DemoProspect, type Stage,
 } from "./demo-data";
+import { VENTAS_APPOINTMENTS, VENTAS_CALLS, VENTAS_CONVERSATIONS, VENTAS_FOLLOWUPS, VENTAS_INVENTORY, VENTAS_PROSPECTS, VENTAS_REPLIES, VENTAS_TEXT,
+  type Appointment, type InventoryItem } from "./demo-ventas";
+
+export type Profile = "axiomai" | "ventas";
+type L2 = { es: string; en: string };
+// Datos del perfil activo (una página muestra un solo perfil).
+const DEFAULT_DATA = { prospects: PROSPECTS, conversations: CONVERSATIONS, replies: CLIENT_REPLIES as Record<string, L2[]>, followups: FOLLOWUPS, calls: CALLS,
+  inventory: [] as InventoryItem[], appointments: [] as Appointment[] };
+const VENTAS_DATA = { prospects: VENTAS_PROSPECTS, conversations: VENTAS_CONVERSATIONS, replies: VENTAS_REPLIES, followups: VENTAS_FOLLOWUPS, calls: VENTAS_CALLS,
+  inventory: VENTAS_INVENTORY, appointments: VENTAS_APPOINTMENTS };
+let DATA = DEFAULT_DATA;
+let PROFILE: Profile = "axiomai";
+function profileText(lang: Lang) {
+  const base = demoText(lang);
+  if (PROFILE !== "ventas") return { ...base, quickPriceQuestion: lang === "en" ? "How much is AxiomOS Basic?" : "¿Cuánto cuesta AxiomOS Básico?", agenda: VENTAS_TEXT[lang].agenda, inventory: VENTAS_TEXT[lang].inventory,
+    sections: { ...base.sections, agenda: VENTAS_TEXT[lang].agenda.title, inventario: VENTAS_TEXT[lang].inventory.title } };
+  const v = VENTAS_TEXT[lang];
+  return { ...base, ...v, sim: { ...base.sim, ...v.sim }, sections: { ...base.sections, agenda: v.agenda.title, inventario: v.inventory.title } };
+}
 
 type Catalog = { status?: string; items: unknown[]; knowledge: unknown[] };
-const SECTIONS = ["inicio", "conversaciones", "prospectos", "seguimientos", "llamadas", "campanas", "panel", "brain", "actividad"] as const;
-type Section = typeof SECTIONS[number];
-const TOUR: Section[] = ["conversaciones", "prospectos", "seguimientos", "llamadas", "campanas", "panel", "brain"];
+const ALL_SECTIONS = ["inicio", "conversaciones", "prospectos", "agenda", "inventario", "seguimientos", "llamadas", "campanas", "panel", "brain", "actividad"] as const;
+type Section = typeof ALL_SECTIONS[number];
+const sectionsFor = (p: Profile): readonly Section[] => p === "ventas" ? ALL_SECTIONS : ALL_SECTIONS.filter((s) => s !== "agenda" && s !== "inventario");
+const tourFor = (p: Profile): Section[] => sectionsFor(p).filter((s) => s !== "inicio" && s !== "actividad");
 
 type Extra = { from: "agent" | "axira" | "client" | "system"; text: string };
 type Thread = DemoConversation & { transferred?: boolean; extra: Extra[]; replies: number };
 
 function initialState() {
   // Cada contacto tiene su conversación (vacía si no trae mensajes de ejemplo).
-  const threads: Thread[] = PROSPECTS.map((p) => {
-    const c = CONVERSATIONS.find((x) => x.prospectId === p.id);
+  const threads: Thread[] = DATA.prospects.map((p) => {
+    const c = DATA.conversations.find((x) => x.prospectId === p.id);
     return { prospectId: p.id, unread: c?.unread ?? 0, messages: c?.messages ?? [], extra: [], replies: 0 };
   });
   return {
-    prospects: PROSPECTS.map((p) => ({ ...p })),
+    prospects: DATA.prospects.map((p) => ({ ...p })),
     threads,
-    followups: FOLLOWUPS.map((f) => ({ ...f })),
-    calls: CALLS.map((c) => ({ ...c })) as DemoCall[],
+    followups: DATA.followups.map((f) => ({ ...f })),
+    calls: DATA.calls.map((c) => ({ ...c })) as DemoCall[],
+    inventory: DATA.inventory.map((i) => ({ ...i })),
+    appointments: DATA.appointments.map((a) => ({ ...a })),
     notes: {} as Record<string, string[]>,
     campaigns: [] as Array<{ name: string; recipients: number }>,
     log: [] as string[],
   };
 }
 
-export default function DemoTour({ lang, catalog }: { lang: Lang; catalog: Catalog }) {
-  const t = demoText(lang);
+export default function DemoTour({ lang, catalog, profile = "axiomai" }: { lang: Lang; catalog: Catalog; profile?: Profile }) {
+  PROFILE = profile;
+  DATA = profile === "ventas" ? VENTAS_DATA : DEFAULT_DATA;
+  const SECTIONS = sectionsFor(profile);
+  const TOUR = tourFor(profile);
+  const t = profileText(lang);
   const [section, setSection] = useState<Section>("inicio");
   const [state, setState] = useState(initialState);
-  const [selected, setSelected] = useState<string>(CONVERSATIONS[0].prospectId);
+  const [selected, setSelected] = useState<string>(DATA.conversations[0].prospectId);
   const [opened, setOpened] = useState(false);
   const [calling, setCalling] = useState<string | null>(null); // contacto en llamada simulada
 
@@ -94,7 +120,9 @@ export default function DemoTour({ lang, catalog }: { lang: Lang; catalog: Catal
       </span>
     </div>}
 
-    {section === "inicio" && <Start t={t} go={go} />}
+    {section === "inicio" && <Start t={t} go={go} tour={TOUR} />}
+    {section === "agenda" && <Agenda t={t} lang={lang} state={state} setState={setState} prospect={prospect} log={log} openContact={openContact} />}
+    {section === "inventario" && <Inventory t={t} lang={lang} state={state} setState={setState} log={log} openContact={openContact} />}
     {section === "conversaciones" && <Conversations t={t} lang={lang} catalog={catalog} state={state} setState={setState}
       selected={selected} opened={opened} setOpened={setOpened} openContact={openContact} prospect={prospect} log={log} startCall={setCalling} />}
     {section === "prospectos" && <Prospects t={t} lang={lang} state={state} setState={setState} log={log} openContact={openContact} />}
@@ -107,16 +135,16 @@ export default function DemoTour({ lang, catalog }: { lang: Lang; catalog: Catal
     {section === "actividad" && <Activity t={t} state={state} />}
 
     <div className="flex justify-end">
-      <button type="button" className="rounded-lg px-4 py-2 text-sm" onClick={() => { setState(initialState()); setSelected(CONVERSATIONS[0].prospectId); setOpened(false); log(t.log.reset); }}>{t.reset}</button>
+      <button type="button" className="rounded-lg px-4 py-2 text-sm" onClick={() => { setState(initialState()); setSelected(DATA.conversations[0].prospectId); setOpened(false); log(t.log.reset); }}>{t.reset}</button>
     </div>
   </div>;
 }
 
-type T = ReturnType<typeof demoText>;
+type T = ReturnType<typeof profileText>;
 type St = ReturnType<typeof initialState>;
 type SetSt = Dispatch<SetStateAction<St>>;
 
-function Start({ t, go }: { t: T; go: (s: Section) => void }) {
+function Start({ t, go, tour: TOUR }: { t: T; go: (s: Section) => void; tour: Section[] }) {
   return <section className="grid gap-4">
     <div className="rounded-2xl bg-white p-6 shadow-sm">
       <h2 className="text-2xl font-bold">{t.title}</h2>
@@ -169,7 +197,7 @@ function Conversations({ t, lang, catalog, state, setState, selected, opened, se
   const sug = suggestion(catalog, lang, lastClientText, t);
   const lastReal = [...all].reverse().find((m) => m.from !== "system");
   const waiting = lastReal?.from === "client";
-  const priceReply = suggestion(catalog, lang, lang === "en" ? "How much is AxiomOS Basic?" : "¿Cuánto cuesta AxiomOS Básico?", t).text;
+  const priceReply = suggestion(catalog, lang, t.quickPriceQuestion, t).text;
 
   const push = (id: string, item: Extra, patch: Partial<Thread> = {}) => setState((st) => ({
     ...st, threads: st.threads.map((th) => th.prospectId === id ? { ...th, ...patch, unread: 0, extra: [...th.extra, item] } : th),
@@ -177,7 +205,7 @@ function Conversations({ t, lang, catalog, state, setState, selected, opened, se
   // Después de responder, el cliente ficticio "escribe" y contesta con la siguiente línea de su guion.
   const clientAnswers = (id: string) => {
     const th = state.threads.find((x) => x.prospectId === id)!;
-    const next = CLIENT_REPLIES[id]?.[th.replies];
+    const next = DATA.replies[id]?.[th.replies];
     if (!next || th.transferred) return;
     const who = prospect(id).name.split(" ")[0];
     timers.current.push(window.setTimeout(() => setTyping(who), 700));
@@ -660,6 +688,112 @@ function BrainDemo({ t, lang, catalog, state, overdue, log }: { t: T; lang: Lang
           className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base" />
         <button type="submit" disabled={draft.trim().length < 2} className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white disabled:opacity-50">{b.send}</button>
       </form>}
+    </div>
+  </section>;
+}
+
+
+function Agenda({ t, lang, state, setState, prospect, log, openContact }: {
+  t: T; lang: Lang; state: St; setState: SetSt; prospect: (id: string) => DemoProspect; log: (l: string) => void; openContact: (id: string) => void;
+}) {
+  const a = t.agenda;
+  const [who, setWho] = useState(state.prospects[0]?.id ?? "");
+  const [day, setDay] = useState(1);
+  const [time, setTime] = useState("10:00");
+  const [kind, setKind] = useState<Appointment["kind"]>("demo");
+  const sorted = [...state.appointments].sort((x, y) => x.dayOffset - y.dayOffset || x.time.localeCompare(y.time));
+  const label = (d: number) => d === 0 ? a.today : d === 1 ? a.tomorrow : a.inDays(d);
+  const add = () => {
+    if (!who) return;
+    const p = prospect(who);
+    const [h, m] = time.split(":").map(Number);
+    const shown = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+    setState((st) => ({ ...st, appointments: [...st.appointments, { id: `a${Date.now()}`, prospectId: who, dayOffset: day, time: shown, kind,
+      place: { es: p.business.es.split("·").at(-1)?.trim() ?? "", en: p.business.en.split("·").at(-1)?.trim() ?? "" }, note: { es: a.kinds[kind], en: a.kinds[kind] }, confirmed: false }] }));
+    log(a.added(p.name));
+  };
+  const confirm = (id: string) => {
+    const ap = state.appointments.find((x) => x.id === id)!;
+    setState((st) => ({ ...st, appointments: st.appointments.map((x) => x.id === id ? { ...x, confirmed: true } : x) }));
+    log(a.confirmedLog(prospect(ap.prospectId).name));
+  };
+  const days = [0, 1, 2, 3, 4, 5, 6];
+  return <section className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="rounded-2xl bg-white p-4 shadow-sm">
+      <h2 className="font-bold">{a.title}</h2>
+      <p className="mt-1 text-sm text-slate-600">{a.reminder}</p>
+      <div className="mt-3 grid gap-3">
+        {days.filter((d) => sorted.some((x) => x.dayOffset === d)).map((d) => <div key={d}>
+          <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">{label(d)}</h3>
+          <ul className="mt-1 grid gap-2">
+            {sorted.filter((x) => x.dayOffset === d).map((x) => { const p = prospect(x.prospectId);
+              return <li key={x.id} className="fx-card flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm">
+                <span><strong>{x.time}</strong> · {a.kinds[x.kind]} · <button type="button" className="font-semibold text-blue-700" onClick={() => openContact(p.id)}>{p.name}</button>
+                  <br /><span className="text-slate-600">{pick(x.place, lang)} · {pick(x.note, lang)}</span></span>
+                {x.confirmed ? <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-950">{a.confirmed}</span>
+                  : <button type="button" className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => confirm(x.id)}>{a.confirm}</button>}
+              </li>; })}
+          </ul>
+        </div>)}
+      </div>
+    </div>
+    <form className="grid content-start gap-2 rounded-2xl bg-white p-4 text-sm shadow-sm" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <h2 className="font-bold">{a.newTitle}</h2>
+      <label className="grid gap-1">{a.who}
+        <select value={who} onChange={(e) => setWho(e.target.value)} className="rounded-lg border p-2 text-base">
+          {state.prospects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label className="grid gap-1">{a.when}
+        <select value={day} onChange={(e) => setDay(Number(e.target.value))} className="rounded-lg border p-2 text-base">
+          {days.map((d) => <option key={d} value={d}>{a.days[d]}</option>)}</select></label>
+      <label className="grid gap-1">{a.time}
+        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded-lg border p-2 text-base" /></label>
+      <label className="grid gap-1">{a.kind}
+        <select value={kind} onChange={(e) => setKind(e.target.value as Appointment["kind"])} className="rounded-lg border p-2 text-base">
+          {(["demo", "instalacion", "filtro", "seguimiento"] as const).map((k) => <option key={k} value={k}>{a.kinds[k]}</option>)}</select></label>
+      <button className="mt-1 rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white">{a.add}</button>
+    </form>
+  </section>;
+}
+
+function Inventory({ t, lang, state, setState, log, openContact }: {
+  t: T; lang: Lang; state: St; setState: SetSt; log: (l: string) => void; openContact: (id: string) => void;
+}) {
+  const inv = t.inventory;
+  const low = state.inventory.filter((i) => i.stock < i.min);
+  const change = (id: string, delta: number) => {
+    const item = state.inventory.find((i) => i.id === id)!;
+    if (delta < 0 && item.stock <= 0) return;
+    setState((st) => ({ ...st, inventory: st.inventory.map((i) => i.id === id ? { ...i, stock: i.stock + delta } : i) }));
+    log(delta < 0 ? inv.sold(pick(item.name, lang)) : inv.received(pick(item.name, lang)));
+  };
+  // Clientes con purificador: Axira les recuerda el filtro.
+  const refill = state.prospects.filter((p) => p.stage === "cliente");
+  return <section className="grid gap-4">
+    {low.length > 0 && <p role="status" className="rounded-xl bg-amber-100 p-3 text-sm font-semibold text-amber-950">{inv.lowAlert(low.length)}</p>}
+    <div className="overflow-x-auto rounded-2xl bg-white p-4 shadow-sm">
+      <h2 className="font-bold">{inv.title}</h2>
+      <table className="mt-3 w-full min-w-[560px] text-left text-sm">
+        <thead><tr className="text-xs uppercase tracking-wide text-slate-500">
+          <th className="py-2">{inv.product}</th><th>{inv.category}</th><th>{inv.stock}</th><th>{inv.min}</th><th>{inv.price}</th><th></th></tr></thead>
+        <tbody>{state.inventory.map((i) => <tr key={i.id} className="border-t border-slate-100">
+          <td className="py-2 font-semibold">{pick(i.name, lang)}</td>
+          <td>{pick(i.category, lang)}</td>
+          <td><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${i.stock < i.min ? "bg-amber-100 text-amber-900" : "bg-green-100 text-green-950"}`}>{i.stock} {pick(i.unit, lang)} · {i.stock < i.min ? inv.low : inv.ok}</span></td>
+          <td>{i.min}</td>
+          <td>{i.price === null ? inv.quote : money(i.price * 100)}</td>
+          <td className="whitespace-nowrap"><button type="button" className="rounded-lg px-2 py-1 text-xs" onClick={() => change(i.id, -1)}>{inv.sell}</button>
+            <button type="button" className="rounded-lg px-2 py-1 text-xs" onClick={() => change(i.id, 1)}>{inv.restock}</button></td>
+        </tr>)}</tbody>
+      </table>
+      <p className="mt-3 text-xs text-slate-500">{inv.note}</p>
+    </div>
+    <div className="rounded-2xl bg-white p-4 shadow-sm">
+      <h2 className="font-bold">{inv.refillTitle}</h2>
+      <p className="mt-1 text-sm text-slate-600">{inv.refillText}</p>
+      {refill.length ? <ul className="mt-2 grid gap-2">{refill.map((p) => <li key={p.id}>
+        <button type="button" className="fx-card w-full rounded-xl border border-slate-200 p-3 text-left text-sm" onClick={() => openContact(p.id)}>
+          <strong>{p.name}</strong> · {pick(p.business, lang)}<br /><span className="text-slate-600">{pick(p.note, lang)}</span></button></li>)}</ul>
+        : <p className="mt-2 text-sm text-slate-500">{inv.refillNone}</p>}
     </div>
   </section>;
 }
