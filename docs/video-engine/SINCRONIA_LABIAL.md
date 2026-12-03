@@ -79,3 +79,9 @@ Visto a ojo, cuadro por cuadro: la boca ya no "habla" el video original, se qued
 - sync.so modelos: https://sync.so/docs/models · VASA-1: https://arxiv.org/abs/2404.10667 · OmniHuman-1: https://arxiv.org/abs/2502.01061
 - MediaPipe Face Landmarker: https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
 Notas completas con fecha de consulta: `research_notes/Sincronía labial y rostro natural/ingenieria_avatares.md` (copiado en `docs/video-engine/investigacion/`).
+
+## v3.1 (3-dic-2026)
+- Referencias de "boca cerrada" ahora exigen también **ancho normal de boca**: los labios redondeados (o/u) tienen poca apertura y se colaban como "cerrados" (Rolando escuchando con la boca en "u"). Se usan todos los cuadros del video fuente en caché como candidatos (antes solo los que se reproducían).
+- El tono dentro de la zona de la boca se toma del cuadro de referencia cerrado (quitaba un anillo pálido alrededor de la boca al escuchar).
+- Axira: de sus 142 cuadros **ninguno** tiene la boca cerrada y relajada a la vez; con su material actual (480×576, 5.6 s) no se puede llegar más lejos.
+- Pendiente: el alineador no encontró las p/b/m en una pista con 6 s de silencio en medio (diálogo); hay que alinear cada turno por separado.

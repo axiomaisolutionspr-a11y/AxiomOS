@@ -160,22 +160,26 @@ def main():
     else:
         L, boxes, lat = list(prep["L"]), prep["boxes"], prep["lat"]
         print(f"video del personaje desde la caché en {time.time() - t0:.1f}s", flush=True)
-    frames, L, boxes, lat = frames[:n_src], L[:n_src], boxes[:n_src], lat[:n_src]
+    # all cached source frames stay available as closed-mouth references; only the first n_src are played
 
     # reference frames: the source person was already talking; using each frame as its own reference lets that
     # old mouth rhythm leak into the result (measured: corr 0.68 with the source mouth on Axira). Use instead,
     # for every frame, the closed-mouth frame with the most similar head pose.
-    ref_of = list(range(n_src))
+    ref_of = list(range(len(L)))
     if a.ref_mode == "closed":
         Ls = np.stack(L)
         fwid = np.linalg.norm(Ls[:, 234] - Ls[:, 454], axis=1)
         opening = np.mean([np.linalg.norm(Ls[:, u] - Ls[:, l], axis=1) for u, l in [(13, 14), (82, 87), (312, 317)]], 0) / fwid
-        closed = np.where(opening <= np.percentile(opening, 25))[0]
+        # closed AND relaxed: rounded lips (o/u) also have a small gap, so require a normal mouth width too
+        width = np.linalg.norm(Ls[:, 61] - Ls[:, 291], axis=1) / fwid
+        closed = np.where((opening <= np.percentile(opening, 30)) & (width >= np.percentile(width, 45)))[0]
+        if len(closed) < 5:
+            closed = np.where(opening <= np.percentile(opening, 25))[0]
         POSE = [33, 263, 1, 61, 291, 199, 234, 454, 10, 152]
         def pose(p):
             q = p[POSE] - p[POSE].mean(0); return (q / (np.linalg.norm(q) + 1e-9)).ravel()
         PC = np.stack([pose(Ls[c]) for c in closed])
-        ref_of = [int(closed[np.argmin(np.linalg.norm(PC - pose(Ls[k]), axis=1))]) for k in range(n_src)]
+        ref_of = [int(closed[np.argmin(np.linalg.norm(PC - pose(Ls[k]), axis=1))]) for k in range(len(L))]
         print(f"referencias con boca cerrada: {len(closed)} cuadros candidatos", flush=True)
 
     order = list(range(n_src)) + list(range(n_src - 1, -1, -1))  # forward, then backward
@@ -302,6 +306,9 @@ def main():
                     cv2.fillPoly(lp, [np.array([Pw[i] for i in LIPS], np.int32)], 1.0)
                     lp = cv2.GaussianBlur(cv2.dilate(lp, np.ones((3, 3), np.uint8), iterations=max(1, int(fw * 0.015))), (0, 0), fw * 0.012)[..., None]
                     zone = 1 - skin
+                    # tone inside the mouth zone from the closed reference (no leak, no pale ring at the edge);
+                    # outside it, tone was already taken from the real frame
+                    g = g + (cv2.GaussianBlur(rf, (0, 0), sL) - cv2.GaussianBlur(g, (0, 0), sL)) * zone * (1 - np.clip(lp * 1.2, 0, 1) * 0.5)
                     g = g + detail * 0.9 * skin + rdetail * 0.85 * zone * (1 - np.clip(lp * 1.2, 0, 1))
                     # lips: the 256 px model renders them soft and a bit too pink → match their color to the real
                     # (reference) lips and sharpen a little, only inside the lips
