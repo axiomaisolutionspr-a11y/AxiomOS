@@ -30,6 +30,8 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("inp"); ap.add_argument("out")
     ap.add_argument("--exp", type=float, default=0.45); ap.add_argument("--eyes", type=float, default=1.0)
     ap.add_argument("--lips", type=float, default=0.0); ap.add_argument("--head", type=float, default=1.0)
+    ap.add_argument("--eyes-from", help="take the blink from another template (.pkl)")
+    ap.add_argument("--blink-at", type=float, nargs="*", default=[1.4, 4.0], help="seconds where to place it (with --eyes-from)")
     ap.add_argument("--keep-blinks", type=int, default=-1, help="keep only the N strongest blinks (-1 = all)")
     ap.add_argument("--blink-window", type=float, default=1.2, help="seconds; eye changes slower than this are removed")
     a = ap.parse_args()
@@ -54,6 +56,21 @@ def main():
         for c in keep: mask[max(0, c - 6):c + 7] = True
         for j in EYES: D[~mask, j] = 0
         print(f"parpadeos encontrados en el conductor: {len(ev)}; conservados en cuadros {keep}")
+    if a.eyes_from:  # blinks from another real recording (the main driver may have none: Axira's clip has 0)
+        d2 = pickle.load(open(a.eyes_from, "rb"))["motion"]
+        E2 = np.stack([np.array(m["exp"])[0] for m in d2]); D2 = E2 - E2[0]
+        for j in EYES: D2[:, j] = D2[:, j] - median_filter(D2[:, j], size=(k, 1), mode="nearest")
+        sig = D2[:, EYES, 1].mean(1); amp = np.abs(sig - np.median(sig)); ev = []
+        for i in np.argsort(-amp):
+            if amp[i] < 0.3 * amp.max(): break
+            if all(abs(i - j) > 8 for j in ev): ev.append(int(i))
+        c = ev[0]; win = D2[max(0, c - 6):c + 7][:, EYES]          # the strongest real blink, ±6 frames
+        for j in EYES: D[:, j] = 0
+        for at in a.blink_at:                                      # place it where the planner wants it
+            s0 = int(at * d.get("output_fps", 25)) - 6
+            for q in range(len(win)):
+                if 0 <= s0 + q < len(M): D[s0 + q, EYES] = win[q]
+        print(f"parpadeo real copiado de {a.eyes_from} (cuadro {c}) en {a.blink_at} s")
     for i, m in enumerate(M):
         m["exp"] = (e0 + D[i][None] * w[None]).astype(np.float32)
         if a.head != 1.0:

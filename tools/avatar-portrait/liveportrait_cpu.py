@@ -54,6 +54,7 @@ def main():
     ap.add_argument("--region", default="all", choices=["all", "pose", "exp", "eyes", "lip"])
     ap.add_argument("--scale", type=float, default=2.8, help="crop size around the face (bigger = the paste edge falls on hair/background, not on the forehead)")
     ap.add_argument("--no-relative", action="store_true")
+    ap.add_argument("--template-only", action="store_true", help="only extract the driving motion template (.pkl next to the driving video); minutes instead of the full render")
     ap.add_argument("--no-paste", action="store_true", help="output only the 512 face crop")
     a = ap.parse_args()
     a.source, a.driving, a.out = map(os.path.abspath, (a.source, a.driving, a.out))
@@ -82,6 +83,16 @@ def main():
     args.flag_stitching = True
     args.scale = a.scale
     pipe = LivePortraitPipeline(inference_cfg=pick(InferenceConfig, args), crop_cfg=pick(CropConfig, args))
+    if a.template_only:
+        import src.live_portrait_pipeline as lpp
+        class _Stop(Exception): pass
+        real_dump = lpp.dump
+        def dump_then_stop(wfp, obj):
+            real_dump(wfp, obj); print(wfp); raise _Stop()
+        lpp.dump = dump_then_stop
+        try: pipe.execute(args)
+        except _Stop: return
+        return
     wfp, wfp_concat = pipe.execute(args)
     os.replace(wfp, os.path.abspath(a.out)) if os.path.abspath(wfp) != os.path.abspath(a.out) else None
     print(os.path.abspath(a.out))

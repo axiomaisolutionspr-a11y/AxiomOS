@@ -31,3 +31,20 @@ python3 tools/avatar-qa/fix_av_offset.py b.mp4 final.mp4 --text "…"
 ```
 Pesos de LivePortrait: `HF_HUB_DISABLE_XET=1` + `hf_hub_download("KlingTeam/LivePortrait", "liveportrait/...")`
 (solo `base_models/*`, `retargeting_models/*` y `landmark.onnx`; **no** la carpeta `insightface/`).
+
+## Axira v4 (3-dic-2026, tercer ciclo) — compuerta 7/9, de frente, expresiva
+```bash
+# movimiento de la propia Axira (1 min) y cuerpo desde un cuadro con labios cerrados (~18 min / 132 cuadros)
+python3 tools/avatar-portrait/liveportrait_cpu.py --source frontal_fuente_v4.jpg --driving clip_axira.mp4 --out x.mp4 --template-only
+python3 tools/avatar-portrait/tune_motion.py clip_axira.pkl ok.pkl --exp 0.6 --head 1.0 --eyes 1.8 --eyes-from drv_rolando.pkl --blink-at 2.2
+python3 tools/avatar-portrait/liveportrait_cpu.py --source frontal_fuente_v4.jpg --driving ok.pkl --out cuerpo.mp4
+# calibración de apertura con verdad de terreno (opcional; usada por mouth_retrieval --open-gain/--open-bias)
+python3 tools/avatar-neural/musetalk_cpu.py --video clip_axira.mp4 --audio clip_axira.wav --out self.mp4 --text "…"
+python3 tools/avatar-neural/calibrate_articulation.py --real clip_axira.mp4 --generated self.mp4 --out calib.json
+# boca, conducta, sincronía, control relativo a la fuente
+python3 tools/avatar-neural/musetalk_cpu.py --video cuerpo.mp4 --audio voz.wav --out m.mp4 --text "…"
+python3 tools/avatar-behavior/behavior.py --video m.mp4 --out b.mp4 --head 0.3 --blinks 0
+python3 tools/avatar-qa/fix_av_offset.py b.mp4 final.mp4 --text "…"
+python3 tools/avatar-qa/audit.py final.mp4 --gate --ref-json auditoria_de_la_fuente.json
+```
+Nota: LivePortrait reduce la fuente a 1280 px de alto (`source_max_dim`); el cuerpo sale en 720×1280.

@@ -78,6 +78,32 @@ Nitidez y borde fallan por la fuente, no por la boca: el cuerpo de LivePortrait 
 (la cara mide 184 px y viene de una grabación de la pantalla del teléfono). Con el archivo original del video
 de Axira deberían subir. Tiempo: LivePortrait ~8.5 s por cuadro en 2 núcleos (100 cuadros ≈ 14 min), MuseTalk ~9 min.
 
+## Axira con el video nuevo ("Video sin título 11", 3-dic-2026, tercer ciclo)
+El video trae el mismo clip de 5.2 s dos veces (0–5.2 s y 8.3–14 s) y un plano de un quiosco en medio. Se usó el clip.
+
+**Cómo articula la Axira real** (medido en ese clip, con su audio): apertura media al hablar 0.068, rango 0.157
+(nuestra v2: 0.072), velocidad de labios 0.25, cabeza 2.2/5.2/3.7°, expresión 0.20 (muy expresiva, sonríe mucho),
+0 parpadeos en 5 s, y **en las pausas descansa sonriendo con los labios separados (0.03–0.04)**.
+Verdad de terreno (MuseTalk reconstruyendo su propio video con su propio audio): correlación 0.75, la boca
+generada adelanta 40 ms y abre 32 % menos. Calibración aprendida (ridge, λ = 1, validación 5 bloques): ×1.03 + 0.006.
+
+| Métrica (mismo audio) | Antes | v2 (grabación de pantalla) | v3 (video nuevo directo) | **v4 (LivePortrait desde el video nuevo)** |
+|---|---|---|---|---|
+| Giro medio | 35.3° | 2.1° | 0.2° | **0.3°** |
+| Pausas largas: movimiento | 0.216 | 0.038 | 0.109 | **0.044** |
+| Pausas con boca cerrada | 0.51 | 0.92 | 0.15 | **0.90** |
+| p/b/m cerradas | 0.81 | 1.0 | 0.94 | 0.94 |
+| Correlación boca-voz | 0.17 | 0.36 | 0.18 | 0.33 |
+| Cabeza yaw/pitch/roll (°) | 2.0/2.1/4.9 | 1.7/4.5/0.5 | 2.3/3.8/3.9 | 1.9/3.4/3.3 |
+| Expresión | 0.168 | 0.035 | 0.214 | **0.162** |
+| Nitidez (umbral relativo a su fuente 1.26) | 0.97 | 1.34 | 1.23 | 1.19 |
+| Parpadeos/min | 0 | 16.8 | 0 | 0 (el parpadeo insertado quedó débil para el detector) |
+| Compuerta | 5/9 | 7/9 | 6/9 | **7/9** |
+
+v3 falló porque el cuerpo era el propio clip hablando y sonriendo con los labios abiertos: no había una boca
+cerrada de reposo. v4 parte de un solo cuadro con los labios cerrados y toma de Axira solo la cabeza y la cara.
+La búsqueda de bocas reales se descartó sola (error de forma 0.076 > 0.06): 5 s de Axira no alcanzan.
+
 ## Prueba de punta a punta
 `render-video.mjs` con Rolando (voz clonada, 4.3 s, 1080×1920): MuseTalk → bocas reales → conducta →
 auditoría. 7.5 min en 2 núcleos. Compuerta 9/9 (nitidez 2.35, 13.8 parpadeos/min, audio−video 3 ms).

@@ -1,5 +1,12 @@
 # Cambios
 
+## 2026-12-03 (tercer ciclo)
+- Axira v4 desde el video nuevo: cuerpo LivePortrait con la cabeza y la cara de la propia Axira y labios cerrados.
+- `calibrate_articulation.py`: verdad de terreno de sincronía y calibración de apertura (regresión ridge + validación cruzada, CS50 AI semana 4).
+- `liveportrait_cpu.py --template-only`; `tune_motion.py --eyes-from/--blink-at`; `mouth_retrieval.py --open-gain/--open-bias`;
+  `audit.py --ref-json` (nitidez y borde juzgados contra la fuente del personaje).
+- `LEARNING_LOG.md`: Harvard CS50 AI semanas 2 y 4.
+
 ## 2026-12-03 (segundo ciclo)
 - Axira de frente: `tools/avatar-portrait/liveportrait_cpu.py` (LivePortrait en CPU sin InsightFace) y
   `tune_motion.py` (adaptar movimiento de otra persona: labios 0, solo parpadeos rápidos, expresión 45 %).

@@ -76,10 +76,20 @@ def to_canon(P, template):
     return np.c_[P, np.ones(len(P))] @ M.T
 
 
-def descriptor(P, template, fw0):
+def descriptor(P, template, fw0, cal=None):
+    """cal = (gain, bias) learned by calibrate_articulation.py: maps the generated (MuseTalk) mouth opening to
+    the person's real opening scale. Applied to the driven mouth only, never to the library."""
     C = to_canon(P, template) / fw0
-    lips = np.r_[C[LIPS_OUT], C[LIPS_IN]]; lc = C[[61, 291]].mean(0)
+    lc = C[[61, 291]].mean(0)
     gap = np.mean([np.linalg.norm(C[u] - C[l]) for u, l in [(13, 14), (82, 87), (312, 317)]])
+    if cal is not None and cal != (1.0, 0.0):
+        g, b = cal; new = max(0.0, g * gap + b); k = new / gap if gap > 1e-4 else 1.0
+        C = C.copy()
+        low = LIPS_IN[1:10] + LIPS_OUT[1:10]            # lower lip (inner + outer) follows the jaw opening
+        C[low, 1] = lc[1] + (C[low, 1] - lc[1]) * k
+        C[CHIN, 1] = lc[1] + (C[CHIN, 1] - lc[1]) * (1 + (k - 1) * 0.5)
+        gap = new
+    lips = np.r_[C[LIPS_OUT], C[LIPS_IN]]
     wid = np.linalg.norm(C[61] - C[291])
     # the opening (closed for p/b/m!) and the width matter most to the eye: weighted much higher than the outline
     return np.r_[(lips - lc).ravel(), 0.6 * (C[CHIN] - lc).ravel(), 0.6 * (lc - C[1]).ravel(), [gap * OPEN_W] * 8, [wid * 2.0] * 4]
@@ -135,6 +145,8 @@ def main():
     ap.add_argument("--silence-switch", type=float, default=4.0, help="multiplier of --switch inside silences")
     ap.add_argument("--pose-w", type=float, default=1.5)
     ap.add_argument("--open-w", type=float, default=4.0, help="weight of the lip opening in the shape match")
+    ap.add_argument("--open-gain", type=float, default=1.0, help="from calibrate_articulation.py")
+    ap.add_argument("--open-bias", type=float, default=0.0)
     ap.add_argument("--topk", type=int, default=60)
     ap.add_argument("--text", help="script of the audio: p/b/m (and silences) then prefer real CLOSED library frames")
     ap.add_argument("--lang", default="es")
@@ -180,7 +192,8 @@ def main():
         P_dr.append(P)
     T = len(P_dr)
     first = next(p for p in P_dr if p is not None); P_dr = [p if p is not None else first for p in P_dr]
-    D_dr = np.stack([descriptor(P, template, fw0) for P in P_dr]); Q_dr = np.stack([pose_of(P) for P in P_dr])
+    cal = (a.open_gain, a.open_bias)
+    D_dr = np.stack([descriptor(P, template, fw0, cal) for P in P_dr]); Q_dr = np.stack([pose_of(P) for P in P_dr])
     speech = speech_mask(a.driven, T)
 
     # 3) Viterbi over the top-k candidates of each frame

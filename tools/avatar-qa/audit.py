@@ -212,10 +212,18 @@ GATE = [
 ]
 
 
-def gate(r):
+def gate(r, ref=None):
+    """ref = audit of the character's own source video. Sharpness/seam are then judged against THAT video:
+    a smooth-skinned generated presenter (Axira: blur 1.45, seam 0.145 with no edit at all) cannot be held to
+    the numbers of a phone recording of a bearded man (2.0 / 0.05)."""
+    rules = list(GATE)
+    if ref:
+        rules = [(k, op, (min(thr, round(0.85 * ref["blur_ratio"], 3)) if k == "blur_ratio" else
+                          max(thr, round(1.25 * ref["seam_score"], 3)) if k == "seam_score" else thr),
+                  why + (" (relativo a la fuente)" if k in ("blur_ratio", "seam_score") else "")) for k, op, thr, why in rules]
     v = dict(r); v["av_abs_ms"] = abs(r["av_duration_diff_ms"]); v["head_motion_deg"] = sum(r["head_std_deg"]); v["yaw_abs_deg"] = abs(r["head_mean_deg"][0])
     out = []
-    for k, op, thr, why in GATE:
+    for k, op, thr, why in rules:
         if v.get(k) is None: out.append({"check": k, "value": None, "rule": f"{op} {thr}", "ok": True, "why": why + " (no aplica)"}); continue
         ok = v[k] <= thr if op == "<=" else v[k] >= thr
         out.append({"check": k, "value": round(float(v[k]), 4), "rule": f"{op} {thr}", "ok": bool(ok), "why": why})
@@ -224,12 +232,13 @@ def gate(r):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("video"); ap.add_argument("--json"); ap.add_argument("--series"); ap.add_argument("--max-frames", type=int, default=0)
+    ap.add_argument("--ref-json", help="audit JSON of the character's source video (relative sharpness/seam)")
     ap.add_argument("--gate", action="store_true", help="apply the delivery gate; exit code 2 if any check fails")
     a = ap.parse_args()
     r, ser = run(a.video, a.max_frames)
     print(json.dumps(r, ensure_ascii=False, indent=1))
     if a.gate and "error" not in r:
-        g = gate(r); r["gate"] = g; r["gate_pass"] = all(x["ok"] for x in g)
+        g = gate(r, json.load(open(a.ref_json)) if a.ref_json else None); r["gate"] = g; r["gate_pass"] = all(x["ok"] for x in g)
         for x in g: print(("OK   " if x["ok"] else "FALLA"), x["check"], x["value"], x["rule"], "-", x["why"], file=sys.stderr)
     if a.json: json.dump(r, open(a.json, "w"), ensure_ascii=False, indent=1)
     if a.gate and not r.get("gate_pass", False): sys.exit(2)

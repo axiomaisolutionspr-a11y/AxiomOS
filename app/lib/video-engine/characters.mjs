@@ -4,7 +4,7 @@
 export const CHARACTERS = [
   { id: "axira", name: "Axira", folder: "public/avatars/axira", voice: { es: "ef_dora", en: "af_heart" }, gender: "f", shot: "9:20", neural: { video: "assets/characters/axira/frontal.mp4", retouch: 0,
       // body = authorized frontal frame animated with LivePortrait (head, blinks); see docs/avatar-engine/FACIAL_ANIMATION.md
-      behavior: { head: 0.4, blinks: 0 } }, note: "Asistente de AxiomAI (ejemplo)." },
+      behavior: { head: 0.3, blinks: 0 } }, note: "Asistente de AxiomAI (ejemplo)." },
   { id: "rolando", name: "Rolando", folder: "public/avatars/rolando", voice: { es: "em_alex", en: "am_michael" }, gender: "m", shot: "9:16",
     // neural mode (when the open models are installed): his cloned voice + MuseTalk mouth over his real video
     clone: "assets/characters/rolando/voz.wav", neural: { video: "assets/characters/rolando/fuente.mp4", retouch: 1.0,

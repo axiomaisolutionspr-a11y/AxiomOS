@@ -12,3 +12,6 @@
 | 3-dic | Igual pero labios 0 y expresión 45 % | ojos cerrados 2–3 s | se copió la apertura lenta de los ojos de Rolando (miraba abajo) |
 | 3-dic | Igual, todos los parpadeos del conductor (3 en 4 s) | 30–33 parpadeos/min | el cuerpo de 4 s se repite ida y vuelta | `--keep-blinks 1` → 16.8/min |
 | 3-dic | Descargar pesos de Hugging Face con el método nuevo (xet) | error de red | el servidor cas-server.xethub.hf.co no está permitido | `HF_HUB_DISABLE_XET=1` |
+| 3-dic | Bocas reales de Axira con biblioteca de 5 s | se descartó sola (error 0.076) | pocas formas de boca, igual que Rolando con 12 s | grabar 1–2 min |
+| 3-dic | Video nuevo de Axira directo como cuerpo (v3) | pausas cerradas 15 %, correlación 0.18 | descansa sonriendo con labios separados; el cuerpo ya habla | cuadro con labios cerrados + LivePortrait (v4) |
+| 3-dic | Calibrar la apertura por momentos (σ real / σ generado) | perdió en validación cruzada contra ridge | 130 cuadros, mucho ruido por bloque | se usa ridge; repetir con más video |
