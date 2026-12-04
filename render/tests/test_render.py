@@ -59,3 +59,13 @@ def test_post_end_to_end(tmp_path):
     info = post.main([raw, voice, out, "--size", "540x960"])
     assert info["final"]["w"] == 540 and info["final"]["h"] == 960 and info["brand"]
     assert 2.5 < info["final"]["dur"] <= 3.05
+
+
+def test_resolve_offset_fixed_and_fallback(tmp_path):
+    import post
+    assert post.resolve_offset("x.mp4", "y.wav", "-0.3") == (-0.3, "fixed")
+    clip = tmp_path / "c.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x284:rate=16:duration=2",
+                    "-f", "lavfi", "-i", "sine=frequency=300:duration=2", "-shortest", str(clip)], check=True)
+    off, how = post.resolve_offset(str(clip), str(clip), "auto")
+    assert off == post.FALLBACK_OFFSET and how.startswith("default")

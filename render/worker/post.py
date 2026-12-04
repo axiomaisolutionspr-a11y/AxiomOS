@@ -4,7 +4,8 @@
     python3 post.py raw.mp4 voice.wav final.mp4 [--offset -0.24] [--size 1080x1920] [--no-brand] [--logo LOGO]
 
 Steps (all ffmpeg, CPU only, a few seconds per minute of video):
-  1. Re-mux the ORIGINAL voice with a fixed offset. Wan2.2-S2V output lags the voice by ~240 ms
+  1. Re-mux the ORIGINAL voice with an offset: `--offset auto` (default) measures it per clip with av_offset.py
+     and falls back to −0.24 s when the measurement is weak, the clip is short or MediaPipe is missing. Wan2.2-S2V output lags the voice by ~240 ms
      (measured 3 and 4-dic-2026: SyncNet offset −6 frames → 0 after −0.24 s, confidence 7.96 → 8.44).
   2. Upscale + center-crop to the delivery size (default vertical 1080×1920), lanczos.
   3. "Powered by AxiomAI" badge in the bottom-right corner (CEO rule: every AxiomAI product carries it).
@@ -44,6 +45,25 @@ def make_badge(logo, out_png, width):
     im.alpha_composite(lg, ((W - lg.width) // 2, th + 2 * pad)); im.save(out_png)
 
 
+FALLBACK_OFFSET = -0.24
+
+
+def resolve_offset(raw, voice, spec):
+    """Number → use it. 'auto' → measure; keep the fallback unless the measurement is trustworthy."""
+    if spec != "auto": return float(spec), "fixed"
+    try:
+        if probe(raw)["dur"] < 8: return FALLBACK_OFFSET, "default (clip < 8 s)"
+        # runs in its own interpreter (AV_PYTHON, e.g. a small venv with mediapipe) so it can't clash with Wan's deps
+        py = os.environ.get("AV_PYTHON", sys.executable)
+        r = subprocess.run([py, os.path.join(HERE, "av_offset.py"), raw, voice], capture_output=True, text=True,
+                           timeout=600, check=True)
+        m = json.loads(r.stdout.strip().splitlines()[-1])
+        if m["corr"] >= 0.10 and m["corr"] - m["corr_at_zero"] >= 0.05: return m["offset_s"], f"measured (corr {m['corr']})"
+        return FALLBACK_OFFSET, f"default (weak measurement, corr {m['corr']})"
+    except Exception as e:  # no mediapipe / no model / no face → never block delivery
+        return FALLBACK_OFFSET, f"default ({type(e).__name__})"
+
+
 def build_cmd(raw, voice, out, offset, size, badge_png):
     W, H = size
     vf = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1[v0]")
@@ -64,7 +84,7 @@ def build_cmd(raw, voice, out, offset, size, badge_png):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("raw"); ap.add_argument("voice"); ap.add_argument("out")
-    ap.add_argument("--offset", type=float, default=-0.24); ap.add_argument("--size", default="1080x1920")
+    ap.add_argument("--offset", default="auto"); ap.add_argument("--size", default="1080x1920")
     ap.add_argument("--no-brand", action="store_true"); ap.add_argument("--logo", default=DEFAULT_LOGO)
     a = ap.parse_args(argv)
     W, H = (int(x) for x in a.size.lower().split("x"))
@@ -73,8 +93,10 @@ def main(argv=None):
         if not a.no_brand:
             if not os.path.exists(a.logo): sys.exit(f"logo not found: {a.logo} (use --no-brand to skip)")
             badge = os.path.join(tmp, "badge.png"); make_badge(a.logo, badge, max(120, W // 6))
-        subprocess.run(build_cmd(a.raw, a.voice, a.out, a.offset, (W, H), badge), check=True)
-        info = {"out": a.out, "in": probe(a.raw), "final": probe(a.out), "offset_s": a.offset, "brand": bool(badge)}
+        offset, how = resolve_offset(a.raw, a.voice, a.offset)
+        subprocess.run(build_cmd(a.raw, a.voice, a.out, offset, (W, H), badge), check=True)
+        info = {"out": a.out, "in": probe(a.raw), "final": probe(a.out), "offset_s": offset, "offset_from": how,
+                "brand": bool(badge)}
         print(json.dumps(info)); return info
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

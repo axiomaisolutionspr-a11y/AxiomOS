@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); WORKER = os.path.join(HERE, "
 sys.path.insert(0, WORKER)
 import run_job  # noqa: E402
 
-WORKER_FILES = ("bootstrap.sh", "run_job.py", "post.py", "powered-by-logo.webp")
+WORKER_FILES = ("bootstrap.sh", "run_job.py", "post.py", "av_offset.py", "face_landmarker.task", "powered-by-logo.webp")
 
 
 def main(argv=None):
