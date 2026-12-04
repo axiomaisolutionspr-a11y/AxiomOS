@@ -48,7 +48,11 @@ Ver `docs/avatar-engine/QA_V6_RESPUESTA.md`.
 - SyncNet confidence (higher = better; >6 is good) / AV offset in frames:
   - Wan2.2-S2V-14B, 5 s from one photo: **8.10** / −6 (offset to check; may come from re-muxing the 5 s voice)
   - MuseTalk V5 (current): 4.22 / −2
-  - LatentSync 1.6 (16.6 s voice over long body): offset **0**; confidence line not captured in the photo — read it from the downloaded zip.
+  - LatentSync 1.6 (16.6 s voice over long body): **7.55** / 0 (re-measured locally on CPU from the CEO's zip)
+  - Wan re-measured: 8.08 / −6; with its audio moved 240 ms earlier → **8.40 / 0** → Wan's output needs a fixed 240 ms audio correction.
+  - Commercial gate (audit.py --mode comercial): LatentSync passes blur 1.34 (MuseTalk V5 fails at 1.08), seam, blinks, head; fails torso (the source body is frozen) and av_abs 72 ms (trim). Wan passes blur 1.75; torso meter reads 100 % still despite visible hand gestures → torso meter must be checked on Wan footage.
+  - Visual: Wan = sharpest mouth, teeth, real hand gestures, but invents details (bracelet, loses sleeve logo). LatentSync = keeps our body video exactly, softer mouth with smaller openings.
+  - Evidence: docs/avatar-engine/evidence/gpu_2026-12-03/
 - Timing: Wan 48 min per 5 s clip (SDPA, offload) → $9.23/min; LatentSync < 4 min for 16.6 s incl. model load → ≈ $0.23/min.
 - Outputs (in the CEO's resultados_gpu.zip): A_latentsync_axira.mp4, B_wan_5s.mp4, B_wan_5s_voz.mp4. Instance destroyed; ≈ $1.90 spent.
 - Next: watch the videos side by side; replace InsightFace in LatentSync before any commercial use; try Wan at 480p / fewer steps / flash-attn to cut cost.
