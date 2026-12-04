@@ -13,6 +13,7 @@ import {
 import { VENTAS_APPOINTMENTS, VENTAS_CALLS, VENTAS_CONVERSATIONS, VENTAS_FOLLOWUPS, VENTAS_INVENTORY, VENTAS_PROSPECTS, VENTAS_REPLIES, VENTAS_TEXT,
   VENTAS_SILENCE_HOURS, VENTAS_SOURCES, type Appointment, type InventoryItem } from "./demo-ventas";
 import { LEAD_TIERS, nextQualifyingQuestion, scoreLead, summarizeLeads } from "../../../lib/lead-quality.js";
+import { BASIC_LIMITS, METERS, alertsCrossed, estimateInvoice, meterStatus } from "../../../lib/axira-usage.js";
 
 export type Profile = "axiomai" | "ventas";
 type L2 = { es: string; en: string };
@@ -26,16 +27,16 @@ let PROFILE: Profile = "axiomai";
 function profileText(lang: Lang) {
   const base = demoText(lang);
   if (PROFILE !== "ventas") return { ...base, quickPriceQuestion: lang === "en" ? "How much is AxiomOS Basic?" : "¿Cuánto cuesta AxiomOS Básico?", agenda: VENTAS_TEXT[lang].agenda, inventory: VENTAS_TEXT[lang].inventory,
-    quality: VENTAS_TEXT[lang].quality,
-    sections: { ...base.sections, agenda: VENTAS_TEXT[lang].agenda.title, inventario: VENTAS_TEXT[lang].inventory.title, filtro: VENTAS_TEXT[lang].quality.section } };
+    quality: VENTAS_TEXT[lang].quality, usage: VENTAS_TEXT[lang].usage,
+    sections: { ...base.sections, agenda: VENTAS_TEXT[lang].agenda.title, inventario: VENTAS_TEXT[lang].inventory.title, filtro: VENTAS_TEXT[lang].quality.section, consumo: VENTAS_TEXT[lang].usage.section } };
   const v = VENTAS_TEXT[lang];
-  return { ...base, ...v, sim: { ...base.sim, ...v.sim }, sections: { ...base.sections, agenda: v.agenda.title, inventario: v.inventory.title, filtro: v.quality.section } };
+  return { ...base, ...v, sim: { ...base.sim, ...v.sim }, sections: { ...base.sections, agenda: v.agenda.title, inventario: v.inventory.title, filtro: v.quality.section, consumo: v.usage.section } };
 }
 
 type Catalog = { status?: string; items: unknown[]; knowledge: unknown[] };
-const ALL_SECTIONS = ["inicio", "conversaciones", "filtro", "prospectos", "agenda", "inventario", "seguimientos", "llamadas", "campanas", "panel", "brain", "actividad"] as const;
+const ALL_SECTIONS = ["inicio", "conversaciones", "filtro", "prospectos", "agenda", "inventario", "seguimientos", "llamadas", "campanas", "panel", "consumo", "brain", "actividad"] as const;
 type Section = typeof ALL_SECTIONS[number];
-const sectionsFor = (p: Profile): readonly Section[] => p === "ventas" ? ALL_SECTIONS : ALL_SECTIONS.filter((s) => s !== "agenda" && s !== "inventario" && s !== "filtro");
+const sectionsFor = (p: Profile): readonly Section[] => p === "ventas" ? ALL_SECTIONS : ALL_SECTIONS.filter((s) => s !== "agenda" && s !== "inventario" && s !== "filtro" && s !== "consumo");
 const tourFor = (p: Profile): Section[] => sectionsFor(p).filter((s) => s !== "inicio" && s !== "actividad");
 
 type Extra = { from: "agent" | "axira" | "client" | "system"; text: string };
@@ -56,6 +57,9 @@ function initialState() {
     appointments: DATA.appointments.map((a) => ({ ...a })),
     notes: {} as Record<string, string[]>,
     manualTiers: {} as Record<string, LeadTier>,
+    usage: { axira_responses: 312, call_minutes: 74, axira_voice_minutes: 18, brain_questions: 23, meta_service_messages: 312 } as Record<string, number>,
+    usageAlerts: [] as string[],
+    overageMode: "seguir" as "seguir" | "pausar",
     campaigns: [] as Array<{ name: string; recipients: number }>,
     log: [] as string[],
   };
@@ -135,6 +139,7 @@ export default function DemoTour({ lang, catalog, profile = "axiomai" }: { lang:
     {calling && <CallScreen t={t} lang={lang} p={prospect(calling)} setState={setState} log={log} close={() => setCalling(null)} />}
     {section === "campanas" && <Campaigns t={t} state={state} setState={setState} log={log} />}
     {section === "panel" && <Dashboard t={t} state={state} unread={unread} overdue={overdue} />}
+    {section === "consumo" && <UsagePanel t={t} state={state} setState={setState} log={log} />}
     {section === "brain" && <BrainDemo t={t} lang={lang} catalog={catalog} state={state} overdue={overdue} log={log} />}
     {section === "actividad" && <Activity t={t} state={state} />}
 
@@ -947,6 +952,82 @@ function LeadFilter({ t, lang, state, setState, log, openContact }: {
         <p><strong>{q.next}:</strong> {pick(trialResult.next, lang)}</p>
       </div>}
       <p className="mt-3 text-xs text-slate-500">{q.note}</p>
+    </div>
+  </section>;
+}
+
+// ===== Consumo del mes (perfil ventas) =====
+const money2 = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+function UsagePanel({ t, state, setState, log }: { t: T; state: St; setState: SetSt; log: (l: string) => void }) {
+  const u = t.usage;
+  const resp = meterStatus(state.usage.axira_responses, BASIC_LIMITS.axira_responses);
+  const paused = state.overageMode === "pausar" && resp.used >= resp.included;
+  const addReplies = (n: number) => setState((st) => {
+    const before = st.usage.axira_responses;
+    const cap = st.overageMode === "pausar" ? Math.max(before, BASIC_LIMITS.axira_responses) : Infinity;
+    const after = Math.min(before + n, cap);
+    const crossed = alertsCrossed(before, after, BASIC_LIMITS.axira_responses);
+    const msgs = crossed.map((lvl) => u.alert(lvl, after, BASIC_LIMITS.axira_responses));
+    return { ...st, usage: { ...st.usage, axira_responses: after, meta_service_messages: st.usage.meta_service_messages + (after - before) },
+      usageAlerts: [...msgs, ...st.usageAlerts], log: [...msgs, ...st.log].slice(0, 40) };
+  });
+  const invoice = (planCents: number) => estimateInvoice({ planCents, usage: state.usage });
+  const levelStyle: Record<string, string> = { ok: "bg-green-100 text-green-950", aviso: "bg-amber-100 text-amber-950", limite: "bg-orange-100 text-orange-950", exceso: "bg-red-100 text-red-900" };
+  const barStyle: Record<string, string> = { ok: "bg-green-500", aviso: "bg-amber-400", limite: "bg-orange-500", exceso: "bg-red-500" };
+
+  return <section className="grid gap-4">
+    <div className="rounded-2xl bg-white p-5 shadow-sm">
+      <h2 className="text-xl font-bold">{u.title}</h2>
+      <p className="mt-1 text-sm text-slate-600">{u.intro}</p>
+      <ul className="mt-4 grid gap-3">
+        {METERS.map((m) => { const s = meterStatus(state.usage[m] ?? 0, BASIC_LIMITS[m]);
+          return <li key={m} className="fx-card rounded-xl border border-slate-200 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="font-semibold">{u.meters[m]}</span>
+              <span className="flex items-center gap-2"><span>{u.of(s.used, s.included)}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${levelStyle[s.level]}`}>{u.levels[s.level]}</span></span>
+            </div>
+            <div className="mt-2 h-2 w-full rounded-full bg-slate-100" aria-hidden="true">
+              <div className={`h-2 rounded-full ${barStyle[s.level]}`} style={{ width: `${Math.min(100, s.pct)}%` }} />
+            </div>
+          </li>; })}
+      </ul>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={paused} onClick={() => addReplies(1)}>{u.add1}</button>
+        <button type="button" className="rounded-lg px-3 py-2 text-sm disabled:opacity-50" disabled={paused} onClick={() => addReplies(50)}>{u.add50}</button>
+      </div>
+      {paused && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{u.paused}</p>}
+    </div>
+
+    <div className="rounded-2xl bg-white p-5 shadow-sm">
+      <h3 className="font-bold">{u.modeTitle}</h3>
+      <div className="mt-2 grid gap-2 text-sm">
+        {([["seguir", u.modeKeep], ["pausar", u.modePause]] as const).map(([k, label]) => <label key={k} className="flex items-center gap-2">
+          <input type="radio" name="overage" checked={state.overageMode === k} onChange={() => { setState((st) => ({ ...st, overageMode: k })); log(label); }} />{label}
+        </label>)}
+      </div>
+    </div>
+
+    <div className="rounded-2xl bg-white p-5 shadow-sm">
+      <h3 className="font-bold">{u.alertsTitle}</h3>
+      {state.usageAlerts.length === 0 ? <p className="mt-2 text-sm text-slate-600">{u.noAlerts}</p>
+        : <ul className="mt-2 grid gap-1 text-sm">{state.usageAlerts.map((a, i) => <li key={i} className="rounded-lg bg-amber-50 px-3 py-1.5 text-amber-950">🔔 {a}</li>)}</ul>}
+    </div>
+
+    <div className="rounded-2xl bg-white p-5 shadow-sm">
+      <h3 className="font-bold">{u.invoiceTitle}</h3>
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        {([[u.promo, 999], [u.regular, 1795]] as const).map(([title, cents]) => { const inv = invoice(cents);
+          return <div key={title} className="fx-card rounded-xl border border-slate-200 p-3 text-sm">
+            <p className="font-semibold">{title}</p>
+            <ul className="mt-2 grid gap-1">{inv.lines.map((l) => <li key={l.key} className="flex justify-between gap-3">
+              <span>{l.label}<span className="block text-xs text-slate-500">{l.detail}</span></span><span className="font-semibold">{l.cents == null ? "—" : money2(l.cents)}</span></li>)}</ul>
+            <p className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-bold"><span>{u.subtotal}</span><span>{money2(inv.subtotalCents)}</span></p>
+          </div>; })}
+      </div>
+      <p className="mt-3 text-xs text-slate-500">{u.ivu} {u.metaNote}</p>
+      <p className="mt-1 text-xs text-slate-500">{u.note}</p>
     </div>
   </section>;
 }
