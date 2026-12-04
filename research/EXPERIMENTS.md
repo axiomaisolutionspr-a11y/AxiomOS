@@ -33,3 +33,11 @@
 
 ## E4 (3-dic-2026) — Torso (respuesta a QA V6)
 Ver `docs/avatar-engine/QA_V6_RESPUESTA.md`.
+
+## E5 — GPU run on Vast.ai (2026-12-03) — no result, lessons only
+- Machine: A100 PCIe 80 GB, Oklahoma (m:42607), $0.959/h, ~3 h 45 min billed (~$3.70). Destroyed.
+- Failures: (1) LatentSync `mediapipe==0.10.11` not downloadable anymore → pin 0.10.14 + uv `--index-strategy unsafe-best-match`;
+  (2) `huggingface-cli` gone in new hub → python `snapshot_download`; (3) flash-attn build skipped, Wan2.2 patched to SDPA;
+  (4) killing a run mid-download left stale HF locks → second download hung at 0 % for hours → now `rm -rf .cache` + 1 h timeout.
+- Process lessons: the cloud browser and the workspace cannot reach the instance (ERR_TUNNEL_CONNECTION_FAILED), so the user must upload and paste;
+  long pastes get truncated → paste in ≤900-char chunks with `wc -c` checks; next time watch GPU % in the Vast console and stop early if 0 % for >20 min.
