@@ -1,0 +1,7 @@
+{
+ "video": "rolando_pausas.mp4",
+ "syncnet_av_offset_frames": -3,
+ "syncnet_confidence": 3.952,
+ "tracks": 1,
+ "device": "cpu"
+}

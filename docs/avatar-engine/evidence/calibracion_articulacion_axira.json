@@ -1,0 +1,20 @@
+{
+ "frames": 130,
+ "gt_lag_ms": -40,
+ "gt_corr_at_lag": 0.782,
+ "gt_corr_at_0": 0.747,
+ "real_range": 0.1582,
+ "generated_range": 0.1081,
+ "lambda": 1.0,
+ "gain": 1.03,
+ "bias": 0.0061,
+ "cv_mse_calibrated": 0.001069,
+ "cv_mse_identity": 0.001154,
+ "cv_quantile_loss": {
+  "identity": 0.01623,
+  "ridge": 0.01519,
+  "moments": 0.01633
+ },
+ "method": "ridge",
+ "accepted": true
+}

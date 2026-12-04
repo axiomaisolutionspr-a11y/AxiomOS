@@ -1,0 +1,54 @@
+{
+ "version": "kokoro-v1.0-int8+ort-1.31.1",
+ "license": "Kokoro-82M Apache-2.0; onnxruntime-web MIT",
+ "model": {
+  "parts": [
+   {
+    "url": "/voice/kokoro/model.onnx.part00",
+    "bytes": 16000000
+   },
+   {
+    "url": "/voice/kokoro/model.onnx.part01",
+    "bytes": 16000000
+   },
+   {
+    "url": "/voice/kokoro/model.onnx.part02",
+    "bytes": 16000000
+   },
+   {
+    "url": "/voice/kokoro/model.onnx.part03",
+    "bytes": 16000000
+   },
+   {
+    "url": "/voice/kokoro/model.onnx.part04",
+    "bytes": 16000000
+   },
+   {
+    "url": "/voice/kokoro/model.onnx.part05",
+    "bytes": 12361271
+   }
+  ],
+  "sha256": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
+ },
+ "wasm": {
+  "parts": [
+   {
+    "url": "/voice/ort/ort-asyncify.wasm.part00",
+    "bytes": 16000000
+   },
+   {
+    "url": "/voice/ort/ort-asyncify.wasm.part01",
+    "bytes": 12747738
+   }
+  ],
+  "sha256": "ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec"
+ },
+ "ort": "/voice/ort/ort.webgpu.min.mjs",
+ "ortDir": "/voice/ort/",
+ "vocab": "/voice/kokoro/vocab.json",
+ "voices": {
+  "ef_dora": "/voice/kokoro/ef_dora.bin",
+  "af_heart": "/voice/kokoro/af_heart.bin"
+ },
+ "sampleRate": 24000
+}

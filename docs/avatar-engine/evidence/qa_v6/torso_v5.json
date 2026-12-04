@@ -1,0 +1,16 @@
+{
+ "frames": 415,
+ "fps": 25.0,
+ "missing_pct": 0.0,
+ "torso_flow_sw_s": 0.0035,
+ "torso_flow_still_pct": 74.9,
+ "shoulder_width_px": 457.6,
+ "torso_speed_sw_s": 0.0214,
+ "torso_range_sw": 0.017,
+ "shoulder_roll_std_deg": 0.272,
+ "head_follow_corr": 0.379,
+ "arms_visible_pct": 100.0,
+ "wrists_visible_pct": 0.0,
+ "camera_shift_px": 2.1,
+ "video": "v5.mp4"
+}

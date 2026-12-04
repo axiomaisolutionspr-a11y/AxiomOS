@@ -1,0 +1,47 @@
+1
+00:00:00,230 --> 00:00:00,970
+¡Hola!
+
+2
+00:00:00,970 --> 00:00:04,330
+Soy Axira, la asistente virtual de AxiomAI
+
+3
+00:00:04,330 --> 00:00:05,500
+Solutions.
+
+4
+00:00:05,500 --> 00:00:08,340
+Contesto llamadas y mensajes de WhatsApp,
+
+5
+00:00:08,340 --> 00:00:11,630
+Messenger e Instagram, las veinticuatro horas.
+
+6
+00:00:11,630 --> 00:00:13,810
+Si un cliente pregunta por la pieza
+
+7
+00:00:13,810 --> 00:00:18,040
+PN-4521A, le digo el precio y si está
+
+8
+00:00:18,040 --> 00:00:20,550
+disponible en Bayamón o en Cayey.
+
+9
+00:00:20,550 --> 00:00:25,160
+Nuestro plan básico cuesta $9.99 los
+
+10
+00:00:25,160 --> 00:00:26,850
+primeros tres meses.
+
+11
+00:00:26,850 --> 00:00:30,100
+Para una demostración, llame al 787-450-3679.
+
+12
+00:00:33,610 --> 00:00:35,608
+¡Será un placer atenderle!

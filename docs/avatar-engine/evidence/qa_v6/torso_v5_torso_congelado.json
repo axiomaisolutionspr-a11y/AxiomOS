@@ -1,0 +1,16 @@
+{
+ "frames": 415,
+ "fps": 25.0,
+ "missing_pct": 0.0,
+ "torso_flow_sw_s": 0.0022,
+ "torso_flow_still_pct": 83.6,
+ "shoulder_width_px": 457.8,
+ "torso_speed_sw_s": 0.0201,
+ "torso_range_sw": 0.0189,
+ "shoulder_roll_std_deg": 0.217,
+ "head_follow_corr": 0.288,
+ "arms_visible_pct": 100.0,
+ "wrists_visible_pct": 0.0,
+ "camera_shift_px": 2.4,
+ "video": "v5_torso_congelado.mp4"
+}

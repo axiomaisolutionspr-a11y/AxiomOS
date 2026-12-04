@@ -1,0 +1,147 @@
+{
+ "video": "axira_v4.mp4",
+ "frames": 358,
+ "vad": "silero-vad",
+ "speech_segments_s": [
+  [
+   0.2,
+   0.8
+  ],
+  [
+   1.1,
+   2.2
+  ],
+  [
+   2.5,
+   4.9
+  ],
+  [
+   6.2,
+   9.7
+  ],
+  [
+   11.1,
+   12.6
+  ],
+  [
+   12.9,
+   14.1
+  ]
+ ],
+ "av_duration_diff_ms": 16,
+ "silence_artic": 0.039,
+ "speech_artic": 0.222,
+ "silence_vs_speech": 0.177,
+ "silence_open_std": 0.0071,
+ "silence_open_mean": 0.0162,
+ "speech_open_mean": 0.0458,
+ "opening_range": 0.0888,
+ "pauses": [
+  {
+   "desde_s": 0.8,
+   "hasta_s": 1.1,
+   "artic": 0.125,
+   "open_std": 0.0005,
+   "open_mean": 0.016
+  },
+  {
+   "desde_s": 4.9,
+   "hasta_s": 6.2,
+   "artic": 0.008,
+   "open_std": 0.0006,
+   "open_mean": 0.0138
+  },
+  {
+   "desde_s": 9.7,
+   "hasta_s": 11.1,
+   "artic": 0.08,
+   "open_std": 0.0034,
+   "open_mean": 0.0164
+  }
+ ],
+ "long_pause_artic": 0.044,
+ "long_pause_open_std": 0.002,
+ "blur_ratio": 1.192,
+ "seam_score": 0.082,
+ "head_std_deg": [
+  1.89,
+  3.4,
+  3.27
+ ],
+ "head_mean_deg": [
+  -0.3,
+  2.8,
+  -0.7
+ ],
+ "head_speed_deg_s": 15.96,
+ "blinks_per_min": 0.0,
+ "gaze_std": 0.1147,
+ "expr_std": 0.1621,
+ "shoulder_motion": 0.2014,
+ "gate": [
+  {
+   "check": "long_pause_artic",
+   "value": 0.044,
+   "rule": "<= 0.09",
+   "ok": true,
+   "why": "boca quieta en pausas de 1 s o más (humano 0.077)"
+  },
+  {
+   "check": "long_pause_open_std",
+   "value": 0.002,
+   "rule": "<= 0.04",
+   "ok": true,
+   "why": "no simula palabras en pausas largas (humano 0.040)"
+  },
+  {
+   "check": "blur_ratio",
+   "value": 1.192,
+   "rule": ">= 1.26",
+   "ok": false,
+   "why": "sin mancha borrosa alrededor de la boca (humano 2.0) (relativo a la fuente)"
+  },
+  {
+   "check": "seam_score",
+   "value": 0.082,
+   "rule": "<= 0.181",
+   "ok": true,
+   "why": "sin borde visible de la zona de la boca (humano 0.05) (relativo a la fuente)"
+  },
+  {
+   "check": "av_abs_ms",
+   "value": 16.0,
+   "rule": "<= 40",
+   "ok": true,
+   "why": "audio y video del mismo largo (±1 cuadro)"
+  },
+  {
+   "check": "blinks_per_min",
+   "value": 0.0,
+   "rule": ">= 5",
+   "ok": false,
+   "why": "parpadea (humano 6–14/min en estas grabaciones)"
+  },
+  {
+   "check": "blinks_per_min",
+   "value": 0.0,
+   "rule": "<= 30",
+   "ok": true,
+   "why": "no parpadea de más"
+  },
+  {
+   "check": "head_motion_deg",
+   "value": 8.56,
+   "rule": ">= 1.5",
+   "ok": true,
+   "why": "la cabeza no está congelada (suma de desviaciones yaw+pitch+roll)"
+  },
+  {
+   "check": "yaw_abs_deg",
+   "value": 0.3,
+   "rule": "<= 20",
+   "ok": true,
+   "why": "de frente o tres cuartos suaves, no de lado"
+  }
+ ],
+ "gate_pass": false
+}

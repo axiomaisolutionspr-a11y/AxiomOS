@@ -1,0 +1,164 @@
+{
+ "todo": {
+  "audio": {
+   "palabras": 1701,
+   "encontradas": 1677,
+   "mediana": 21,
+   "p75": 43,
+   "p90": 110,
+   "p95": 198,
+   "menos50": 77.8,
+   "menos80": 86.1,
+   "sesgo": -34
+  },
+  "estimado": {
+   "palabras": 1701,
+   "encontradas": 1701,
+   "mediana": 281,
+   "p75": 568,
+   "p90": 883,
+   "p95": 1041,
+   "menos50": 12.5,
+   "menos80": 18.3,
+   "sesgo": -380
+  },
+  "silencio_audio": 0,
+  "silencio_estimado": 21.39,
+  "pruebas": 67
+ },
+ "es": {
+  "audio": {
+   "palabras": 1266,
+   "encontradas": 1247,
+   "mediana": 21,
+   "p75": 39,
+   "p90": 64,
+   "p95": 130,
+   "menos50": 83.3,
+   "menos80": 90.9,
+   "sesgo": -37
+  },
+  "estimado": {
+   "palabras": 1266,
+   "encontradas": 1266,
+   "mediana": 290,
+   "p75": 611,
+   "p90": 921,
+   "p95": 1077,
+   "menos50": 11.2,
+   "menos80": 16.1,
+   "sesgo": -409
+  },
+  "silencio_audio": 0,
+  "silencio_estimado": 20.23,
+  "pruebas": 47
+ },
+ "en": {
+  "audio": {
+   "palabras": 435,
+   "encontradas": 430,
+   "mediana": 23,
+   "p75": 87,
+   "p90": 225,
+   "p95": 299,
+   "menos50": 61.8,
+   "menos80": 72,
+   "sesgo": -26
+  },
+  "estimado": {
+   "palabras": 435,
+   "encontradas": 435,
+   "mediana": 248,
+   "p75": 416,
+   "p90": 626,
+   "p95": 740,
+   "menos50": 16.1,
+   "menos80": 24.6,
+   "sesgo": -296
+  },
+  "silencio_audio": 0,
+  "silencio_estimado": 24.1,
+  "pruebas": 20
+ },
+ "con_pausas": {
+  "audio": {
+   "palabras": 253,
+   "encontradas": 250,
+   "mediana": 22,
+   "p75": 49,
+   "p90": 113,
+   "p95": 216,
+   "menos50": 74.3,
+   "menos80": 85,
+   "sesgo": -27
+  },
+  "estimado": {
+   "palabras": 253,
+   "encontradas": 253,
+   "mediana": 558,
+   "p75": 688,
+   "p90": 822,
+   "p95": 939,
+   "menos50": 8.3,
+   "menos80": 11.1,
+   "sesgo": -522
+  },
+  "silencio_audio": 0,
+  "silencio_estimado": 64.08,
+  "pruebas": 13
+ },
+ "ruido": {
+  "audio": {
+   "palabras": 253,
+   "encontradas": 250,
+   "mediana": 22,
+   "p75": 45,
+   "p90": 127,
+   "p95": 190,
+   "menos50": 75.9,
+   "menos80": 83.4,
+   "sesgo": -26
+  },
+  "estimado": {
+   "palabras": 253,
+   "encontradas": 253,
+   "mediana": 203,
+   "p75": 284,
+   "p90": 361,
+   "p95": 395,
+   "menos50": 15.4,
+   "menos80": 24.9,
+   "sesgo": -193
+  },
+  "silencio_audio": 0,
+  "silencio_estimado": 7.78,
+  "pruebas": 13
+ },
+ "largos": {
+  "audio": {
+   "palabras": 437,
+   "encontradas": 428,
+   "mediana": 21,
+   "p75": 39,
+   "p90": 61,
+   "p95": 94,
+   "menos50": 82.6,
+   "menos80": 92.4,
+   "sesgo": -74
+  },
+  "estimado": {
+   "palabras": 437,
+   "encontradas": 437,
+   "mediana": 690,
+   "p75": 931,
+   "p90": 1115,
+   "p95": 1171,
+   "menos50": 4.6,
+   "menos80": 7.6,
+   "sesgo": -725
+  },
+  "silencio_audio": 0,
+  "silencio_estimado": 80.35,
+  "pruebas": 2
+ }
+}

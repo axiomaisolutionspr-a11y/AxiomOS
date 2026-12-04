@@ -1,0 +1,7 @@
+{
+  "status": "REVIEW_REQUIRED",
+  "pct_low_change": 92.512077294686,
+  "provisional_limit": 80.0,
+  "commercial_eligible": false,
+  "note": "Independent human/pose/lip QA still required; this test cannot certify naturalness."
+}

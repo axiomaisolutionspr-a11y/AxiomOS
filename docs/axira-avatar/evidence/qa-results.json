@@ -1,0 +1,1764 @@
+{
+ "normal/boundaries": [
+  {
+   "lang": "es",
+   "text": "Buenos días, mi nombre es Axira.",
+   "words": 6,
+   "drifts": [
+    26,
+    -85,
+    58,
+    1,
+    -90,
+    23
+   ],
+   "meanAbsDrift": 47,
+   "maxAbsDrift": 90,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 18.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.057
+  },
+  {
+   "lang": "es",
+   "text": "Bienvenido a AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    27,
+    -127,
+    -16,
+    7,
+    84
+   ],
+   "meanAbsDrift": 52,
+   "maxAbsDrift": 127,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.144
+  },
+  {
+   "lang": "es",
+   "text": "¿En qué puedo ayudarte hoy?",
+   "words": 5,
+   "drifts": [
+    29,
+    153,
+    50,
+    -39,
+    203
+   ],
+   "meanAbsDrift": 95,
+   "maxAbsDrift": 203,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.989
+  },
+  {
+   "lang": "es",
+   "text": "Podemos automatizar las operaciones de tu negocio.",
+   "words": 7,
+   "drifts": [
+    25,
+    -89,
+    -92,
+    -64,
+    -124,
+    5,
+    17
+   ],
+   "meanAbsDrift": 59,
+   "maxAbsDrift": 124,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.163
+  },
+  {
+   "lang": "es",
+   "text": "Muchísimas gracias por comunicarte con nosotros.",
+   "words": 6,
+   "drifts": [
+    29,
+    -7,
+    69,
+    1,
+    55,
+    36
+   ],
+   "meanAbsDrift": 33,
+   "maxAbsDrift": 69,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.092
+  },
+  {
+   "lang": "es",
+   "text": "Permíteme verificar esa información.",
+   "words": 4,
+   "drifts": [
+    28,
+    -101,
+    -25,
+    -11
+   ],
+   "meanAbsDrift": 41,
+   "maxAbsDrift": 101,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.163
+  },
+  {
+   "lang": "es",
+   "text": "Mi mamá me preparó una buena comida.",
+   "words": 7,
+   "drifts": [
+    29,
+    -12,
+    -58,
+    -84,
+    -43,
+    146,
+    43
+   ],
+   "meanAbsDrift": 59,
+   "maxAbsDrift": 146,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 18.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.264
+  },
+  {
+   "lang": "es",
+   "text": "Pepe pidió papas para preparar un plato.",
+   "words": 7,
+   "drifts": [
+    32,
+    89,
+    37,
+    56,
+    -120,
+    -83,
+    85
+   ],
+   "meanAbsDrift": 72,
+   "maxAbsDrift": 120,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.095
+  },
+  {
+   "lang": "es",
+   "text": "Uno, dos, tres, cuatro, cinco.",
+   "words": 5,
+   "drifts": [
+    27,
+    185,
+    22,
+    99,
+    -107
+   ],
+   "meanAbsDrift": 88,
+   "maxAbsDrift": 185,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.867
+  },
+  {
+   "lang": "es",
+   "text": "Déjame ver... Un momento. Listo, ya lo tengo.",
+   "words": 8,
+   "drifts": [
+    0,
+    -265,
+    -549,
+    86,
+    -39,
+    39,
+    55,
+    60
+   ],
+   "meanAbsDrift": 137,
+   "maxAbsDrift": 549,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.516
+  },
+  {
+   "lang": "en",
+   "text": "Hello, my name is Axira.",
+   "words": 5,
+   "drifts": [
+    25,
+    40,
+    -19,
+    -73,
+    -32
+   ],
+   "meanAbsDrift": 38,
+   "maxAbsDrift": 73,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.994
+  },
+  {
+   "lang": "en",
+   "text": "Welcome to AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    25,
+    16,
+    -61,
+    -84,
+    187
+   ],
+   "meanAbsDrift": 75,
+   "maxAbsDrift": 187,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.989
+  },
+  {
+   "lang": "en",
+   "text": "How may I help you today?",
+   "words": 6,
+   "drifts": [
+    25,
+    -96,
+    -32,
+    101,
+    119,
+    -150
+   ],
+   "meanAbsDrift": 87,
+   "maxAbsDrift": 150,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.02
+  },
+  {
+   "lang": "en",
+   "text": "Thank you for contacting our company.",
+   "words": 6,
+   "drifts": [
+    26,
+    117,
+    -183,
+    -17,
+    -123,
+    40
+   ],
+   "meanAbsDrift": 84,
+   "maxAbsDrift": 183,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.055
+  },
+  {
+   "lang": "en",
+   "text": "Please give me a moment to verify your information.",
+   "words": 9,
+   "drifts": [
+    27,
+    102,
+    5,
+    16,
+    -4,
+    -54,
+    -37,
+    -47,
+    -245
+   ],
+   "meanAbsDrift": 60,
+   "maxAbsDrift": 245,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.977
+  }
+ ],
+ "normal/boundaries_errors": [],
+ "canvas": [
+  360,
+  432,
+  2
+ ],
+ "normal/no-boundaries": [
+  {
+   "lang": "es",
+   "text": "Buenos días, mi nombre es Axira.",
+   "words": 6,
+   "drifts": [
+    25,
+    -59,
+    -25,
+    -30,
+    -132,
+    -118
+   ],
+   "meanAbsDrift": 65,
+   "maxAbsDrift": 132,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.072
+  },
+  {
+   "lang": "es",
+   "text": "Bienvenido a AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    27,
+    -90,
+    -108,
+    -127,
+    -61
+   ],
+   "meanAbsDrift": 83,
+   "maxAbsDrift": 127,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.136
+  },
+  {
+   "lang": "es",
+   "text": "¿En qué puedo ayudarte hoy?",
+   "words": 5,
+   "drifts": [
+    29,
+    181,
+    230,
+    188,
+    432
+   ],
+   "meanAbsDrift": 212,
+   "maxAbsDrift": 432,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.109
+  },
+  {
+   "lang": "es",
+   "text": "Podemos automatizar las operaciones de tu negocio.",
+   "words": 7,
+   "drifts": [
+    28,
+    -3,
+    -38,
+    -93,
+    -204,
+    -205,
+    -193
+   ],
+   "meanAbsDrift": 109,
+   "maxAbsDrift": 205,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.176
+  },
+  {
+   "lang": "es",
+   "text": "Muchísimas gracias por comunicarte con nosotros.",
+   "words": 6,
+   "drifts": [
+    30,
+    31,
+    112,
+    120,
+    218,
+    269
+   ],
+   "meanAbsDrift": 130,
+   "maxAbsDrift": 269,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.174
+  },
+  {
+   "lang": "es",
+   "text": "Permíteme verificar esa información.",
+   "words": 4,
+   "drifts": [
+    30,
+    -26,
+    -26,
+    -30
+   ],
+   "meanAbsDrift": 28,
+   "maxAbsDrift": 30,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.203
+  },
+  {
+   "lang": "es",
+   "text": "Mi mamá me preparó una buena comida.",
+   "words": 7,
+   "drifts": [
+    30,
+    23,
+    -24,
+    -107,
+    -173,
+    -49,
+    -32
+   ],
+   "meanAbsDrift": 63,
+   "maxAbsDrift": 173,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.249
+  },
+  {
+   "lang": "es",
+   "text": "Pepe pidió papas para preparar un plato.",
+   "words": 7,
+   "drifts": [
+    32,
+    116,
+    188,
+    300,
+    218,
+    213,
+    327
+   ],
+   "meanAbsDrift": 199,
+   "maxAbsDrift": 327,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.217
+  },
+  {
+   "lang": "es",
+   "text": "Uno, dos, tres, cuatro, cinco.",
+   "words": 5,
+   "drifts": [
+    31,
+    274,
+    422,
+    689,
+    794
+   ],
+   "meanAbsDrift": 442,
+   "maxAbsDrift": 794,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.12
+  },
+  {
+   "lang": "es",
+   "text": "Déjame ver... Un momento. Listo, ya lo tengo.",
+   "words": 8,
+   "drifts": [
+    0,
+    -201,
+    -633,
+    -560,
+    -749,
+    -852,
+    -845,
+    -838
+   ],
+   "meanAbsDrift": 585,
+   "maxAbsDrift": 852,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.263
+  },
+  {
+   "lang": "en",
+   "text": "Hello, my name is Axira.",
+   "words": 5,
+   "drifts": [
+    25,
+    65,
+    50,
+    -14,
+    -42
+   ],
+   "meanAbsDrift": 39,
+   "maxAbsDrift": 65,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.061
+  },
+  {
+   "lang": "en",
+   "text": "Welcome to AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    27,
+    72,
+    23,
+    -32,
+    168
+   ],
+   "meanAbsDrift": 64,
+   "maxAbsDrift": 168,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.088
+  },
+  {
+   "lang": "en",
+   "text": "How may I help you today?",
+   "words": 6,
+   "drifts": [
+    27,
+    -50,
+    -66,
+    37,
+    169,
+    29
+   ],
+   "meanAbsDrift": 63,
+   "maxAbsDrift": 169,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.129
+  },
+  {
+   "lang": "en",
+   "text": "Thank you for contacting our company.",
+   "words": 6,
+   "drifts": [
+    28,
+    185,
+    22,
+    36,
+    -6,
+    54
+   ],
+   "meanAbsDrift": 55,
+   "maxAbsDrift": 185,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.175
+  },
+  {
+   "lang": "en",
+   "text": "Please give me a moment to verify your information.",
+   "words": 9,
+   "drifts": [
+    29,
+    170,
+    203,
+    239,
+    253,
+    305,
+    305,
+    375,
+    168
+   ],
+   "meanAbsDrift": 227,
+   "maxAbsDrift": 375,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.179
+  }
+ ],
+ "normal/no-boundaries_errors": [],
+ "fast/boundaries": [
+  {
+   "lang": "es",
+   "text": "Buenos días, mi nombre es Axira.",
+   "words": 6,
+   "drifts": [
+    26,
+    -156,
+    -122,
+    -13,
+    -140,
+    2
+   ],
+   "meanAbsDrift": 76,
+   "maxAbsDrift": 156,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 18.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.279
+  },
+  {
+   "lang": "es",
+   "text": "Bienvenido a AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    32,
+    -143,
+    -26,
+    -15,
+    72
+   ],
+   "meanAbsDrift": 58,
+   "maxAbsDrift": 143,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 18,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.422
+  },
+  {
+   "lang": "es",
+   "text": "¿En qué puedo ayudarte hoy?",
+   "words": 5,
+   "drifts": [
+    36,
+    146,
+    29,
+    -65,
+    182
+   ],
+   "meanAbsDrift": 92,
+   "maxAbsDrift": 182,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.3,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.26
+  },
+  {
+   "lang": "es",
+   "text": "Podemos automatizar las operaciones de tu negocio.",
+   "words": 7,
+   "drifts": [
+    32,
+    -87,
+    -103,
+    -66,
+    -110,
+    -1,
+    16
+   ],
+   "meanAbsDrift": 59,
+   "maxAbsDrift": 110,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.474
+  },
+  {
+   "lang": "es",
+   "text": "Muchísimas gracias por comunicarte con nosotros.",
+   "words": 6,
+   "drifts": [
+    37,
+    -2,
+    87,
+    -4,
+    42,
+    33
+   ],
+   "meanAbsDrift": 34,
+   "maxAbsDrift": 87,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.369
+  },
+  {
+   "lang": "es",
+   "text": "Permíteme verificar esa información.",
+   "words": 4,
+   "drifts": [
+    34,
+    -106,
+    -49,
+    -52
+   ],
+   "meanAbsDrift": 60,
+   "maxAbsDrift": 106,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.48
+  },
+  {
+   "lang": "es",
+   "text": "Mi mamá me preparó una buena comida.",
+   "words": 7,
+   "drifts": [
+    37,
+    12,
+    -47,
+    -68,
+    -102,
+    121,
+    58
+   ],
+   "meanAbsDrift": 64,
+   "maxAbsDrift": 121,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.559
+  },
+  {
+   "lang": "es",
+   "text": "Pepe pidió papas para preparar un plato.",
+   "words": 7,
+   "drifts": [
+    39,
+    40,
+    59,
+    55,
+    -123,
+    -89,
+    91
+   ],
+   "meanAbsDrift": 71,
+   "maxAbsDrift": 123,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.458
+  },
+  {
+   "lang": "es",
+   "text": "Uno, dos, tres, cuatro, cinco.",
+   "words": 5,
+   "drifts": [
+    37,
+    154,
+    -4,
+    88,
+    -112
+   ],
+   "meanAbsDrift": 79,
+   "maxAbsDrift": 154,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.194
+  },
+  {
+   "lang": "en",
+   "text": "Hello, my name is Axira.",
+   "words": 5,
+   "drifts": [
+    25,
+    -152,
+    -14,
+    -109,
+    -20
+   ],
+   "meanAbsDrift": 64,
+   "maxAbsDrift": 152,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.284
+  },
+  {
+   "lang": "en",
+   "text": "Welcome to AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    32,
+    40,
+    -61,
+    -101,
+    147
+   ],
+   "meanAbsDrift": 76,
+   "maxAbsDrift": 147,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.253
+  },
+  {
+   "lang": "en",
+   "text": "How may I help you today?",
+   "words": 6,
+   "drifts": [
+    31,
+    -118,
+    -52,
+    79,
+    80,
+    -141
+   ],
+   "meanAbsDrift": 84,
+   "maxAbsDrift": 141,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.296
+  },
+  {
+   "lang": "en",
+   "text": "Thank you for contacting our company.",
+   "words": 6,
+   "drifts": [
+    33,
+    115,
+    -148,
+    -1,
+    -105,
+    31
+   ],
+   "meanAbsDrift": 72,
+   "maxAbsDrift": 148,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.337
+  },
+  {
+   "lang": "en",
+   "text": "Please give me a moment to verify your information.",
+   "words": 9,
+   "drifts": [
+    34,
+    89,
+    -1,
+    19,
+    -3,
+    -53,
+    -34,
+    -71,
+    -227
+   ],
+   "meanAbsDrift": 59,
+   "maxAbsDrift": 227,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.255
+  }
+ ],
+ "fast/boundaries_errors": [],
+ "fast/no-boundaries": [
+  {
+   "lang": "es",
+   "text": "Buenos días, mi nombre es Axira.",
+   "words": 6,
+   "drifts": [
+    26,
+    -130,
+    -252,
+    -278,
+    -464,
+    -495
+   ],
+   "meanAbsDrift": 274,
+   "maxAbsDrift": 495,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.188
+  },
+  {
+   "lang": "es",
+   "text": "Bienvenido a AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    30,
+    -158,
+    -193,
+    -266,
+    -236
+   ],
+   "meanAbsDrift": 177,
+   "maxAbsDrift": 266,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.333
+  },
+  {
+   "lang": "es",
+   "text": "¿En qué puedo ayudarte hoy?",
+   "words": 5,
+   "drifts": [
+    34,
+    171,
+    187,
+    96,
+    274
+   ],
+   "meanAbsDrift": 152,
+   "maxAbsDrift": 274,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.3,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.361
+  },
+  {
+   "lang": "es",
+   "text": "Podemos automatizar las operaciones de tu negocio.",
+   "words": 7,
+   "drifts": [
+    34,
+    -14,
+    -84,
+    -147,
+    -272,
+    -280,
+    -275
+   ],
+   "meanAbsDrift": 158,
+   "maxAbsDrift": 280,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.458
+  },
+  {
+   "lang": "es",
+   "text": "Muchísimas gracias por comunicarte con nosotros.",
+   "words": 6,
+   "drifts": [
+    37,
+    25,
+    114,
+    115,
+    190,
+    233
+   ],
+   "meanAbsDrift": 119,
+   "maxAbsDrift": 233,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.461
+  },
+  {
+   "lang": "es",
+   "text": "Permíteme verificar esa información.",
+   "words": 4,
+   "drifts": [
+    37,
+    -28,
+    -56,
+    -106
+   ],
+   "meanAbsDrift": 57,
+   "maxAbsDrift": 106,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.3,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.513
+  },
+  {
+   "lang": "es",
+   "text": "Mi mamá me preparó una buena comida.",
+   "words": 7,
+   "drifts": [
+    38,
+    54,
+    17,
+    -49,
+    -157,
+    -49,
+    -8
+   ],
+   "meanAbsDrift": 53,
+   "maxAbsDrift": 157,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.575
+  },
+  {
+   "lang": "es",
+   "text": "Pepe pidió papas para preparar un plato.",
+   "words": 7,
+   "drifts": [
+    40,
+    83,
+    147,
+    229,
+    129,
+    87,
+    195
+   ],
+   "meanAbsDrift": 130,
+   "maxAbsDrift": 229,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.56
+  },
+  {
+   "lang": "es",
+   "text": "Uno, dos, tres, cuatro, cinco.",
+   "words": 5,
+   "drifts": [
+    39,
+    228,
+    316,
+    531,
+    582
+   ],
+   "meanAbsDrift": 339,
+   "maxAbsDrift": 582,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.3,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.466
+  },
+  {
+   "lang": "en",
+   "text": "Hello, my name is Axira.",
+   "words": 5,
+   "drifts": [
+    25,
+    -127,
+    -152,
+    -279,
+    -327
+   ],
+   "meanAbsDrift": 182,
+   "maxAbsDrift": 327,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.216
+  },
+  {
+   "lang": "en",
+   "text": "Welcome to AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    31,
+    47,
+    -16,
+    -121,
+    15
+   ],
+   "meanAbsDrift": 46,
+   "maxAbsDrift": 121,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.302
+  },
+  {
+   "lang": "en",
+   "text": "How may I help you today?",
+   "words": 6,
+   "drifts": [
+    33,
+    -79,
+    -125,
+    -43,
+    50,
+    -84
+   ],
+   "meanAbsDrift": 69,
+   "maxAbsDrift": 125,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.421
+  },
+  {
+   "lang": "en",
+   "text": "Thank you for contacting our company.",
+   "words": 6,
+   "drifts": [
+    36,
+    187,
+    51,
+    69,
+    25,
+    72
+   ],
+   "meanAbsDrift": 73,
+   "maxAbsDrift": 187,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.469
+  },
+  {
+   "lang": "en",
+   "text": "Please give me a moment to verify your information.",
+   "words": 9,
+   "drifts": [
+    37,
+    158,
+    179,
+    216,
+    230,
+    272,
+    271,
+    299,
+    109
+   ],
+   "meanAbsDrift": 197,
+   "maxAbsDrift": 299,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 1.486
+  }
+ ],
+ "fast/no-boundaries_errors": [],
+ "slow/boundaries": [
+  {
+   "lang": "es",
+   "text": "Buenos días, mi nombre es Axira.",
+   "words": 6,
+   "drifts": [
+    26,
+    36,
+    248,
+    10,
+    -43,
+    52
+   ],
+   "meanAbsDrift": 69,
+   "maxAbsDrift": 248,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.825
+  },
+  {
+   "lang": "es",
+   "text": "Bienvenido a AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    21,
+    -106,
+    -5,
+    8,
+    101
+   ],
+   "meanAbsDrift": 48,
+   "maxAbsDrift": 106,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.871
+  },
+  {
+   "lang": "es",
+   "text": "¿En qué puedo ayudarte hoy?",
+   "words": 5,
+   "drifts": [
+    22,
+    153,
+    61,
+    -23,
+    215
+   ],
+   "meanAbsDrift": 95,
+   "maxAbsDrift": 215,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.746
+  },
+  {
+   "lang": "es",
+   "text": "Podemos automatizar las operaciones de tu negocio.",
+   "words": 7,
+   "drifts": [
+    19,
+    -77,
+    -82,
+    -72,
+    -112,
+    4,
+    23
+   ],
+   "meanAbsDrift": 56,
+   "maxAbsDrift": 112,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.866
+  },
+  {
+   "lang": "es",
+   "text": "Muchísimas gracias por comunicarte con nosotros.",
+   "words": 6,
+   "drifts": [
+    22,
+    -22,
+    45,
+    -13,
+    42,
+    31
+   ],
+   "meanAbsDrift": 29,
+   "maxAbsDrift": 45,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.841
+  },
+  {
+   "lang": "es",
+   "text": "Permíteme verificar esa información.",
+   "words": 4,
+   "drifts": [
+    21,
+    -82,
+    11,
+    13
+   ],
+   "meanAbsDrift": 32,
+   "maxAbsDrift": 82,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.872
+  },
+  {
+   "lang": "es",
+   "text": "Mi mamá me preparó una buena comida.",
+   "words": 7,
+   "drifts": [
+    22,
+    -14,
+    -39,
+    -82,
+    -43,
+    167,
+    38
+   ],
+   "meanAbsDrift": 58,
+   "maxAbsDrift": 167,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.929
+  },
+  {
+   "lang": "es",
+   "text": "Pepe pidió papas para preparar un plato.",
+   "words": 7,
+   "drifts": [
+    23,
+    71,
+    34,
+    53,
+    -107,
+    -61,
+    97
+   ],
+   "meanAbsDrift": 64,
+   "maxAbsDrift": 107,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.82
+  },
+  {
+   "lang": "es",
+   "text": "Uno, dos, tres, cuatro, cinco.",
+   "words": 5,
+   "drifts": [
+    21,
+    240,
+    119,
+    172,
+    -63
+   ],
+   "meanAbsDrift": 123,
+   "maxAbsDrift": 240,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.658
+  },
+  {
+   "lang": "en",
+   "text": "Hello, my name is Axira.",
+   "words": 5,
+   "drifts": [
+    25,
+    305,
+    26,
+    -24,
+    -34
+   ],
+   "meanAbsDrift": 83,
+   "maxAbsDrift": 305,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.766
+  },
+  {
+   "lang": "en",
+   "text": "Welcome to AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    19,
+    15,
+    -58,
+    -74,
+    232
+   ],
+   "meanAbsDrift": 80,
+   "maxAbsDrift": 232,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.756
+  },
+  {
+   "lang": "en",
+   "text": "How may I help you today?",
+   "words": 6,
+   "drifts": [
+    19,
+    -79,
+    -2,
+    105,
+    99,
+    -162
+   ],
+   "meanAbsDrift": 78,
+   "maxAbsDrift": 162,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.742
+  },
+  {
+   "lang": "en",
+   "text": "Thank you for contacting our company.",
+   "words": 6,
+   "drifts": [
+    19,
+    104,
+    -187,
+    -20,
+    -121,
+    45
+   ],
+   "meanAbsDrift": 83,
+   "maxAbsDrift": 187,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.795
+  },
+  {
+   "lang": "en",
+   "text": "Please give me a moment to verify your information.",
+   "words": 9,
+   "drifts": [
+    20,
+    112,
+    -22,
+    12,
+    -11,
+    -70,
+    -44,
+    -54,
+    -252
+   ],
+   "meanAbsDrift": 66,
+   "maxAbsDrift": 252,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.728
+  }
+ ],
+ "slow/boundaries_errors": [],
+ "slow/no-boundaries": [
+  {
+   "lang": "es",
+   "text": "Buenos días, mi nombre es Axira.",
+   "words": 6,
+   "drifts": [
+    26,
+    62,
+    339,
+    365,
+    393,
+    487
+   ],
+   "meanAbsDrift": 279,
+   "maxAbsDrift": 487,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.934
+  },
+  {
+   "lang": "es",
+   "text": "Bienvenido a AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    24,
+    7,
+    10,
+    46,
+    163
+   ],
+   "meanAbsDrift": 50,
+   "maxAbsDrift": 163,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.933
+  },
+  {
+   "lang": "es",
+   "text": "¿En qué puedo ayudarte hoy?",
+   "words": 5,
+   "drifts": [
+    23,
+    187,
+    265,
+    274,
+    591
+   ],
+   "meanAbsDrift": 268,
+   "maxAbsDrift": 591,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.877
+  },
+  {
+   "lang": "es",
+   "text": "Podemos automatizar las operaciones de tu negocio.",
+   "words": 7,
+   "drifts": [
+    22,
+    32,
+    50,
+    -2,
+    -62,
+    -51,
+    -24
+   ],
+   "meanAbsDrift": 35,
+   "maxAbsDrift": 62,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.907
+  },
+  {
+   "lang": "es",
+   "text": "Muchísimas gracias por comunicarte con nosotros.",
+   "words": 6,
+   "drifts": [
+    23,
+    38,
+    109,
+    107,
+    200,
+    247
+   ],
+   "meanAbsDrift": 121,
+   "maxAbsDrift": 247,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.907
+  },
+  {
+   "lang": "es",
+   "text": "Permíteme verificar esa información.",
+   "words": 4,
+   "drifts": [
+    23,
+    -10,
+    35,
+    61
+   ],
+   "meanAbsDrift": 32,
+   "maxAbsDrift": 61,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.3,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.917
+  },
+  {
+   "lang": "es",
+   "text": "Mi mamá me preparó una buena comida.",
+   "words": 7,
+   "drifts": [
+    23,
+    17,
+    -6,
+    -84,
+    -135,
+    17,
+    43
+   ],
+   "meanAbsDrift": 46,
+   "maxAbsDrift": 135,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.938
+  },
+  {
+   "lang": "es",
+   "text": "Pepe pidió papas para preparar un plato.",
+   "words": 7,
+   "drifts": [
+    24,
+    97,
+    170,
+    279,
+    211,
+    229,
+    356
+   ],
+   "meanAbsDrift": 195,
+   "maxAbsDrift": 356,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.9,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.911
+  },
+  {
+   "lang": "es",
+   "text": "Uno, dos, tres, cuatro, cinco.",
+   "words": 5,
+   "drifts": [
+    23,
+    327,
+    510,
+    817,
+    951
+   ],
+   "meanAbsDrift": 526,
+   "maxAbsDrift": 951,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.827
+  },
+  {
+   "lang": "en",
+   "text": "Hello, my name is Axira.",
+   "words": 5,
+   "drifts": [
+    25,
+    330,
+    379,
+    407,
+    410
+   ],
+   "meanAbsDrift": 310,
+   "maxAbsDrift": 410,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.1,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.933
+  },
+  {
+   "lang": "en",
+   "text": "Welcome to AxiomAI Solutions.",
+   "words": 5,
+   "drifts": [
+    23,
+    131,
+    101,
+    114,
+    405
+   ],
+   "meanAbsDrift": 155,
+   "maxAbsDrift": 405,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 16.8,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.904
+  },
+  {
+   "lang": "en",
+   "text": "How may I help you today?",
+   "words": 6,
+   "drifts": [
+    23,
+    -17,
+    19,
+    139,
+    308,
+    168
+   ],
+   "meanAbsDrift": 112,
+   "maxAbsDrift": 308,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.889
+  },
+  {
+   "lang": "en",
+   "text": "Thank you for contacting our company.",
+   "words": 6,
+   "drifts": [
+    22,
+    198,
+    38,
+    59,
+    52,
+    131
+   ],
+   "meanAbsDrift": 83,
+   "maxAbsDrift": 198,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.909
+  },
+  {
+   "lang": "en",
+   "text": "Please give me a moment to verify your information.",
+   "words": 9,
+   "drifts": [
+    23,
+    185,
+    223,
+    268,
+    281,
+    348,
+    347,
+    435,
+    227
+   ],
+   "meanAbsDrift": 260,
+   "maxAbsDrift": 435,
+   "noseMaxPixelDiff": 0,
+   "fps": 60,
+   "p95FrameGapMs": 17.2,
+   "restWeightAfterEnd": 1.0,
+   "learnedSpeed": 0.904
+  }
+ ],
+ "slow/no-boundaries_errors": [],
+ "interrupt": {
+  "restWeight300msAfter": 1.0,
+  "speaking": false
+ },
+ "consecutive": {
+  "restWeightAfter": 1.0,
+  "utterances": 4
+ },
+ "interrupt_errors": [],
+ "mobile_4xCPU": {
+  "fps": 60,
+  "p95FrameGapMs": 20.3,
+  "frames": 205,
+  "errors": []
+ },
+ "desktop": {
+  "fps": 60,
+  "p95FrameGapMs": 17.3,
+  "frames": 203,
+  "errors": []
+ }
+}

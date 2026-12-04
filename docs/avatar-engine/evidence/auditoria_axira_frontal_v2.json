@@ -1,0 +1,147 @@
+{
+ "video": "axira_frontal_v2.mp4",
+ "frames": 358,
+ "vad": "silero-vad",
+ "speech_segments_s": [
+  [
+   0.2,
+   0.8
+  ],
+  [
+   1.1,
+   2.2
+  ],
+  [
+   2.5,
+   4.9
+  ],
+  [
+   6.2,
+   9.7
+  ],
+  [
+   11.1,
+   12.6
+  ],
+  [
+   12.9,
+   14.1
+  ]
+ ],
+ "av_duration_diff_ms": 16,
+ "silence_artic": 0.041,
+ "speech_artic": 0.16,
+ "silence_vs_speech": 0.259,
+ "silence_open_std": 0.001,
+ "silence_open_mean": 0.0019,
+ "speech_open_mean": 0.0359,
+ "opening_range": 0.0845,
+ "pauses": [
+  {
+   "desde_s": 0.8,
+   "hasta_s": 1.1,
+   "artic": 0.066,
+   "open_std": 0.0033,
+   "open_mean": 0.0061
+  },
+  {
+   "desde_s": 4.9,
+   "hasta_s": 6.2,
+   "artic": 0.04,
+   "open_std": 0.0011,
+   "open_mean": 0.0022
+  },
+  {
+   "desde_s": 9.7,
+   "hasta_s": 11.1,
+   "artic": 0.035,
+   "open_std": 0.0004,
+   "open_mean": 0.0014
+  }
+ ],
+ "long_pause_artic": 0.038,
+ "long_pause_open_std": 0.0008,
+ "blur_ratio": 1.343,
+ "seam_score": 0.131,
+ "head_std_deg": [
+  1.73,
+  4.52,
+  0.45
+ ],
+ "head_mean_deg": [
+  2.1,
+  -12.5,
+  0.7
+ ],
+ "head_speed_deg_s": 8.94,
+ "blinks_per_min": 16.8,
+ "gaze_std": 0.0803,
+ "expr_std": 0.0345,
+ "shoulder_motion": 0.1707,
+ "gate": [
+  {
+   "check": "long_pause_artic",
+   "value": 0.038,
+   "rule": "<= 0.09",
+   "ok": true,
+   "why": "boca quieta en pausas de 1 s o más (humano 0.077)"
+  },
+  {
+   "check": "long_pause_open_std",
+   "value": 0.0008,
+   "rule": "<= 0.04",
+   "ok": true,
+   "why": "no simula palabras en pausas largas (humano 0.040)"
+  },
+  {
+   "check": "blur_ratio",
+   "value": 1.343,
+   "rule": ">= 1.8",
+   "ok": false,
+   "why": "sin mancha borrosa alrededor de la boca (humano 2.0)"
+  },
+  {
+   "check": "seam_score",
+   "value": 0.131,
+   "rule": "<= 0.09",
+   "ok": false,
+   "why": "sin borde visible de la zona de la boca (humano 0.05)"
+  },
+  {
+   "check": "av_abs_ms",
+   "value": 16.0,
+   "rule": "<= 40",
+   "ok": true,
+   "why": "audio y video del mismo largo (±1 cuadro)"
+  },
+  {
+   "check": "blinks_per_min",
+   "value": 16.8,
+   "rule": ">= 5",
+   "ok": true,
+   "why": "parpadea (humano 6–14/min en estas grabaciones)"
+  },
+  {
+   "check": "blinks_per_min",
+   "value": 16.8,
+   "rule": "<= 30",
+   "ok": true,
+   "why": "no parpadea de más"
+  },
+  {
+   "check": "head_motion_deg",
+   "value": 6.7,
+   "rule": ">= 1.5",
+   "ok": true,
+   "why": "la cabeza no está congelada (suma de desviaciones yaw+pitch+roll)"
+  },
+  {
+   "check": "yaw_abs_deg",
+   "value": 2.1,
+   "rule": "<= 20",
+   "ok": true,
+   "why": "de frente o tres cuartos suaves, no de lado"
+  }
+ ],
+ "gate_pass": false
+}

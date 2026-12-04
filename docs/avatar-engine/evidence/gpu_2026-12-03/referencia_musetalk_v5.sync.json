@@ -1,0 +1,7 @@
+{
+ "video": "referencia_musetalk_v5.mp4",
+ "syncnet_av_offset_frames": -2,
+ "syncnet_confidence": 4.182,
+ "tracks": 1,
+ "device": "cpu"
+}

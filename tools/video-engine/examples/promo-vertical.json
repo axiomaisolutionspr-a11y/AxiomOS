@@ -1,0 +1,33 @@
+{
+  "title": "Promo AxiomAI — vertical",
+  "format": "9:16",
+  "lang": "es",
+  "brand": { "primary": "#2F6BFF", "secondary": "#070B1A", "accent": "#7FFFB0", "logo": "/images/axiomai-hero-logo.webp", "poweredBy": true },
+  "voice": { "engine": "kokoro", "voice": "ef_dora" },
+  "music": { "src": "/audio/axiomai-ambient.mp3", "volume": 0.22, "duck": true },
+  "captions": { "enabled": true, "style": "karaoke", "position": "bottom" },
+  "scenes": [
+    {
+      "voiceover": "¿Tu negocio pierde clientes porque nadie contesta a tiempo?",
+      "background": { "type": "gradient", "colors": ["#070B1A", "#1B2B6B"] },
+      "layers": [ { "type": "text", "style": "title", "text": "¿Pierdes clientes?", "anim": "pop", "position": "top" } ]
+    },
+    {
+      "voiceover": "Con AxiomAI, tu asistente contesta WhatsApp, Messenger e Instagram las veinticuatro horas.",
+      "background": { "type": "image", "src": "/images/axiomai-automation-bg.jpg", "dim": 0.45 },
+      "layers": [
+        { "type": "text", "style": "bullets", "items": ["WhatsApp", "Messenger", "Instagram", "Llamadas"], "start": 0.6 }
+      ],
+      "transition": "slideup"
+    },
+    {
+      "voiceover": "Planes desde $9.99 al mes. Llámanos al 787-450-3679.",
+      "background": { "type": "gradient", "colors": ["#0B1020", "#2F6BFF"] },
+      "layers": [
+        { "type": "text", "style": "callout", "text": "Desde $9.99 / mes", "anim": "pop", "position": "top" },
+        { "type": "text", "style": "cta", "text": "787-450-3679", "start": 1.2 }
+      ],
+      "transition": "circleopen"
+    }
+  ]
+}
