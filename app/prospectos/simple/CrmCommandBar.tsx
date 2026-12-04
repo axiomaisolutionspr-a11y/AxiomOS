@@ -8,6 +8,8 @@ import { dayLabel, interpretCommand, timeToMinutes } from "../../lib/crm-command
 import { describeCheck, localDateString, localParts, localToUtc } from "../../lib/crm/agenda.mjs";
 import { Contact, STAGES, isClosed, phoneKey } from "../../lib/crm/model";
 import { runCommandSteps, type CommandStep } from "./command-actions";
+import { sendCrmWhatsApp } from "./whatsapp-reply";
+import AxiraVoice, { type VoiceOutcome, type VoiceReview } from "../../components/AxiraVoice";
 import "./command-bar.css";
 
 export type CrmAppt = { id: string; startsAt: string; name: string; phone: string; company: string; reason: string; status: string };
@@ -23,7 +25,7 @@ const STAGE_WORDS: Record<string, string[]> = {
   "Negociación": ["negociacion", "negociando"], "Vendido": ["vendido", "vendida", "cliente", "cerrado", "cerrada", "venta"], "Perdido": ["perdido", "perdida"],
 };
 const OPEN = STAGES.filter((s) => s !== "Vendido" && s !== "Perdido") as string[];
-const SUPPORTED = new Set(["set_stage", "assign", "add_note", "create_followup", "move_appointment", "cancel_appointment", "confirm_appointment", "create_appointment"]);
+const SUPPORTED = new Set(["send_message", "set_stage", "assign", "add_note", "create_followup", "move_appointment", "cancel_appointment", "confirm_appointment", "create_appointment"]);
 const ACTIVE = new Set(["agendada", "confirmada"]);
 const DAY = 86_400_000;
 
@@ -34,8 +36,8 @@ function displayName(c: Contact) {
 const show12 = (min: number) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, "0")} ${min < 720 ? "AM" : "PM"}`;
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
-export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows }: {
-  mode: "live" | "demo"; contacts: Contact[]; appointments: CrmAppt[]; setDemoRows: (fn: (rows: Contact[]) => Contact[]) => void;
+export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows, showBar = true }: {
+  mode: "live" | "demo"; contacts: Contact[]; appointments: CrmAppt[]; setDemoRows: (fn: (rows: Contact[]) => Contact[]) => void; showBar?: boolean;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -94,7 +96,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
       const steps: Step[] = [];
       for (const s of r.steps) {
         const a = s.action;
-        if (!SUPPORTED.has(a.type)) { extra[i].push(a.type === "send_message" ? "Enviar mensajes todavía se hace desde la conversación del cliente." : "Las etiquetas del filtro todavía no están en este CRM."); continue; }
+        if (!SUPPORTED.has(a.type)) { extra[i].push("Las etiquetas del filtro todavía no están en este CRM."); continue; }
         if ("prospectId" in a && a.prospectId.startsWith("appt-") && !a.type.includes("appointment")) { extra[i].push(`${s.label}: esa persona está solo en la agenda, no en los contactos.`); continue; }
         if (a.type === "create_appointment" && a.prospectId.startsWith("appt-")) { extra[i].push("Para agendar, la persona tiene que estar en los contactos."); continue; }
         let ok = true;
@@ -114,7 +116,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const ask = (q: string) => {
     const query = q.trim();
     if (!query) return;
-    const { results, extra, picked } = review(interpretCommand(query, context()));
+    const { results, extra, picked } = interpret(query);
     setTurns((ts) => [{ id: Date.now(), ask: query, results, picked, extra, status: "open" as const }, ...ts].slice(0, 6));
     setText("");
   };
@@ -146,28 +148,39 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
       else if (a.type === "cancel_appointment") x = { ...x, stage: "Seguimiento", followUpAt: null, notes: `${x.notes}\n\nCita cancelada.`.trim() };
       else if (a.type === "confirm_appointment") x = { ...x, notes: `${x.notes}\n\nCita confirmada.`.trim() };
       else if (a.type === "create_appointment") x = { ...x, stage: "Cita agendada", followUpAt: iso(a.dayOffset, timeToMinutes(a.time) ?? 600) };
+      else if (a.type === "send_message") x = { ...x, messages: [{ id: `cmd-${Date.now()}`, text: a.text, at: new Date().toISOString(), incoming: false, channel: "WhatsApp" }, ...x.messages] };
     }
     return x;
   }));
 
+  // Hace los pasos aprobados, en orden. Los mensajes salen por el WhatsApp de la empresa (con sus reglas de 24 h y bajas).
+  const execute = async (review: VoiceReview): Promise<VoiceOutcome> => {
+    const chosen = review.results.flatMap((r, i) => r.kind === "plan" ? r.steps.filter((_, j) => review.picked[i][j]) : []);
+    if (!chosen.length) return [];
+    if (mode === "demo") { applyDemo(chosen); return chosen.map((s) => ({ ok: true, message: `${s.label} (demo: no se envió nada)` })); }
+    const out: VoiceOutcome = new Array(chosen.length);
+    const batch: { k: number; step: CommandStep }[] = [];
+    for (const [k, s] of chosen.entries()) {
+      if (s.action.type === "send_message") {
+        const r = await sendCrmWhatsApp(s.action.prospectId, s.action.text);
+        out[k] = { ok: r.ok, message: r.ok ? `${s.label} → enviado.` : `${s.label} → ${r.error ?? "no se pudo enviar"}` };
+      } else { const step = toServer(s.action); if (step) batch.push({ k, step }); else out[k] = { ok: false, message: `${s.label} → no disponible.` }; }
+    }
+    if (batch.length) {
+      const res = await runCommandSteps(batch.map((b) => b.step));
+      batch.forEach((b, n) => { out[b.k] = res.error ? { ok: false, message: res.error } : { ok: res.results[n]?.ok ?? false, message: `${chosen[b.k].label} → ${res.results[n]?.message ?? ""}` }; });
+    }
+    router.refresh();
+    return out;
+  };
+  const interpret = (text: string) => review(interpretCommand(text, context()));
+
   const apply = async (turn: Turn) => {
-    const chosen = turn.results.flatMap((r, i) => r.kind === "plan" ? r.steps.filter((_, j) => turn.picked[i][j]) : []);
-    if (!chosen.length) return;
-    if (mode === "demo") {
-      applyDemo(chosen);
-      setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "done", outcome: chosen.map((s) => ({ ok: true, message: `${s.label} (demo)` })) } : x));
-      return;
-    }
     setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "working" } : x));
-    const payload = chosen.map((s) => toServer(s.action)).filter((s): s is CommandStep => Boolean(s));
-    try {
-      const res = await runCommandSteps(payload);
-      const outcome = res.error ? [{ ok: false, message: res.error }] : res.results.map((r, k) => ({ ok: r.ok, message: `${chosen[k]?.label ?? ""} → ${r.message}` }));
-      setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "done", outcome } : x));
-      router.refresh();
-    } catch {
-      setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "done", outcome: [{ ok: false, message: "No pudimos confirmar si se guardó. Revisa antes de intentar otra vez." }] } : x));
-    }
+    let outcome: VoiceOutcome;
+    try { outcome = await execute(turn); }
+    catch { outcome = [{ ok: false, message: "No pudimos confirmar si se guardó. Revisa antes de intentar otra vez." }]; }
+    setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "done", outcome } : x));
   };
 
   // ---------- Dictado (gratis, del navegador) ----------
@@ -189,7 +202,11 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
 
   const examples = ["¿Quién me escribió y no le he contestado?", "¿Qué citas tengo mañana?", "Resume los interesados", "Seguimientos atrasados"];
   const today = localDateString(new Date());
-  return <section className="crm-talk fx-card" aria-label="Habla con tu CRM">
+  const voice = <AxiraVoice lang="es" interpret={interpret} execute={execute}
+    examples={["¿qué citas tengo mañana?", "pasa a Luis a cotización enviada"]}
+    note={mode === "demo" ? "Demo: no se envía nada ni se guarda en el CRM." : "Los mensajes salen por el WhatsApp de la empresa, solo cuando dices «sí» o tocas Aprobar."} />;
+  if (!showBar) return voice;
+  return <><section className="crm-talk fx-card" aria-label="Habla con tu CRM">
     <div className="crm-talk-head"><h2>💬 Habla con tu CRM</h2><p>Escribe o dicta lo que necesitas. Si cambia algo, te enseño el plan y tú lo apruebas.</p></div>
     <form className="crm-talk-form" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder={listening ? "Te escucho…" : "Ej.: pasa las citas de mañana al jueves"} aria-label="Habla con tu CRM" />
@@ -209,7 +226,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
             <ul>{r.steps.map((s, j) => <li key={j}><label>
               <input type="checkbox" disabled={turn.status !== "open"} checked={turn.picked[i][j]}
                 onChange={(e) => setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, picked: x.picked.map((row, ri) => ri === i ? row.map((v, rj) => rj === j ? e.target.checked : v) : row) } : x))} />
-              <span>{s.label}</span></label></li>)}</ul>
+              <span>{s.label}{s.contactsClient && <em className="crm-talk-client"> · le escribe al cliente</em>}</span></label></li>)}</ul>
             {[...r.warnings, ...turn.extra[i]].map((w, j) => <p key={j} className="crm-talk-warn">⚠ {w}</p>)}
             {turn.status === "open" && r.steps.length > 0 && <div className="crm-talk-actions">
               <button type="button" className="approve" disabled={!turn.picked.flat().some(Boolean)} onClick={() => apply(turn)}>✓ Aprobar {turn.picked.flat().filter(Boolean).length === 1 ? "1 cambio" : `${turn.picked.flat().filter(Boolean).length} cambios`}</button>
@@ -223,6 +240,6 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
       </li>)}
     </ol>}
     <p className="crm-talk-foot">{mode === "demo" ? "Demo: los cambios se quedan en esta pantalla." : `Hoy ${dayLabel(0, localParts(new Date()).dow)} ${today} · la agenda acepta citas de lunes a viernes, 9:00 a 5:00.`}</p>
-  </section>;
+  </section>{voice}</>;
 }
 

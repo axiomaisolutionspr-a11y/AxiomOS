@@ -30,3 +30,4 @@
 .fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-outcome .ok{color:#166534}.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-outcome .bad{color:#b91c1c}
 .fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-link{color:#1d4ed8}
 @media(max-width:600px){.crm-talk{padding:16px}.crm-talk-form .go{padding:0 12px}}
+.crm-talk-client{font-style:normal;font-weight:700;color:#fcd34d}.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-client{color:#92400e}

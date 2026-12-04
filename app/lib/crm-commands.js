@@ -494,3 +494,27 @@ function personLines(p, ctx, lang) {
 }
 
 export const COMMAND_EXAMPLES = { es: TX.es.examples, en: TX.en.examples };
+
+// ---------- Voz ----------
+/** ¿La persona dijo que sí, que no, o que quiere terminar? */
+export function parseReply(text) {
+  const t = norm(text);
+  if (!t) return null;
+  if (/^(adios|bye|eso es todo|ya termine|terminar|termina|para|parar|detente|stop|gracias axira|nada mas|cierra|cerrar|that s all|goodbye)( axira)?( gracias)?$/.test(t)) return "end";
+  if (/^(no|nah|no gracias|cancela|cancelalo|mejor no|todavia no|espera|no lo hagas|negativo|cancel|don t|nope)\b/.test(t)) return "no";
+  if (/^(si|sii|claro|dale|hazlo|haslo|adelante|confirmo|confirmado|correcto|ok|okay|okey|perfecto|de acuerdo|va|esta bien|si hazlo|si dale|si por favor|aprobado|apruebo|envialo|mandalo|yes|yeah|sure|go ahead|do it)\b/.test(t)) return "yes";
+  return null;
+}
+
+/** Texto listo para leerlo en voz alta: sin símbolos, horas habladas. */
+export function speakable(text, lang = "es") {
+  return String(text ?? "")
+    .replace(/\s*\(demo\)/gi, "")
+    .replace(/[«»“”"]/g, "")
+    .replace(/[✓✗⚠•→·]/g, ", ")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/(\d{1,2}):00\s*(AM|PM)/g, "$1 $2")
+    .replace(/\bAM\b/g, lang === "en" ? "a m" : "de la mañana")
+    .replace(/\bPM\b/g, lang === "en" ? "p m" : "de la tarde")
+    .replace(/\s+/g, " ").replace(/\s*,[\s,]*/g, ", ").replace(/^[,\s]+|[,\s]+$/g, "").trim();
+}
