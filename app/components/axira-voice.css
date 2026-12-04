@@ -1,0 +1,63 @@
+/* "Hablar con Axira": botón y panel de voz. Funciona sobre fondo claro u oscuro. */
+.axv-launch{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:12px 20px 12px 12px;font:600 16px/1.2 inherit;color:#fff;cursor:pointer;
+  background:linear-gradient(120deg,#6d28d9,#1464ed);box-shadow:0 8px 24px #1464ed55}
+.axv-launch.floating{position:fixed;right:18px;bottom:18px;z-index:60}
+.axv-launch:focus-visible{outline:3px solid #a5b4fc;outline-offset:3px}
+.axv-orb{display:inline-block;width:44px;height:44px;border-radius:50%;flex-shrink:0;
+  background:radial-gradient(circle at 35% 35%,#e0f2fe 0 12%,#60a5fa 30%,#7c3aed 70%,#1e1b4b 100%);box-shadow:0 0 18px #60a5fa88}
+.axv-orb.small{width:30px;height:30px}
+.axv-orb.listening,.axv-orb.confirming{animation:axv-pulse 1.1s ease-in-out infinite}
+.axv-orb.speaking{animation:axv-talk .45s ease-in-out infinite alternate}
+.axv-orb.thinking,.axv-orb.working{animation:axv-spin 1.4s linear infinite}
+@keyframes axv-pulse{0%,100%{box-shadow:0 0 0 0 #60a5fa99}50%{box-shadow:0 0 0 14px #60a5fa00}}
+@keyframes axv-talk{from{transform:scale(.94)}to{transform:scale(1.08)}}
+@keyframes axv-spin{to{filter:hue-rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.axv-orb{animation:none!important}}
+.axv-panel{position:fixed;right:16px;bottom:16px;z-index:70;width:min(440px,calc(100vw - 24px));max-height:min(720px,calc(100vh - 32px));display:flex;flex-direction:column;
+  border-radius:22px;background:#0b1730;color:#eaf2ff;border:1px solid #2f4f86;box-shadow:0 20px 60px #0008;font-size:15px;line-height:1.45}
+.axv-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #ffffff1c}
+.axv-head>div{flex:1;min-width:0;display:flex;flex-direction:column}.axv-head strong{font-size:18px}.axv-head span{font-size:13px;color:#a9c1e6}
+.axv-head button{border:1px solid #ffffff33;background:transparent;color:inherit;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+.axv-log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.axv-msg{max-width:92%;border-radius:14px;padding:10px 12px;background:#ffffff12;align-self:flex-start}
+.axv-msg.you{align-self:flex-end;background:#1d4ed8}
+.axv-msg p{margin:0;white-space:pre-wrap}
+.axv-lines,.axv-outcome,.axv-plan ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
+.axv-lines li::before{content:"• "}
+.axv-plan label{display:flex;gap:8px;align-items:flex-start}.axv-plan input{margin-top:3px;width:18px;height:18px}
+.axv-plan em{font-style:normal;color:#fcd34d;font-weight:600}
+.axv-plan small{display:block;margin-top:6px;color:#fcd34d}
+.axv-plan-actions{display:flex;gap:8px;margin-top:10px}
+.axv-plan-actions button{border:1px solid #ffffff44;background:transparent;color:inherit;border-radius:10px;min-height:42px;padding:0 14px;font:inherit;font-weight:600;cursor:pointer}
+.axv-plan-actions .ok{background:#15803d;border-color:#15803d}
+.axv-outcome .ok{color:#86efac}.axv-outcome .bad{color:#fca5a5}
+.axv-hint{margin:0;padding:0 16px 6px;font-size:13px;color:#fcd34d}
+.axv-input{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #ffffff1c}
+.axv-input input{flex:1;min-width:0;min-height:46px;border-radius:12px;border:1px solid #4a6fa8;background:#fff;color:#0f172a;padding:8px 12px;font:inherit;font-size:16px}
+.axv-mic,.axv-send{min-height:46px;border-radius:12px;border:0;padding:0 14px;font:inherit;font-weight:700;cursor:pointer}
+.axv-mic{background:#1e3a66;color:#fff;font-size:18px}.axv-mic.on{background:#dc2626}
+.axv-send{background:#1464ed;color:#fff}
+.axv-note{margin:0;padding:0 16px 12px;font-size:12px;color:#93a9cb}
+@media(max-width:600px){.axv-panel{right:0;bottom:0;width:100vw;max-height:88vh;border-radius:22px 22px 0 0}.axv-launch.floating{right:12px;bottom:12px}}
+.axv-chip{display:block;font-size:11px;font-weight:600;opacity:.9;margin-top:2px}.axv-head .axv-chip{display:inline-block;margin:0 0 0 8px;padding:2px 8px;border-radius:999px;background:#ffffff1f;font-size:11px;vertical-align:middle}
+.axv-chip.lock{color:#fde68a}
+.axv-renew{padding:22px 18px;display:grid;gap:12px}.axv-renew h3{margin:0;font-size:20px}.axv-renew p{margin:0;color:#c7d7f0}
+.axv-renew-btn{min-height:52px;border:0;border-radius:14px;background:linear-gradient(120deg,#16a34a,#15803d);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.axv-renew-btn:disabled{opacity:.7;cursor:default}
+.axv-sim{background:none;border:0;padding:0;color:#93c5fd;text-decoration:underline;font:inherit;font-size:12px;cursor:pointer;justify-self:start}
+/* Vista pequeña que se queda en pantalla */
+.axv-mini{position:fixed;right:14px;bottom:14px;z-index:70;display:flex;align-items:center;gap:10px;max-width:min(420px,calc(100vw - 24px));
+  padding:8px 10px 8px 8px;border-radius:999px;background:#0b1730f2;color:#eaf2ff;border:1px solid #2f4f86;box-shadow:0 10px 30px #0007;font-size:14px;line-height:1.3}
+.axv-mini>.axv-orb{width:52px;height:52px;border:0;cursor:pointer;padding:0}
+.axv-mini-text{display:flex;flex-direction:column;min-width:0;flex:1}.axv-mini-text span{font-size:12px;color:#a9c1e6;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.axv-mini-btn{border:0;background:#ffffff1a;color:inherit;border-radius:999px;min-width:34px;height:34px;font:inherit;cursor:pointer;padding:0 10px}
+.axv-mini-yn{display:flex;gap:6px}.axv-mini-yn button{border:0;border-radius:999px;height:34px;padding:0 12px;font:inherit;font-weight:700;cursor:pointer;background:#ffffff26;color:inherit}
+.axv-mini-yn .ok{background:#15803d}
+.axv-pip-note{gap:12px}
+/* Dentro de la ventana aparte ocupa todo */
+.axv-pip-body{margin:0;background:#0b1730;font-family:Arial,Helvetica,sans-serif}
+.axv-panel.in-pip{position:static;width:100%;max-height:none;height:100vh;border-radius:0;border:0;box-shadow:none}
+@media(max-width:600px){.axv-mini{right:8px;left:8px;bottom:8px;max-width:none}}
+/* Los temas del CRM pintan todos los botones: la esfera y el botón de Axira mantienen su color. */
+.axv-mini>button.axv-orb{background:radial-gradient(circle at 35% 35%,#e0f2fe 0 12%,#60a5fa 30%,#7c3aed 70%,#1e1b4b 100%)!important;border:0!important}
+.axv-launch{background:linear-gradient(120deg,#6d28d9,#1464ed)!important;color:#fff!important}

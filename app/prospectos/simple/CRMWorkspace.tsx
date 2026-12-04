@@ -18,6 +18,8 @@ import AxiraChannels, { type ChannelState } from "./AxiraChannels";
 import AxiraAsiste, { type AsisteTarget } from "./AxiraAsiste";
 import "./asiste.css";
 import AxiraLiveCRM from "./AxiraLiveCRM";
+import CrmCommandBar, { type CrmAppt } from "./CrmCommandBar";
+import type { AccessState } from "../../lib/feature-access.mjs";
 import { unlockSpeech } from "../../components/axira-live/AxiraLive";
 
 type View = "inicio" | "clientes" | "seguimientos";
@@ -57,7 +59,7 @@ function revealForm(el: HTMLFormElement | null) {
   });
 }
 
-export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,channels}:{mode:"live"|"demo";initialContacts:Contact[];look?:CrmLook;channels?:ChannelState[]}) {
+export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,channels,appointments=[],voiceAccess}:{mode:"live"|"demo";initialContacts:Contact[];look?:CrmLook;channels?:ChannelState[];appointments?:CrmAppt[];voiceAccess?:AccessState}) {
   const router=useRouter();
   const [sector,setSector]=useState<Sector>("optica");
   const [demoRows,setDemoRows]=useState<Contact[]>(()=>demoContacts("optica"));
@@ -199,6 +201,7 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
       <CrmControls mode={look.mode} theme={look.theme} hue={look.hue} />
       {mode==="demo"&&<section className="simple-demo" aria-label="Probar el demo"><label>Ejemplo de negocio<select value={sector} onChange={e=>changeSector(e.target.value as Sector)}><option value="optica">Óptica</option><option value="dealer">Dealer de autos</option></select></label><div><button className="simple-button primary" type="button" disabled={editing||saving} onClick={()=>flow===5?reset():advanceDemo()}><Icon name="spark" size={20}/>{["Probar con un mensaje","Ver qué responde Brain","Ver la respuesta del cliente","Ver el recordatorio","Terminar el ejemplo","Probar otra vez"][flow]}</button><small>Una demostración. No envía mensajes reales.</small></div></section>}
       <div className="simple-status" role="status" aria-live="polite">{status}</div>
+      <CrmCommandBar mode={mode} contacts={contacts} appointments={appointments} setDemoRows={fn=>setDemoRows(fn)} showBar={!selected} voiceAccess={voiceAccess} />
       {!selected?<>
         <section className="simple-heading"><p>AXIOMAI CRM</p><h1>{title}</h1><span>{view==="inicio"?"Tu centro de acción para responder, priorizar y avanzar oportunidades.":view==="clientes"?"Busca un cliente y abre su conversación.":"Aquí están los próximos contactos que programaste."}</span></section>
         <section className="crm-command fx-card" aria-label="Resumen de ventas">
