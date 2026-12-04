@@ -14,6 +14,9 @@ import { VENTAS_APPOINTMENTS, VENTAS_CALLS, VENTAS_CONVERSATIONS, VENTAS_FOLLOWU
   VENTAS_SILENCE_HOURS, VENTAS_SOURCES, type Appointment, type InventoryItem } from "./demo-ventas";
 import { LEAD_TIERS, nextQualifyingQuestion, scoreLead, summarizeLeads } from "../../../lib/lead-quality.js";
 import { BASIC_LIMITS, METERS, alertsCrossed, estimateInvoice, meterStatus } from "../../../lib/axira-usage.js";
+import { COMMAND_EXAMPLES, dayLabel, interpretCommand, minutesToTime, timeToMinutes } from "../../../lib/crm-commands.js";
+type CmdResult = ReturnType<typeof interpretCommand>[number];
+type CmdContext = Parameters<typeof interpretCommand>[1];
 
 export type Profile = "axiomai" | "ventas";
 type L2 = { es: string; en: string };
@@ -111,6 +114,8 @@ export default function DemoTour({ lang, catalog, profile = "axiomai" }: { lang:
       <p className="text-xs font-bold tracking-widest">{t.badge}</p>
       <p className="mt-1 text-sm">{t.intro} {t.realPrices}</p>
     </section>
+
+    <CommandBar t={t} lang={lang} state={state} setState={setState} log={log} go={go} />
 
     <nav aria-label={t.title} className="flex gap-2 overflow-x-auto">
       {SECTIONS.map((s) => <button key={s} type="button" aria-current={section === s ? "page" : undefined} onClick={() => go(s)}
@@ -711,8 +716,27 @@ function Agenda({ t, lang, state, setState, prospect, log, openContact }: {
   const [day, setDay] = useState(1);
   const [time, setTime] = useState("10:00");
   const [kind, setKind] = useState<Appointment["kind"]>("demo");
-  const sorted = [...state.appointments].sort((x, y) => x.dayOffset - y.dayOffset || x.time.localeCompare(y.time));
-  const label = (d: number) => d === 0 ? a.today : d === 1 ? a.tomorrow : a.inDays(d);
+  const sorted = [...state.appointments].sort((x, y) => x.dayOffset - y.dayOffset || (timeToMinutes(x.time) ?? 0) - (timeToMinutes(y.time) ?? 0));
+  const dow = prNow().dow;
+  const label = (d: number) => { const l = dayLabel(d, dow, lang).replace(/^el /, ""); return l.charAt(0).toUpperCase() + l.slice(1); };
+  const [moving, setMoving] = useState<string | null>(null);
+  const [moveDay, setMoveDay] = useState(0);
+  const [moveTime, setMoveTime] = useState("10:00");
+  const to24 = (shown: string) => { const m = timeToMinutes(shown) ?? 600; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  const startMove = (id: string) => { const ap = state.appointments.find((x) => x.id === id)!; setMoving(id); setMoveDay(ap.dayOffset); setMoveTime(to24(ap.time)); };
+  const saveMove = () => {
+    const ap = state.appointments.find((x) => x.id === moving); if (!ap) return;
+    const [h, m] = moveTime.split(":").map(Number);
+    const time = minutesToTime(h * 60 + m);
+    setState((st) => ({ ...st, appointments: st.appointments.map((x) => x.id === ap.id ? { ...x, dayOffset: moveDay, time, confirmed: false } : x) }));
+    log(lang === "en" ? `${prospect(ap.prospectId).name}'s appointment moved to ${label(moveDay)} ${time} (demo).` : `Cita de ${prospect(ap.prospectId).name} movida a ${label(moveDay).toLowerCase()} ${time} (demostración).`);
+    setMoving(null);
+  };
+  const remove = (id: string) => {
+    const ap = state.appointments.find((x) => x.id === id)!;
+    setState((st) => ({ ...st, appointments: st.appointments.filter((x) => x.id !== id) }));
+    log(lang === "en" ? `${prospect(ap.prospectId).name}'s appointment cancelled (demo).` : `Cita de ${prospect(ap.prospectId).name} cancelada (demostración).`);
+  };
   const add = () => {
     if (!who) return;
     const p = prospect(who);
@@ -727,7 +751,7 @@ function Agenda({ t, lang, state, setState, prospect, log, openContact }: {
     setState((st) => ({ ...st, appointments: st.appointments.map((x) => x.id === id ? { ...x, confirmed: true } : x) }));
     log(a.confirmedLog(prospect(ap.prospectId).name));
   };
-  const days = [0, 1, 2, 3, 4, 5, 6];
+  const days = Array.from({ length: 14 }, (_, i) => i);
   return <section className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
     <div className="rounded-2xl bg-white p-4 shadow-sm">
       <h2 className="font-bold">{a.title}</h2>
@@ -740,8 +764,19 @@ function Agenda({ t, lang, state, setState, prospect, log, openContact }: {
               return <li key={x.id} className="fx-card flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm">
                 <span><strong>{x.time}</strong> · {a.kinds[x.kind]} · <button type="button" className="font-semibold text-blue-700" onClick={() => openContact(p.id)}>{p.name}</button>
                   <br /><span className="text-slate-600">{pick(x.place, lang)} · {pick(x.note, lang)}</span></span>
-                {x.confirmed ? <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-950">{a.confirmed}</span>
-                  : <button type="button" className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => confirm(x.id)}>{a.confirm}</button>}
+                <span className="flex flex-wrap items-center gap-2">
+                  {x.confirmed ? <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-950">{a.confirmed}</span>
+                    : <button type="button" className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => confirm(x.id)}>{a.confirm}</button>}
+                  <button type="button" className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold" onClick={() => startMove(x.id)}>{lang === "en" ? "Move" : "Mover"}</button>
+                  <button type="button" className="rounded-lg px-2 py-1.5 text-xs text-red-700" onClick={() => remove(x.id)}>{lang === "en" ? "Cancel" : "Cancelar"}</button>
+                </span>
+                {moving === x.id && <span className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-blue-50 p-2">
+                  <select value={moveDay} onChange={(e) => setMoveDay(Number(e.target.value))} className="rounded-lg border p-1.5 text-base">
+                    {days.map((d) => <option key={d} value={d}>{label(d)}</option>)}</select>
+                  <input type="time" value={moveTime} onChange={(e) => setMoveTime(e.target.value)} className="rounded-lg border p-1.5 text-base" />
+                  <button type="button" className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={saveMove}>{lang === "en" ? "Save" : "Guardar"}</button>
+                  <button type="button" className="rounded-lg px-2 py-1.5 text-xs" onClick={() => setMoving(null)}>{lang === "en" ? "Back" : "Volver"}</button>
+                </span>}
               </li>; })}
           </ul>
         </div>)}
@@ -754,7 +789,7 @@ function Agenda({ t, lang, state, setState, prospect, log, openContact }: {
           {state.prospects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label className="grid gap-1">{a.when}
         <select value={day} onChange={(e) => setDay(Number(e.target.value))} className="rounded-lg border p-2 text-base">
-          {days.map((d) => <option key={d} value={d}>{a.days[d]}</option>)}</select></label>
+          {days.map((d) => <option key={d} value={d}>{label(d)}</option>)}</select></label>
       <label className="grid gap-1">{a.time}
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded-lg border p-2 text-base" /></label>
       <label className="grid gap-1">{a.kind}
@@ -1029,5 +1064,162 @@ function UsagePanel({ t, state, setState, log }: { t: T; state: St; setState: Se
       <p className="mt-3 text-xs text-slate-500">{u.ivu} {u.metaNote}</p>
       <p className="mt-1 text-xs text-slate-500">{u.note}</p>
     </div>
+  </section>;
+}
+
+// ---------- "Habla con tu CRM": una barra para pedir las cosas en vez de buscar botones ----------
+const CMD_TEXT = {
+  es: {
+    title: "Habla con tu CRM", hint: "Escribe o dicta lo que necesitas. Si cambia algo, te enseño el plan y tú lo apruebas.",
+    placeholder: "Ej.: pasa las citas de mañana al jueves", send: "Pedir", mic: "Dictar", listening: "Te escucho…", noMic: "Este navegador no permite dictar; escríbelo.",
+    approve: (n: number) => `Aprobar ${n === 1 ? "1 cambio" : `${n} cambios`}`, cancel: "Cancelar", contacts: "Le escribe al cliente", demoNoSend: "En el demo no se envía nada.",
+    done: (n: number) => `Listo: ${n === 1 ? "1 cambio hecho" : `${n} cambios hechos`}.`, cancelled: "Cancelado: no cambié nada.", you: "Tú",
+    sysMoved: (when: string) => `Cita movida a ${when}. Axira le avisaría al cliente (demo: no se envió).`, sysConfirm: "Axira le pidió confirmar la cita por WhatsApp (demo: no se envió).",
+    sysSent: "Mensaje aprobado por ti (demo: no se envió).", logPrefix: "Habla con tu CRM",
+  },
+  en: {
+    title: "Talk to your CRM", hint: "Type or speak what you need. If it changes something, I show you the plan and you approve it.",
+    placeholder: "E.g.: move tomorrow's appointments to Thursday", send: "Ask", mic: "Speak", listening: "Listening…", noMic: "This browser can't take dictation; type it.",
+    approve: (n: number) => `Approve ${n === 1 ? "1 change" : `${n} changes`}`, cancel: "Cancel", contacts: "Messages the client", demoNoSend: "Nothing is sent in the demo.",
+    done: (n: number) => `Done: ${n === 1 ? "1 change made" : `${n} changes made`}.`, cancelled: "Cancelled: nothing changed.", you: "You",
+    sysMoved: (when: string) => `Appointment moved to ${when}. Axira would let the client know (demo: not sent).`, sysConfirm: "Axira asked the client to confirm on WhatsApp (demo: not sent).",
+    sysSent: "Message approved by you (demo: not sent).", logPrefix: "Talk to your CRM",
+  },
+};
+
+/** Día de la semana y minutos de ahora en Puerto Rico. */
+function prNow() {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Puerto_Rico", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date());
+  const get = (k: string) => parts.find((p) => p.type === k)?.value ?? "0";
+  return { dow: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday")), minutes: (Number(get("hour")) % 24) * 60 + Number(get("minute")) };
+}
+
+type CmdTurn = { id: number; ask: string; results: CmdResult[]; picked: boolean[][]; status: "open" | "done" | "cancelled"; applied?: number };
+
+function CommandBar({ t, lang, state, setState, log, go }: { t: T; lang: Lang; state: St; setState: SetSt; log: (l: string) => void; go: (s: Section) => void }) {
+  const c = CMD_TEXT[lang];
+  const [text, setText] = useState("");
+  const [turns, setTurns] = useState<CmdTurn[]>([]);
+  const [listening, setListening] = useState(false);
+  const [micMsg, setMicMsg] = useState("");
+  const recRef = useRef<{ stop: () => void } | null>(null);
+
+  const context = (): CmdContext => {
+    const now = prNow();
+    return {
+      lang, todayDow: now.dow, nowMinutes: now.minutes,
+      prospects: state.prospects.map((p) => ({ id: p.id, name: p.name, stage: p.stage, owner: p.owner, consent: p.consent, tier: PROFILE === "ventas" ? leadQuality(state, p.id, lang).tier : null })),
+      appointments: state.appointments.map((a) => ({ id: a.id, prospectId: a.prospectId, dayOffset: a.dayOffset, time: a.time, kind: a.kind, confirmed: a.confirmed })),
+      followups: state.followups.map((f) => ({ id: f.id, prospectId: f.prospectId, dueInHours: f.dueInHours, task: pick(f.task, lang), done: f.done })),
+      threads: state.threads.map((th) => {
+        const all = [...th.messages.map((m) => ({ from: m.from as string, text: pick(m.text, lang) })), ...th.extra.filter((e) => e.from !== "system")];
+        const last = all.at(-1);
+        return { prospectId: th.prospectId, lastFrom: last?.from ?? null, lastText: last?.text, unread: th.unread,
+          hoursSinceClient: last?.from === "client" ? (VENTAS_SILENCE_HOURS[th.prospectId] ?? null) : null };
+      }),
+      usage: PROFILE === "ventas" ? METERS.filter((m) => m !== "meta_service_messages").map((m) => ({ label: t.usage.meters[m], used: state.usage[m] ?? 0, included: BASIC_LIMITS[m] })) : [],
+    };
+  };
+
+  const ask = (q: string) => {
+    const query = q.trim();
+    if (!query) return;
+    const results = interpretCommand(query, context());
+    setTurns((ts) => [{ id: Date.now(), ask: query, results, picked: results.map((r) => r.kind === "plan" ? r.steps.map(() => true) : []), status: "open" as const }, ...ts].slice(0, 6));
+    setText("");
+  };
+
+  const now = prNow();
+  const apply = (turn: CmdTurn) => {
+    const chosen = turn.results.flatMap((r, i) => r.kind === "plan" ? r.steps.filter((_, j) => turn.picked[i][j]) : []);
+    setState((st) => {
+      let s = { ...st };
+      const sys = (id: string, from: Extra["from"], text: string) => { s = { ...s, threads: s.threads.map((th) => th.prospectId === id ? { ...th, extra: [...th.extra, { from, text }] } : th) }; };
+      for (const { action: a } of chosen) {
+        if (a.type === "move_appointment") {
+          s = { ...s, appointments: s.appointments.map((x) => x.id === a.id ? { ...x, dayOffset: a.toDayOffset, time: a.toTime, confirmed: false } : x) };
+          sys(a.prospectId, "system", c.sysMoved(`${dayLabel(a.toDayOffset, now.dow, lang)} ${a.toTime}`));
+        } else if (a.type === "cancel_appointment") s = { ...s, appointments: s.appointments.filter((x) => x.id !== a.id) };
+        else if (a.type === "confirm_appointment") { s = { ...s, appointments: s.appointments.map((x) => x.id === a.id ? { ...x, confirmed: true } : x) }; sys(a.prospectId, "system", c.sysConfirm); }
+        else if (a.type === "create_appointment") {
+          const p = s.prospects.find((x) => x.id === a.prospectId)!;
+          const kind = a.kind as Appointment["kind"];
+          s = { ...s, appointments: [...s.appointments, { id: `a${Date.now()}${Math.random().toString(36).slice(2, 5)}`, prospectId: a.prospectId, dayOffset: a.dayOffset, time: a.time, kind,
+            place: { es: p.business.es.split("·").at(-1)?.trim() ?? "", en: p.business.en.split("·").at(-1)?.trim() ?? "" }, note: { es: VENTAS_TEXT.es.agenda.kinds[kind], en: VENTAS_TEXT.en.agenda.kinds[kind] }, confirmed: false }] };
+        } else if (a.type === "set_stage") s = { ...s, prospects: s.prospects.map((x) => x.id === a.prospectId ? { ...x, stage: a.stage as Stage } : x) };
+        else if (a.type === "set_tier") s = { ...s, manualTiers: { ...s.manualTiers, [a.prospectId]: a.tier as LeadTier } };
+        else if (a.type === "create_followup") s = { ...s, followups: [...s.followups, { id: `f${Date.now()}${Math.random().toString(36).slice(2, 5)}`, prospectId: a.prospectId, dueInHours: a.dueInHours, task: { es: a.task, en: a.task }, done: false }] };
+        else if (a.type === "add_note") s = { ...s, notes: { ...s.notes, [a.prospectId]: [a.text, ...(s.notes[a.prospectId] ?? [])] } };
+        else if (a.type === "assign") s = { ...s, prospects: s.prospects.map((x) => x.id === a.prospectId ? { ...x, owner: a.owner } : x) };
+        else if (a.type === "send_message") { sys(a.prospectId, "agent", a.text); sys(a.prospectId, "system", c.sysSent); }
+      }
+      return s;
+    });
+    for (const st of chosen) log(`${c.logPrefix}: ${st.label}`);
+    setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "done", applied: chosen.length } : x));
+  };
+
+  const toggleMic = () => {
+    if (listening) { recRef.current?.stop(); return; }
+    const W = window as unknown as Record<string, unknown>;
+    const Rec = (W.SpeechRecognition ?? W.webkitSpeechRecognition) as (new () => {
+      lang: string; interimResults: boolean; maxAlternatives: number; start: () => void; stop: () => void;
+      onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void;
+    }) | undefined;
+    if (!Rec) { setMicMsg(c.noMic); return; }
+    const rec = new Rec();
+    rec.lang = lang === "en" ? "en-US" : "es-PR";
+    rec.interimResults = false; rec.maxAlternatives = 1;
+    rec.onresult = (e) => { const said = e.results[0]?.[0]?.transcript ?? ""; setText(said); ask(said); };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => { setListening(false); setMicMsg(c.noMic); };
+    recRef.current = rec; setMicMsg(""); setListening(true); rec.start();
+  };
+
+  const examples = COMMAND_EXAMPLES[lang].slice(0, PROFILE === "ventas" ? 4 : 2).map((e) => e.replace(/^[«“]|[»”]$/g, ""));
+  return <section className="fx-card rounded-2xl border border-blue-200 bg-white p-4 shadow-sm" aria-label={c.title}>
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 className="font-bold">💬 {c.title}</h2>
+      <p className="text-xs text-slate-600">{c.hint}</p>
+    </div>
+    <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={listening ? c.listening : c.placeholder} aria-label={c.title}
+        className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-base" />
+      <button type="button" onClick={toggleMic} aria-pressed={listening} title={c.mic}
+        className={`rounded-xl px-3 py-2.5 text-base font-semibold ${listening ? "bg-red-600 text-white" : "bg-slate-100 text-slate-800"}`}>{listening ? "⏺" : "🎤"}<span className="sr-only">{c.mic}</span></button>
+      <button className="rounded-xl bg-blue-600 px-4 py-2.5 font-semibold text-white">{c.send}</button>
+    </form>
+    {micMsg && <p className="mt-1 text-xs text-amber-800">{micMsg}</p>}
+    <div className="mt-2 flex flex-wrap gap-2">
+      {examples.map((e) => <button key={e} type="button" onClick={() => ask(e)} className="rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-900">{e}</button>)}
+    </div>
+
+    {turns.length > 0 && <ol className="mt-3 grid gap-3">
+      {turns.map((turn) => <li key={turn.id} className="rounded-xl border border-slate-200 p-3 text-sm">
+        <p className="text-slate-500"><strong>{c.you}:</strong> {turn.ask}</p>
+        {turn.results.map((r, i) => <div key={i} className="mt-2">
+          <p className="font-semibold">{r.title}</p>
+          {r.kind !== "plan" && r.lines.length > 0 && <ul className="mt-1 grid gap-1">{r.lines.map((l, j) => <li key={j} className={r.kind === "unknown" && j > 0 ? "text-blue-800" : ""}>
+            {r.kind === "unknown" && j > 0 ? <button type="button" className="text-left underline" onClick={() => ask(l.replace(/^[«“]|[»”]$/g, ""))}>{l}</button> : <>• {l}</>}</li>)}</ul>}
+          {r.kind === "plan" && <>
+            <ul className="mt-1 grid gap-1">{r.steps.map((s, j) => <li key={j}>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-1" disabled={turn.status !== "open"} checked={turn.picked[i][j]}
+                  onChange={(e) => setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, picked: x.picked.map((row, ri) => ri === i ? row.map((v, rj) => rj === j ? e.target.checked : v) : row) } : x))} />
+                <span>{s.label}{s.contactsClient && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-950">{c.contacts}</span>}</span>
+              </label></li>)}</ul>
+            {r.warnings.map((w, j) => <p key={j} className="mt-1 text-xs text-amber-800">⚠ {w}</p>)}
+            {r.steps.some((s) => s.contactsClient) && <p className="mt-1 text-xs text-slate-500">{c.demoNoSend}</p>}
+            {turn.status === "open" && <div className="mt-2 flex gap-2">
+              <button type="button" className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white disabled:opacity-50" disabled={!turn.picked[i].some(Boolean)} onClick={() => apply(turn)}>✓ {c.approve(turn.picked.flat().filter(Boolean).length)}</button>
+              <button type="button" className="rounded-lg px-3 py-1.5" onClick={() => setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "cancelled" } : x))}>{c.cancel}</button>
+            </div>}
+          </>}
+        </div>)}
+        {turn.status === "done" && <p className="mt-2 font-semibold text-green-800">✓ {c.done(turn.applied ?? 0)} {turn.results.some((r) => r.kind === "plan" && r.steps.some((s) => s.action.type.includes("appointment"))) && PROFILE === "ventas"
+          && <button type="button" className="ml-1 underline" onClick={() => go("agenda")}>{t.sections.agenda} →</button>}</p>}
+        {turn.status === "cancelled" && <p className="mt-2 text-slate-500">{c.cancelled}</p>}
+      </li>)}
+    </ol>}
   </section>;
 }
