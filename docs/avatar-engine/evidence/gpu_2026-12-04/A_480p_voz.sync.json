@@ -1,0 +1,7 @@
+{
+ "video": "A_480p_voz.mp4",
+ "syncnet_av_offset_frames": -6,
+ "syncnet_confidence": 7.086,
+ "tracks": 1,
+ "device": "cpu"
+}
