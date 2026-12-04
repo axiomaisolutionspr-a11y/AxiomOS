@@ -8,7 +8,7 @@ START=$(date +%s); t(){ echo "$(( $(date +%s) - START )) s"; }; step(){ echo; ec
 ( sleep 7200; echo "TOPE 2 h — detengo todo"; pkill -f generate.py; kill 0 ) & WATCH=$!
 step "máquina"; nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv; df -h /workspace | tail -1
 command -v uv >/dev/null || pip install -q uv
-export UV_CACHE_DIR=/workspace/.uvcache HF_HUB_DISABLE_XET=1 UV_HTTP_TIMEOUT=300
+export UV_CACHE_DIR=/workspace/.uvcache HF_HUB_DISABLE_XET=1 UV_HTTP_TIMEOUT=300 HF_HUB_DOWNLOAD_TIMEOUT=60
 step "instalar Wan2.2"
 cd "$WORK"; [ -d Wan2.2 ] || git clone -q --depth 1 https://github.com/Wan-Video/Wan2.2
 cd Wan2.2 && git rev-parse HEAD > "$OUT/wan_commit.txt"
@@ -30,11 +30,13 @@ uv pip install -q --no-config --index-url https://pypi.org/simple --extra-index-
 uv cache clean -q 2>/dev/null
 python -c "import torch, wan; print('WAN OK', torch.__version__, torch.cuda.is_available())" 2>&1 | tail -1
 step "bajar modelo"
-rm -rf ./Wan2.2-S2V-14B/.cache
-timeout 3600 python - <<'PY'
-from huggingface_hub import snapshot_download
-snapshot_download("Wan-AI/Wan2.2-S2V-14B", local_dir="./Wan2.2-S2V-14B"); print("descargado")
-PY
+# 2026-12-04: a read timeout left a resumed download hanging for 20+ min. Retry in short, bounded attempts
+# and clear only stale locks (keeping .cache metadata lets finished files be skipped instantly).
+for i in 1 2 3 4; do
+  rm -f ./Wan2.2-S2V-14B/.cache/huggingface/download/*.lock
+  timeout 600 python -c 'from huggingface_hub import snapshot_download as s; s("Wan-AI/Wan2.2-S2V-14B", local_dir="./Wan2.2-S2V-14B"); print("descargado")' && break
+  echo "descarga intento $i falló o se trabó; reintento"
+done
 PROMPT="A friendly Latina customer-service assistant with wavy shoulder-length brown hair and small pearl earrings, wearing a navy blouse with a small white star logo on the left sleeve, no bracelet, no other jewelry, talks to the camera in a bright modern salon, natural head motion, relaxed shoulders, small open-hand gestures, steady camera."
 ffmpeg -v error -y -i "$IN/axira_voz.wav" -t 5 "$IN/axira_voz_5s.wav"
 run(){ name=$1 size=$2 steps=$3 aud=$4
