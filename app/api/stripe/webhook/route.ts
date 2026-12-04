@@ -9,12 +9,17 @@ export const runtime = "nodejs";
 type StripeEvent = { id: string; type: string; data: { object: Record<string, unknown> } };
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
+/** Estado sin datos: sirve para comprobar que la ruta está publicada y configurada. */
+export async function GET() {
+  return Response.json({ ok: true, service: "AxiomAI Stripe Webhook", configured: Boolean(process.env.STRIPE_WEBHOOK_SECRET && process.env.DATABASE_URL), status: "ready" });
+}
+
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret || !process.env.DATABASE_URL) return Response.json({ ok: false, error: "not_configured" }, { status: 503 });
+  if (!secret || !process.env.DATABASE_URL) { console.error("STRIPE_WEBHOOK_NOT_CONFIGURED"); return Response.json({ ok: false, error: "not_configured" }, { status: 503 }); }
   const body = await request.text();
   const ok = stripeSignatureOk(request.headers.get("stripe-signature") ?? "", body, (p) => createHmac("sha256", secret).update(p).digest("hex"));
-  if (!ok) return Response.json({ ok: false, error: "bad_signature" }, { status: 400 });
+  if (!ok) { console.warn("STRIPE_WEBHOOK_BAD_SIGNATURE", { hasHeader: Boolean(request.headers.get("stripe-signature")) }); return Response.json({ ok: false, error: "bad_signature" }, { status: 400 }); }
 
   let event: StripeEvent;
   try { event = JSON.parse(body); } catch { return Response.json({ ok: false, error: "bad_json" }, { status: 400 }); }
@@ -51,5 +56,6 @@ export async function POST(request: Request) {
     await sql`DELETE FROM axiomos_commercial.stripe_events WHERE id=${event.id}`; // que Stripe lo reintente
     return Response.json({ ok: false }, { status: 500 });
   }
+  console.info("STRIPE_WEBHOOK_OK", { type: event.type });
   return Response.json({ ok: true });
 }
