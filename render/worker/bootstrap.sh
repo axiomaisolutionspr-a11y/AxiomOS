@@ -11,16 +11,16 @@
 #   2. renders the job with run_job.py → /workspace/out/<job_id>/final.mp4 + result.json + logs;
 #   3. writes /workspace/out/STATUS (DONE or FAILED) — the operator then backs /workspace/out/ up to Drive;
 #   4. cost guards: destroys its own instance KEEP_AFTER_DONE_MIN after finishing (default 45) or after
-#      MAX_HOURS total (default 3), using the per-instance CONTAINER_API_KEY Vast injects.
+#      MAX_MIN total minutes (default 270 = 4.5 h), using the per-instance CONTAINER_API_KEY Vast injects.
 set -uo pipefail
 JOB=/workspace/job; OUT=/workspace/out; WAN=/workspace/axiomai/Wan2.2
-MAX_HOURS=${MAX_HOURS:-3}; KEEP_AFTER_DONE_MIN=${KEEP_AFTER_DONE_MIN:-45}
+MAX_MIN=${MAX_MIN:-270}; KEEP_AFTER_DONE_MIN=${KEEP_AFTER_DONE_MIN:-45}
 mkdir -p "$OUT"; exec > >(tee -a "$OUT/bootstrap.log") 2>&1
 START=$(date +%s); t(){ echo "$(( $(date +%s) - START )) s"; }; step(){ echo; echo "=== $* ($(t)) ==="; }
 destroy_self(){ echo "destroying instance ${CONTAINER_ID:-?}: $1"
   pip install -q vastai >/dev/null 2>&1; vastai destroy instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY" -y \
   || vastai destroy instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY"; }
-( sleep $(( MAX_HOURS * 3600 )); echo "MAX_HOURS reached"; destroy_self "max lifetime ${MAX_HOURS} h" ) &
+( sleep $(( MAX_MIN * 60 )); echo "MAX_MIN reached"; destroy_self "max lifetime ${MAX_MIN} min" ) &
 
 step "máquina"; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; df -h /workspace | tail -1
 command -v uv >/dev/null || pip install -q uv
