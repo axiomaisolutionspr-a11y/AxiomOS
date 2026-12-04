@@ -39,3 +39,22 @@
 .axv-send{background:#1464ed;color:#fff}
 .axv-note{margin:0;padding:0 16px 12px;font-size:12px;color:#93a9cb}
 @media(max-width:600px){.axv-panel{right:0;bottom:0;width:100vw;max-height:88vh;border-radius:22px 22px 0 0}.axv-launch.floating{right:12px;bottom:12px}}
+.axv-chip{display:block;font-size:11px;font-weight:600;opacity:.9;margin-top:2px}.axv-head .axv-chip{display:inline-block;margin:0 0 0 8px;padding:2px 8px;border-radius:999px;background:#ffffff1f;font-size:11px;vertical-align:middle}
+.axv-chip.lock{color:#fde68a}
+.axv-renew{padding:22px 18px;display:grid;gap:12px}.axv-renew h3{margin:0;font-size:20px}.axv-renew p{margin:0;color:#c7d7f0}
+.axv-renew-btn{min-height:52px;border:0;border-radius:14px;background:linear-gradient(120deg,#16a34a,#15803d);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.axv-renew-btn:disabled{opacity:.7;cursor:default}
+.axv-sim{background:none;border:0;padding:0;color:#93c5fd;text-decoration:underline;font:inherit;font-size:12px;cursor:pointer;justify-self:start}
+/* Vista pequeña que se queda en pantalla */
+.axv-mini{position:fixed;right:14px;bottom:14px;z-index:70;display:flex;align-items:center;gap:10px;max-width:min(420px,calc(100vw - 24px));
+  padding:8px 10px 8px 8px;border-radius:999px;background:#0b1730f2;color:#eaf2ff;border:1px solid #2f4f86;box-shadow:0 10px 30px #0007;font-size:14px;line-height:1.3}
+.axv-mini>.axv-orb{width:52px;height:52px;border:0;cursor:pointer;padding:0}
+.axv-mini-text{display:flex;flex-direction:column;min-width:0;flex:1}.axv-mini-text span{font-size:12px;color:#a9c1e6;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.axv-mini-btn{border:0;background:#ffffff1a;color:inherit;border-radius:999px;min-width:34px;height:34px;font:inherit;cursor:pointer;padding:0 10px}
+.axv-mini-yn{display:flex;gap:6px}.axv-mini-yn button{border:0;border-radius:999px;height:34px;padding:0 12px;font:inherit;font-weight:700;cursor:pointer;background:#ffffff26;color:inherit}
+.axv-mini-yn .ok{background:#15803d}
+.axv-pip-note{gap:12px}
+/* Dentro de la ventana aparte ocupa todo */
+.axv-pip-body{margin:0;background:#0b1730;font-family:Arial,Helvetica,sans-serif}
+.axv-panel.in-pip{position:static;width:100%;max-height:none;height:100vh;border-radius:0;border:0;box-shadow:none}
+@media(max-width:600px){.axv-mini{right:8px;left:8px;bottom:8px;max-width:none}}

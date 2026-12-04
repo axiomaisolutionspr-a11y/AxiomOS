@@ -1187,6 +1187,8 @@ function CommandBar({ t, lang, state, setState, log, go }: { t: T; lang: Lang; s
 
   const examples = COMMAND_EXAMPLES[lang].slice(0, PROFILE === "ventas" ? 4 : 2).map((e) => e.replace(/^[«“]|[»”]$/g, ""));
   return <><AxiraVoice lang={lang} interpret={interpret} execute={execute}
+    access={{ state: "trial", usable: true, daysLeft: 30, endsAt: null }} demoAccess
+    onRenew={async () => ({ error: lang === "en" ? "Nothing is charged in the demo. In a client's CRM this opens Stripe's secure checkout." : "En el demo no se cobra. En el CRM del cliente este botón abre el pago seguro de Stripe." })}
     examples={lang === "en" ? ["what appointments do I have tomorrow", "move Luis's appointment to Friday at 2"] : ["¿qué citas tengo mañana?", "mueve la cita de Luis al viernes a las 2"]}
     note={lang === "en" ? "Demo: nothing is sent or saved." : "Demo: no se envía nada ni se guarda."} />
   <section className="fx-card rounded-2xl border border-blue-200 bg-white p-4 shadow-sm" aria-label={c.title}>
