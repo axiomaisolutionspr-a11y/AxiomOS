@@ -81,6 +81,7 @@ test("la puntuación se queda entre 0 y 100", () => {
 
 test("pregunta siguiente para calificar", () => {
   const q = scoreLead({ messages: [c("Necesito algo para los apagones")] });
+  assert.equal(nextQualifyingQuestion(scoreLead({ source: "referido", hasAppointment: true, messages: [c("ok")] })), null);
   assert.match(nextQualifyingQuestion(q).es, /pueblo/);
   const done = scoreLead({ messages: [c("Necesito algo para los apagones, vivo en Caguas, ven el sábado a las 10")] });
   assert.equal(nextQualifyingQuestion(done), null);

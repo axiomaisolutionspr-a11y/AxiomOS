@@ -149,7 +149,7 @@ export const NEXT_STEP = {
  * @returns {{ es: string, en: string } | null}
  */
 export function nextQualifyingQuestion(q) {
-  if (q.tier === "descartado") return null;
+  if (q.tier === "descartado" || q.tier === "listo") return null;
   const has = (k) => q.reasons.some((r) => r.key === k);
   if (!has("necesidad")) return { es: "¿Lo buscas para tu casa o para un negocio? ¿Qué te gustaría resolver?", en: "Is it for your home or a business? What would you like to solve?" };
   if (!has("pueblo")) return { es: "¿En qué pueblo estás? Así te digo qué días paso por tu área.", en: "Which town are you in? I'll tell you which days I'm in your area." };

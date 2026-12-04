@@ -890,8 +890,8 @@ function LeadFilter({ t, lang, state, setState, log, openContact }: {
         const ask = nextQualifyingQuestion(qa);
         const th = state.threads.find((x) => x.prospectId === p.id);
         const canSimulate = !!(th && DATA.replies[p.id]?.[th.replies]);
-        const lastClient = [...(th?.extra ?? []).filter((e) => e.from === "client").map((e) => e.text),
-          ...(th?.messages ?? []).filter((m) => m.from === "client").map((m) => pick(m.text, lang))].at(0);
+        const lastClient = [...(th?.messages ?? []).filter((m) => m.from === "client").map((m) => pick(m.text, lang)),
+          ...(th?.extra ?? []).filter((e) => e.from === "client").map((e) => e.text)].at(-1);
         const silence = (th?.extra ?? []).some((e) => e.from === "client") ? null : VENTAS_SILENCE_HOURS[p.id];
         return <li key={p.id} className="fx-card rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-2">
