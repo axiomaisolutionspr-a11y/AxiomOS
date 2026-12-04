@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# AxiomAI Video Studio — GPU box bootstrap (Vast.ai, image vastai/pytorch, A100/H100 80 GB, disk ≥ 110 GB).
+#
+# How it starts: the Vast template's On-start script is the one line in render/README.md. It waits until the
+# job folder (this script + run_job.py + post.py + logo + job.json + image + voice) has been restored from
+# Google Drive into /workspace/job/ with Vast "Cloud sync → Restore from Cloud", then runs this script.
+#
+# What it does, unattended:
+#   1. installs Wan2.2-S2V (Python 3.10 venv, SDPA instead of flash-attn) and downloads the 14B model with
+#      bounded retries (the HF CDN hung for 20+ min on 4-dic-2026);
+#   2. renders the job with run_job.py → /workspace/out/<job_id>/final.mp4 + result.json + logs;
+#   3. writes /workspace/out/STATUS (DONE or FAILED) — the operator then backs /workspace/out/ up to Drive;
+#   4. cost guards: destroys its own instance KEEP_AFTER_DONE_MIN after finishing (default 45) or after
+#      MAX_HOURS total (default 3), using the per-instance CONTAINER_API_KEY Vast injects.
+set -uo pipefail
+JOB=/workspace/job; OUT=/workspace/out; WAN=/workspace/axiomai/Wan2.2
+MAX_HOURS=${MAX_HOURS:-3}; KEEP_AFTER_DONE_MIN=${KEEP_AFTER_DONE_MIN:-45}
+mkdir -p "$OUT"; exec > >(tee -a "$OUT/bootstrap.log") 2>&1
+START=$(date +%s); t(){ echo "$(( $(date +%s) - START )) s"; }; step(){ echo; echo "=== $* ($(t)) ==="; }
+destroy_self(){ echo "destroying instance ${CONTAINER_ID:-?}: $1"
+  pip install -q vastai >/dev/null 2>&1; vastai destroy instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY" -y \
+  || vastai destroy instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY"; }
+( sleep $(( MAX_HOURS * 3600 )); echo "MAX_HOURS reached"; destroy_self "max lifetime ${MAX_HOURS} h" ) &
+
+step "máquina"; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; df -h /workspace | tail -1
+command -v uv >/dev/null || pip install -q uv
+export UV_CACHE_DIR=/workspace/.uvcache HF_HUB_DISABLE_XET=1 UV_HTTP_TIMEOUT=300 HF_HUB_DOWNLOAD_TIMEOUT=60
+
+step "instalar Wan2.2"
+mkdir -p /workspace/axiomai && cd /workspace/axiomai
+[ -d Wan2.2 ] || git clone -q --depth 1 https://github.com/Wan-Video/Wan2.2
+cd "$WAN" && git rev-parse HEAD > "$OUT/wan_commit.txt"
+grep -q AXIOM_SDPA wan/modules/attention.py || cat >> wan/modules/attention.py <<'PY'
+
+# AXIOM_SDPA: fallback when flash-attn is not installed
+if not (FLASH_ATTN_2_AVAILABLE or FLASH_ATTN_3_AVAILABLE):
+    _axiom_attention = attention
+    def flash_attention(q, k, v, q_lens=None, k_lens=None, dropout_p=0., softmax_scale=None, q_scale=None,
+                        causal=False, window_size=(-1, -1), deterministic=False, dtype=torch.bfloat16, version=None):
+        return _axiom_attention(q, k, v, q_lens=q_lens, k_lens=k_lens, dropout_p=dropout_p, softmax_scale=softmax_scale,
+                                q_scale=q_scale, causal=causal, window_size=window_size, deterministic=deterministic, dtype=dtype)
+PY
+[ -d /workspace/venv_wan ] || uv venv -q --python 3.10 /workspace/venv_wan
+source /workspace/venv_wan/bin/activate
+if ! python -c "import torch, wan, peft, PIL" 2>/dev/null; then
+  grep -v -i flash_attn requirements.txt > /tmp/req_wan.txt
+  [ -f requirements_s2v.txt ] && grep -v -i flash_attn requirements_s2v.txt >> /tmp/req_wan.txt
+  uv pip install -q --no-config --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cu128 \
+    --index-strategy unsafe-best-match "torch>=2.4.0" torchvision torchaudio -r /tmp/req_wan.txt huggingface_hub peft pillow 2>&1 | tail -3
+  uv cache clean -q 2>/dev/null
+fi
+python -c "import torch, wan; print('WAN OK', torch.__version__, torch.cuda.is_available())" 2>&1 | tail -1
+
+step "bajar modelo"
+ok=0
+for i in 1 2 3 4 5 6; do
+  rm -f ./Wan2.2-S2V-14B/.cache/huggingface/download/*.lock
+  if timeout 900 python -c 'from huggingface_hub import snapshot_download as s; s("Wan-AI/Wan2.2-S2V-14B", local_dir="./Wan2.2-S2V-14B")'; then ok=1; break; fi
+  echo "descarga intento $i se trabó o falló; reintento"
+done
+[ $ok = 1 ] || { echo FAILED > "$OUT/STATUS"; echo "no pude bajar el modelo"; exit 1; }
+
+step "esperar trabajo"
+until [ -f "$JOB/job.json" ]; do sleep 10; done
+sleep 20   # let Cloud sync finish copying the media files
+step "render"
+export WAN_DIR="$WAN" WAN_CKPT="$WAN/Wan2.2-S2V-14B" RENDER_OUT="$OUT"
+if python "$JOB/run_job.py" "$JOB"; then echo DONE > "$OUT/STATUS"; else echo FAILED > "$OUT/STATUS"; fi
+cat "$OUT/STATUS"; uv pip freeze > "$OUT/pip_freeze.txt" 2>/dev/null
+step "fin — respaldar /workspace/out a Drive; me destruyo en ${KEEP_AFTER_DONE_MIN} min"
+sleep $(( KEEP_AFTER_DONE_MIN * 60 )); destroy_self "job finished ${KEEP_AFTER_DONE_MIN} min ago"

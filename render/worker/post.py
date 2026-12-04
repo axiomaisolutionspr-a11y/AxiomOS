@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""AxiomAI Video Studio — finishing pass for a generated talking-avatar clip.
+
+    python3 post.py raw.mp4 voice.wav final.mp4 [--offset -0.24] [--size 1080x1920] [--no-brand] [--logo LOGO]
+
+Steps (all ffmpeg, CPU only, a few seconds per minute of video):
+  1. Re-mux the ORIGINAL voice with a fixed offset. Wan2.2-S2V output lags the voice by ~240 ms
+     (measured 3 and 4-dic-2026: SyncNet offset −6 frames → 0 after −0.24 s, confidence 7.96 → 8.44).
+  2. Upscale + center-crop to the delivery size (default vertical 1080×1920), lanczos.
+  3. "Powered by AxiomAI" badge in the bottom-right corner (CEO rule: every AxiomAI product carries it).
+  4. Loudness to −16 LUFS (social-media standard), H.264 CRF 18, AAC 192k, +faststart.
+Prints a JSON line with what it did.
+"""
+import argparse, json, os, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_LOGO = os.path.join(HERE, "powered-by-logo.webp")
+
+
+def probe(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration",
+                          "-of", "json", path], capture_output=True, text=True, check=True).stdout
+    j = json.loads(out); v = next((s for s in j["streams"] if s["codec_type"] == "video"), None)
+    return {"w": v and v["width"], "h": v and v["height"], "dur": float(j["format"]["duration"])}
+
+
+def make_badge(logo, out_png, width):
+    """Badge = 'Powered by' text over the logo, translucent dark pill. PIL if present, else plain logo."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", logo, "-vf", f"scale={width}:-1", out_png], check=True)
+        return
+    lg = Image.open(logo).convert("RGBA"); s = width / lg.width; lg = lg.resize((width, int(lg.height * s)))
+    font = None
+    for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"):
+        if os.path.exists(f): font = ImageFont.truetype(f, max(12, width // 7)); break
+    font = font or ImageFont.load_default()
+    txt = "Powered by"; tw, th = ImageDraw.Draw(lg).textbbox((0, 0), txt, font=font)[2:]
+    pad = width // 12; W = max(width, tw) + 2 * pad; H = th + lg.height + 3 * pad
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, W - 1, H - 1), radius=pad * 2, fill=(4, 10, 26, 150))
+    d.text(((W - tw) // 2, pad), txt, font=font, fill=(230, 241, 255, 235))
+    im.alpha_composite(lg, ((W - lg.width) // 2, th + 2 * pad)); im.save(out_png)
+
+
+def build_cmd(raw, voice, out, offset, size, badge_png):
+    W, H = size
+    vf = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1[v0]")
+    inputs = ["-i", raw]
+    # offset < 0 → voice starts earlier (skip its first |offset| s); > 0 → voice delayed
+    if offset < 0: inputs += ["-ss", f"{-offset:.3f}", "-i", voice]
+    else: inputs += ["-itsoffset", f"{offset:.3f}", "-i", voice]
+    maps = "[v0]"
+    if badge_png:
+        inputs += ["-i", badge_png]; m = W // 30
+        vf += f";[v0][2:v]overlay=W-w-{m}:H-h-{m}[v1]"; maps = "[v1]"
+    return (["ffmpeg", "-v", "error", "-y"] + inputs +
+            ["-filter_complex", vf + ";[1:a]loudnorm=I=-16:TP=-1.5:LRA=11[a]", "-map", maps, "-map", "[a]",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", out])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("raw"); ap.add_argument("voice"); ap.add_argument("out")
+    ap.add_argument("--offset", type=float, default=-0.24); ap.add_argument("--size", default="1080x1920")
+    ap.add_argument("--no-brand", action="store_true"); ap.add_argument("--logo", default=DEFAULT_LOGO)
+    a = ap.parse_args(argv)
+    W, H = (int(x) for x in a.size.lower().split("x"))
+    tmp = tempfile.mkdtemp(prefix="axpost_"); badge = None
+    try:
+        if not a.no_brand:
+            if not os.path.exists(a.logo): sys.exit(f"logo not found: {a.logo} (use --no-brand to skip)")
+            badge = os.path.join(tmp, "badge.png"); make_badge(a.logo, badge, max(120, W // 6))
+        subprocess.run(build_cmd(a.raw, a.voice, a.out, a.offset, (W, H), badge), check=True)
+        info = {"out": a.out, "in": probe(a.raw), "final": probe(a.out), "offset_s": a.offset, "brand": bool(badge)}
+        print(json.dumps(info)); return info
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
