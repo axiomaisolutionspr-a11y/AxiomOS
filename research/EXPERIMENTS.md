@@ -41,3 +41,14 @@ Ver `docs/avatar-engine/QA_V6_RESPUESTA.md`.
   (4) killing a run mid-download left stale HF locks → second download hung at 0 % for hours → now `rm -rf .cache` + 1 h timeout.
 - Process lessons: the cloud browser and the workspace cannot reach the instance (ERR_TUNNEL_CONNECTION_FAILED), so the user must upload and paste;
   long pastes get truncated → paste in ≤900-char chunks with `wc -c` checks; next time watch GPU % in the Vast console and stop early if 0 % for >20 min.
+
+## E6 — GPU run on Vast.ai, Bulgaria A100 80 GB (2026-12-03) — first real results
+- Fixes needed on top of v2: Wan2.2 needs `peft`; mediapipe ≤0.10.14 removed from PyPI → pin 0.10.15 and install with
+  `uv pip --no-config --index-url https://pypi.org/simple` (uv on that image did not find it otherwise).
+- SyncNet confidence (higher = better; >6 is good) / AV offset in frames:
+  - Wan2.2-S2V-14B, 5 s from one photo: **8.10** / −6 (offset to check; may come from re-muxing the 5 s voice)
+  - MuseTalk V5 (current): 4.22 / −2
+  - LatentSync 1.6 (16.6 s voice over long body): offset **0**; confidence line not captured in the photo — read it from the downloaded zip.
+- Timing: Wan 48 min per 5 s clip (SDPA, offload) → $9.23/min; LatentSync < 4 min for 16.6 s incl. model load → ≈ $0.23/min.
+- Outputs (in the CEO's resultados_gpu.zip): A_latentsync_axira.mp4, B_wan_5s.mp4, B_wan_5s_voz.mp4. Instance destroyed; ≈ $1.90 spent.
+- Next: watch the videos side by side; replace InsightFace in LatentSync before any commercial use; try Wan at 480p / fewer steps / flash-attn to cut cost.
