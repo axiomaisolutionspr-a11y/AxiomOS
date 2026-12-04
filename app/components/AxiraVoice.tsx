@@ -3,7 +3,8 @@
 // Axira escucha, contesta en voz alta y, si lo que pides cambia algo o le escribe a un cliente,
 // te lee el plan y espera tu "sí" (o el botón Aprobar). Nada se hace sin esa confirmación.
 // Usa la voz y el dictado del navegador: no tiene costo por uso.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js";
 import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
 import "./axira-voice.css";
@@ -29,6 +30,8 @@ const T = {
     renewTitle: "Terminó tu prueba gratis", renewText: (p: string) => `Para seguir hablándole al CRM, renueva «Hablar con Axira» por ${p} al mes (más IVU). Pagas en la página segura de Stripe y puedes cancelar cuando quieras.`,
     renewBtn: (p: string) => `Renovar ahora · ${p}/mes`, renewing: "Abriendo el pago seguro…", simEnd: "Ver cómo se ve cuando termina la prueba", simBack: "Volver a la prueba",
     renewSay: "Tu prueba gratis terminó. Toca Renovar para seguir usándome.",
+    mini: "Minimizar", expand: "Abrir completo", pip: "Ventana aparte", pipOn: "Axira está en una ventana aparte", pipBack: "Traerla aquí",
+    tapTalk: "Toca para hablar", yes: "Sí", no: "No",
   },
   en: {
     open: "Talk to Axira", title: "Axira", close: "Close", hush: "Stop", type: "Or type it here…", send: "Send",
@@ -43,6 +46,8 @@ const T = {
     renewTitle: "Your free trial ended", renewText: (p: string) => `To keep talking to your CRM, renew “Talk to Axira” for ${p} a month (plus tax). You pay on Stripe's secure page and can cancel anytime.`,
     renewBtn: (p: string) => `Renew now · ${p}/mo`, renewing: "Opening secure checkout…", simEnd: "See what happens when the trial ends", simBack: "Back to the trial",
     renewSay: "Your free trial ended. Tap Renew to keep using me.",
+    mini: "Minimize", expand: "Open full", pip: "Pop out", pipOn: "Axira is in a separate window", pipBack: "Bring it back",
+    tapTalk: "Tap to talk", yes: "Yes", no: "No",
   },
 };
 
@@ -61,7 +66,11 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const price = `$${(VOICE_PRICE_CENTS / 100).toFixed(2)}`;
   const locked = Boolean(acc && !acc.usable);
   const chip = acc ? accessLabel(acc, lang) : "";
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false);              // hay una conversación en curso
+  const [view, setView] = useState<"button" | "mini" | "panel">("button");
+  const [pendingId, setPendingId] = useState<number | null>(null);
+  const [pipWin, setPipWin] = useState<Window | null>(null);
+  const [pipOk, setPipOk] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [log, setLog] = useState<Entry[]>([]);
   const [typed, setTyped] = useState("");
@@ -150,7 +159,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       const warn = [...r.warnings, ...review.extra[i]];
       spoken.push(`${c.plan} ${(chosen.length ? chosen : r.steps).map((s) => s.label).join(". ")}. ${warn.join(" ")} ${r.steps.some((s) => s.contactsClient) ? c.client : ""} ${chosen.length ? c.ask : c.sayYes}`);
     });
-    pendingRef.current = planEntry;
+    pendingRef.current = planEntry; setPendingId(planEntry);
     if (planEntry) { speak(spoken.join(" "), () => { setPhase("confirming"); listen(); }); }
     else talkThenListen(spoken.join(" "));
   };
@@ -158,7 +167,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const run = async (entryId: number) => {
     const entry = logRef.current.find((e) => e.id === entryId);
     if (!entry?.review || entry.status !== "open") return;
-    pendingRef.current = null;
+    pendingRef.current = null; setPendingId(null);
     patch(entryId, { status: "working" }); setPhase("working");
     let outcome: VoiceOutcome;
     try { outcome = await fnRef.current.execute(entry.review); }
@@ -170,7 +179,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     talkThenListen(msg);
   };
   const cancelPlan = (entryId: number, say = true) => {
-    pendingRef.current = null; patch(entryId, { status: "cancelled" });
+    pendingRef.current = null; setPendingId(null); patch(entryId, { status: "cancelled" });
     if (say) { push({ who: "axira", text: c.cancelled }); talkThenListen(c.cancelled); }
   };
 
@@ -198,27 +207,67 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   };
   const start = async () => {
     openRef.current = true; setOpen(true); missesRef.current = 0;
+    setView((v) => (v === "mini" ? "mini" : "panel"));
     if (locked) { speak(c.renewSay); return; }
     if (acc?.state === "new" && onFirstUse) { const next = await onFirstUse(); if (next) setAcc(next); }
     window.speechSynthesis?.getVoices(); // algunos navegadores cargan las voces tarde
     if (!logRef.current.length) push({ who: "axira", text: c.hello });
     talkThenListen(c.hello);
   };
-  const close = () => { openRef.current = false; recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPhase("idle"); setOpen(false); };
+  const close = () => { openRef.current = false; recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
   const micTap = () => {
+    if (!openRef.current) { start(); return; }
     if (phase === "listening" || phase === "confirming") { recRef.current?.stop(); return; }
     window.speechSynthesis?.cancel(); missesRef.current = 0; listen();
   };
+  // Vista pequeña que se queda en pantalla: se recuerda en este equipo y se abre con /prospectos/simple?axira=voz.
+  const remember = (v: string) => { try { if (v) localStorage.setItem("axira-voz-vista", v); else localStorage.removeItem("axira-voz-vista"); } catch { /* sin almacenamiento */ } };
+  const minimize = () => { setView("mini"); remember("mini"); };
+  const expand = () => { setView("panel"); remember(""); };
+  useEffect(() => {
+    let saved = "";
+    try { saved = localStorage.getItem("axira-voz-vista") ?? ""; } catch { /* */ }
+    const wants = new URLSearchParams(window.location.search).get("axira") === "voz";
+    const t = setTimeout(() => {
+      if (saved === "mini" || wants) setView("mini");
+      setPipOk("documentPictureInPicture" in window);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+  // Ventana aparte (computadora con Chrome o Edge): queda encima de las demás aplicaciones.
+  const popOut = async () => {
+    const dpip = (window as unknown as { documentPictureInPicture?: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
+    if (!dpip) return;
+    try {
+      const w = await dpip.requestWindow({ width: 380, height: 560 });
+      for (const sheet of Array.from(document.styleSheets)) {
+        try { const st = w.document.createElement("style"); st.textContent = Array.from(sheet.cssRules).map((r) => r.cssText).join("\n"); w.document.head.appendChild(st); }
+        catch { if (sheet.href) { const l = w.document.createElement("link"); l.rel = "stylesheet"; l.href = sheet.href; w.document.head.appendChild(l); } }
+      }
+      w.document.body.className = "axv-pip-body";
+      w.addEventListener("pagehide", () => setPipWin(null));
+      setPipWin(w); setView("panel");
+    } catch { /* el navegador no la permitió */ }
+  };
 
-  return <>
-    {!open && <button type="button" className={`axv-launch${floating ? " floating" : ""}`} onClick={start} aria-label={c.open}>
-      <span className="axv-orb small" aria-hidden="true" /><span>🎙️ {c.open}{chip && <small className={locked ? "axv-chip lock" : "axv-chip"}>{chip}</small>}</span></button>}
-    {open && <div className="axv-panel" role="dialog" aria-label={c.open}>
+  const lastAxira = [...log].reverse().find((e) => e.who === "axira")?.text ?? "";
+  const mini = <div className="axv-mini" role="dialog" aria-label={c.open}>
+    <button type="button" className={`axv-orb ${open ? phase : "idle"}`} onClick={locked ? expand : micTap} aria-label={c.tapTalk} />
+    <div className="axv-mini-text"><strong>{open ? (locked ? c.renewTitle : c.phase[phase]) : c.tapTalk}</strong>{lastAxira && open && <span>{lastAxira.slice(0, 90)}{lastAxira.length > 90 ? "…" : ""}</span>}</div>
+    {pendingId !== null && <span className="axv-mini-yn">
+      <button type="button" className="ok" onClick={() => { recRef.current?.abort(); window.speechSynthesis?.cancel(); run(pendingId); }}>{c.yes}</button>
+      <button type="button" onClick={() => { recRef.current?.abort(); cancelPlan(pendingId); }}>{c.no}</button></span>}
+    <button type="button" className="axv-mini-btn" onClick={expand} aria-label={c.expand} title={c.expand}>⤢</button>
+    <button type="button" className="axv-mini-btn" onClick={close} aria-label={c.close} title={c.close}>✕</button>
+  </div>;
+  const panel = <div className={`axv-panel${pipWin ? " in-pip" : ""}`} role="dialog" aria-label={c.open}>
       <header className="axv-head">
         <span className={`axv-orb ${phase}`} aria-hidden="true" />
         <div><strong>{c.title}{chip && !locked && <small className="axv-chip">{chip}</small>}</strong><span aria-live="polite">{locked ? c.renewTitle : c.phase[phase]}</span></div>
         {phase === "speaking" && <button type="button" onClick={hush}>{c.hush}</button>}
-        <button type="button" onClick={close}>{c.close}</button>
+        {!pipWin && <button type="button" onClick={minimize} title={c.mini} aria-label={c.mini}>—</button>}
+        {!pipWin && pipOk && <button type="button" onClick={popOut} title={c.pip} aria-label={c.pip}>⧉</button>}
+        <button type="button" onClick={close} title={c.close} aria-label={c.close}>✕</button>
       </header>
       {locked ? <div className="axv-renew">
         <h3>{c.renewTitle}</h3><p>{c.renewText(price)}</p>
@@ -249,7 +298,14 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
         <button type="submit" className="axv-send">{c.send}</button>
       </form>
       </>}
-      {note && <p className="axv-note">{note}{demoAccess && !locked && <> · <button type="button" className="axv-sim" onClick={() => { recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setAcc({ state: "expired", usable: false, daysLeft: 0, endsAt: null }); setPhase("idle"); }}>{c.simEnd}</button></>}</p>}
-    </div>}
-  </>;
+      {note && <p className="axv-note">{note}{demoAccess && !locked && <> · <button type="button" className="axv-sim" onClick={() => { recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setAcc({ state: "expired", usable: false, daysLeft: 0, endsAt: null }); setPhase("idle"); }}>{c.simEnd}</button></>}</p>}
+  </div>;
+
+  let body: ReactNode = null;
+  if (pipWin) body = <div className="axv-mini axv-pip-note"><span className="axv-orb small" /><strong>{c.pipOn}</strong><button type="button" className="axv-mini-btn" onClick={() => pipWin.close()}>{c.pipBack}</button></div>;
+  else if (view === "mini") body = mini;
+  else if (view === "panel") body = panel;
+  else body = <button type="button" className={`axv-launch${floating ? " floating" : ""}`} onClick={start} aria-label={c.open}>
+    <span className="axv-orb small" aria-hidden="true" /><span>🎙️ {c.open}{chip && <small className={locked ? "axv-chip lock" : "axv-chip"}>{chip}</small>}</span></button>;
+  return <>{body}{pipWin && createPortal(panel, pipWin.document.body)}</>;
 }
