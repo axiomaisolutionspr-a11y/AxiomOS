@@ -106,3 +106,13 @@ test("CRM con sus propias etapas y citas que no avisan solas", () => {
   assert.equal(c.steps[0].contactsClient, false);
   assert.match(interpretCommand("resume los interesados", real)[0].title, /2 prospectos abiertos/);
 });
+
+import { parseReply, speakable } from "../app/lib/crm-commands.js";
+test("respuestas por voz y texto para leer", () => {
+  assert.equal(parseReply("Sí, hazlo"), "yes");
+  assert.equal(parseReply("dale"), "yes");
+  assert.equal(parseReply("No, espera"), "no");
+  assert.equal(parseReply("adiós Axira"), "end");
+  assert.equal(parseReply("mueve la cita de Luis"), null);
+  assert.equal(speakable("Mover la cita de Luis (demo) a las 3:00 PM ✓"), "Mover la cita de Luis a las 3 de la tarde");
+});

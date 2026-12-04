@@ -15,6 +15,7 @@ import { VENTAS_APPOINTMENTS, VENTAS_CALLS, VENTAS_CONVERSATIONS, VENTAS_FOLLOWU
 import { LEAD_TIERS, nextQualifyingQuestion, scoreLead, summarizeLeads } from "../../../lib/lead-quality.js";
 import { BASIC_LIMITS, METERS, alertsCrossed, estimateInvoice, meterStatus } from "../../../lib/axira-usage.js";
 import { COMMAND_EXAMPLES, dayLabel, interpretCommand, minutesToTime, timeToMinutes } from "../../../lib/crm-commands.js";
+import AxiraVoice, { type VoiceOutcome, type VoiceReview } from "../../../components/AxiraVoice";
 type CmdResult = ReturnType<typeof interpretCommand>[number];
 type CmdContext = Parameters<typeof interpretCommand>[1];
 
@@ -1130,8 +1131,8 @@ function CommandBar({ t, lang, state, setState, log, go }: { t: T; lang: Lang; s
   };
 
   const now = prNow();
-  const apply = (turn: CmdTurn) => {
-    const chosen = turn.results.flatMap((r, i) => r.kind === "plan" ? r.steps.filter((_, j) => turn.picked[i][j]) : []);
+  const execute = async (review: VoiceReview): Promise<VoiceOutcome> => {
+    const chosen = review.results.flatMap((r, i) => r.kind === "plan" ? r.steps.filter((_, j) => review.picked[i][j]) : []);
     setState((st) => {
       let s = { ...st };
       const sys = (id: string, from: Extra["from"], text: string) => { s = { ...s, threads: s.threads.map((th) => th.prospectId === id ? { ...th, extra: [...th.extra, { from, text }] } : th) }; };
@@ -1156,7 +1157,15 @@ function CommandBar({ t, lang, state, setState, log, go }: { t: T; lang: Lang; s
       return s;
     });
     for (const st of chosen) log(`${c.logPrefix}: ${st.label}`);
-    setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "done", applied: chosen.length } : x));
+    return chosen.map((st) => ({ ok: true, message: st.contactsClient ? `${st.label} (${c.demoNoSend.toLowerCase()})` : st.label }));
+  };
+  const apply = async (turn: CmdTurn) => {
+    const out = await execute({ results: turn.results, picked: turn.picked, extra: turn.results.map(() => []) });
+    setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "done", applied: out.length } : x));
+  };
+  const interpret = (q: string): VoiceReview => {
+    const results = interpretCommand(q, context());
+    return { results, picked: results.map((r) => r.kind === "plan" ? r.steps.map(() => true) : []), extra: results.map(() => []) };
   };
 
   const toggleMic = () => {
@@ -1177,7 +1186,10 @@ function CommandBar({ t, lang, state, setState, log, go }: { t: T; lang: Lang; s
   };
 
   const examples = COMMAND_EXAMPLES[lang].slice(0, PROFILE === "ventas" ? 4 : 2).map((e) => e.replace(/^[«“]|[»”]$/g, ""));
-  return <section className="fx-card rounded-2xl border border-blue-200 bg-white p-4 shadow-sm" aria-label={c.title}>
+  return <><AxiraVoice lang={lang} interpret={interpret} execute={execute}
+    examples={lang === "en" ? ["what appointments do I have tomorrow", "move Luis's appointment to Friday at 2"] : ["¿qué citas tengo mañana?", "mueve la cita de Luis al viernes a las 2"]}
+    note={lang === "en" ? "Demo: nothing is sent or saved." : "Demo: no se envía nada ni se guarda."} />
+  <section className="fx-card rounded-2xl border border-blue-200 bg-white p-4 shadow-sm" aria-label={c.title}>
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h2 className="font-bold">💬 {c.title}</h2>
       <p className="text-xs text-slate-600">{c.hint}</p>
@@ -1221,5 +1233,5 @@ function CommandBar({ t, lang, state, setState, log, go }: { t: T; lang: Lang; s
         {turn.status === "cancelled" && <p className="mt-2 text-slate-500">{c.cancelled}</p>}
       </li>)}
     </ol>}
-  </section>;
+  </section></>;
 }
