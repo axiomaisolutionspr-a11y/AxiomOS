@@ -90,3 +90,19 @@ test("inglés básico", () => {
   assert.equal(a[0].kind, "plan");
   assert.equal(a[0].steps.length, 2);
 });
+
+test("CRM con sus propias etapas y citas que no avisan solas", () => {
+  const real = { lang: "es", todayDow: 5, nowMinutes: 600,
+    prospects: [{ id: "1", name: "Pedro Ortiz", stage: "Interesado" }, { id: "2", name: "Lucía Marrero", stage: "Cita agendada" }],
+    appointments: [{ id: "9", prospectId: "2", dayOffset: 3, time: "10:00 AM", kind: "Demo", confirmed: false }],
+    stageWords: { "Cotización enviada": ["cotizacion enviada", "cotizacion"], "Vendido": ["vendido", "cliente"], "Interesado": ["interesado"] },
+    stageNames: { "Cotización enviada": "Cotización enviada" }, openStages: ["Interesado", "Cita agendada"], notifyOnMove: false, confirmSendsMessage: false };
+  const a = interpretCommand("pasa a Pedro a cotización", real)[0];
+  assert.deepEqual(a.steps[0].action, { type: "set_stage", prospectId: "1", stage: "Cotización enviada" });
+  const m = interpretCommand("mueve la cita de Lucía al martes a las 11", real)[0];
+  assert.equal(m.steps[0].action.toTime, "11:00 AM");
+  assert.match(m.warnings.at(-1), /desde aquí no se le envía nada/);
+  const c = interpretCommand("confirma la cita de Lucía", real)[0];
+  assert.equal(c.steps[0].contactsClient, false);
+  assert.match(interpretCommand("resume los interesados", real)[0].title, /2 prospectos abiertos/);
+});

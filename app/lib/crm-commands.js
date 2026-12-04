@@ -23,6 +23,11 @@
  *   threads?: CmdThread[],
  *   usage?: { label: string, used: number, included: number }[],
  *   lastProspectIds?: string[],  // personas de la orden anterior (para "llámala")
+ *   stageWords?: Record<string, string[]>,   // etapas de este CRM y cómo se dicen (por defecto: las del demo)
+ *   stageNames?: Record<string, string>,     // cómo se muestran
+ *   openStages?: string[],                   // etapas que cuentan como prospecto abierto
+ *   notifyOnMove?: boolean,                  // false: mover una cita no le avisa al cliente desde aquí
+ *   confirmSendsMessage?: boolean,           // false: "confirmar" solo marca la cita como confirmada
  * }} CmdContext
  */
 /**
@@ -32,7 +37,7 @@
  *   | { type: "create_appointment", prospectId: string, dayOffset: number, time: string, kind: string }
  *   | { type: "set_stage", prospectId: string, stage: string }
  *   | { type: "set_tier", prospectId: string, tier: string }
- *   | { type: "create_followup", prospectId: string, dueInHours: number, task: string }
+ *   | { type: "create_followup", prospectId: string, dueInHours: number, dayOffset: number, minutes: number, task: string }
  *   | { type: "add_note", prospectId: string, text: string }
  *   | { type: "assign", prospectId: string, owner: string }
  *   | { type: "send_message", prospectId: string, text: string }} CmdAction
@@ -283,6 +288,8 @@ export function interpretOne(raw, ctx) {
     : { kind: /** @type {"unknown"} */ ("unknown"), title: L.noneFound, lines: [] };
   const plan = (steps, warnings = []) => ({ kind: /** @type {"plan"} */ ("plan"), title: lang === "en" ? "This is what I'll do" : "Esto es lo que voy a hacer", steps, warnings });
   const answer = (title, lines) => ({ kind: /** @type {"answer"} */ ("answer"), title, lines });
+  const stageName = (k) => ctx.stageNames?.[k] ?? L.stage[k] ?? k;
+  const kindName = (k) => L.kind[k] ?? k;
   const aboutAppointments = has(t, ["cita", "citas", "appointment", "appointments", "visita", "visitas", "demostracion", "demostraciones", "agenda"]);
 
   // Ayuda
@@ -310,10 +317,12 @@ export function interpretOne(raw, ctx) {
       if (clash) warnings.push(lang === "en" ? `${name(clash.prospectId)} already has ${toTime} ${dayLabel(toDay, ctx.todayDow, lang)}.` : `${name(clash.prospectId)} ya tiene las ${toTime} ${dayLabel(toDay, ctx.todayDow, lang)}.`);
       const from = `${dayLabel(a.dayOffset, ctx.todayDow, lang)} ${a.time}`;
       return { action: /** @type {CmdAction} */ ({ type: "move_appointment", id: a.id, prospectId: a.prospectId, toDayOffset: toDay, toTime, from }),
-        label: lang === "en" ? `Move ${name(a.prospectId)}'s ${L.kind[a.kind] ?? "appointment"} from ${from} to ${dayLabel(toDay, ctx.todayDow, lang)} at ${toTime}`
-          : `Mover la cita de ${name(a.prospectId)} (${L.kind[a.kind] ?? a.kind}) ${prepDay("de", from)} ${prepDay("a", dayLabel(toDay, ctx.todayDow, lang))} a las ${toTime}`, contactsClient: false };
+        label: lang === "en" ? `Move ${name(a.prospectId)}'s ${kindName(a.kind)} from ${from} to ${dayLabel(toDay, ctx.todayDow, lang)} at ${toTime}`
+          : `Mover la cita de ${name(a.prospectId)} (${kindName(a.kind)}) ${prepDay("de", from)} ${prepDay("a", dayLabel(toDay, ctx.todayDow, lang))} a las ${toTime}`, contactsClient: false };
     });
-    warnings.push(lang === "en" ? "Axira will let each client know about the new time once you approve." : "Al aprobar, Axira le avisa a cada cliente la nueva hora.");
+    warnings.push(ctx.notifyOnMove === false
+      ? (lang === "en" ? "Remember to tell the client the new time: nothing is sent from here." : "Recuerda avisarle al cliente la nueva hora: desde aquí no se le envía nada.")
+      : (lang === "en" ? "Axira will let each client know about the new time once you approve." : "Al aprobar, Axira le avisa a cada cliente la nueva hora."));
     return plan(steps, warnings);
   }
 
@@ -328,7 +337,10 @@ export function interpretOne(raw, ctx) {
     const source = (hits.length ? appts.filter((a) => hits.some((h) => h.id === a.prospectId)) : days.length ? appts.filter((a) => a.dayOffset === days[0]) : appts).filter((a) => !a.confirmed);
     if (!source.length) return answer(lang === "en" ? "All set" : "Todo confirmado", [lang === "en" ? "Those appointments are already confirmed." : "Esas citas ya están confirmadas."]);
     return plan(source.map((a) => ({ action: { type: "confirm_appointment", id: a.id, prospectId: a.prospectId },
-      label: lang === "en" ? `Ask ${name(a.prospectId)} on WhatsApp to confirm ${dayLabel(a.dayOffset, ctx.todayDow, lang)} ${a.time}` : `Pedirle a ${name(a.prospectId)} por WhatsApp que confirme ${dayLabel(a.dayOffset, ctx.todayDow, lang)} a las ${a.time}`, contactsClient: true })));
+      label: ctx.confirmSendsMessage === false
+        ? (lang === "en" ? `Mark ${name(a.prospectId)}'s appointment as confirmed (${dayLabel(a.dayOffset, ctx.todayDow, lang)} ${a.time})` : `Marcar confirmada la cita de ${name(a.prospectId)} (${dayLabel(a.dayOffset, ctx.todayDow, lang)} ${a.time})`)
+        : (lang === "en" ? `Ask ${name(a.prospectId)} on WhatsApp to confirm ${dayLabel(a.dayOffset, ctx.todayDow, lang)} ${a.time}` : `Pedirle a ${name(a.prospectId)} por WhatsApp que confirme ${dayLabel(a.dayOffset, ctx.todayDow, lang)} a las ${a.time}`),
+      contactsClient: ctx.confirmSendsMessage !== false })));
   }
 
   // ---- Citas: crear ----
@@ -339,7 +351,7 @@ export function interpretOne(raw, ctx) {
     const day = days[days.length - 1]; const tm = minutesToTime(time);
     const warnings = appts.filter((a) => a.dayOffset === day && a.time === tm).map((a) => lang === "en" ? `${name(a.prospectId)} already has that time.` : `${name(a.prospectId)} ya tiene esa hora.`);
     return plan(hits.map((h) => ({ action: { type: "create_appointment", prospectId: h.id, dayOffset: day, time: tm, kind },
-      label: lang === "en" ? `Book a ${L.kind[kind]} with ${short(h.name)} ${dayLabel(day, ctx.todayDow, lang)} at ${tm}` : `Agendar ${L.kind[kind]} con ${short(h.name)} ${dayLabel(day, ctx.todayDow, lang)} a las ${tm}`, contactsClient: false })), warnings);
+      label: lang === "en" ? `Book a ${kindName(kind)} with ${short(h.name)} ${dayLabel(day, ctx.todayDow, lang)} at ${tm}` : `Agendar ${kindName(kind)} con ${short(h.name)} ${dayLabel(day, ctx.todayDow, lang)} a las ${tm}`, contactsClient: false })), warnings);
   }
 
   // ---- Recordatorios / seguimientos ----
@@ -355,7 +367,7 @@ export function interpretOne(raw, ctx) {
       const task = (what || (lang === "en" ? "Follow up" : "Dar seguimiento")).replace(/\b(la|lo|le)\b$/i, "").trim();
       const shown = !new RegExp(short(h.name).split(" ")[0], "i").test(task)
         ? `${task.replace(/(ar|er|ir)(la|lo|le)\b/i, "$1")} ${lang === "en" ? "" : "a "}${short(h.name)}`.replace(/\s+/g, " ") : task;
-      return { action: { type: "create_followup", prospectId: h.id, dueInHours, task: shown.charAt(0).toUpperCase() + shown.slice(1) },
+      return { action: { type: "create_followup", prospectId: h.id, dueInHours, dayOffset: day, minutes: at, task: shown.charAt(0).toUpperCase() + shown.slice(1) },
         label: lang === "en" ? `Reminder ${dayLabel(day, ctx.todayDow, lang)} at ${minutesToTime(at)}: ${shown}` : `Recordatorio ${dayLabel(day, ctx.todayDow, lang)} a las ${minutesToTime(at)}: ${shown}`, contactsClient: false };
     }));
   }
@@ -388,14 +400,14 @@ export function interpretOne(raw, ctx) {
   }
 
   // ---- Etapa o etiqueta ----
-  const stage = wordValue(t, STAGE_WORDS);
+  const stage = wordValue(t, ctx.stageWords ?? STAGE_WORDS);
   const tier = wordValue(t, TIER_WORDS);
   const changeVerb = has(t, ["pasa", "pasale", "pasalo", "pasala", "mueve", "muevelo", "muevela", "cambia", "cambiale", "marca", "marcale", "marcalo", "marcala", "pon", "ponle", "ponlo", "ponla", "mark", "set", "move"]);
   if (changeVerb && (stage || tier) && !has(t, ["quien", "quienes", "cuantos", "who"])) {
     if (!hits.length) return needPerson();
     const steps = hits.map((h) => tier
       ? { action: /** @type {CmdAction} */ ({ type: "set_tier", prospectId: h.id, tier }), label: lang === "en" ? `Label ${short(h.name)} as “${L.tier[tier]}”` : `Marcar a ${short(h.name)} como «${L.tier[tier]}»`, contactsClient: false }
-      : { action: /** @type {CmdAction} */ ({ type: "set_stage", prospectId: h.id, stage: /** @type {string} */ (stage) }), label: lang === "en" ? `Move ${short(h.name)} to “${L.stage[/** @type {string} */ (stage)]}”` : `Pasar a ${short(h.name)} a «${L.stage[/** @type {string} */ (stage)]}»`, contactsClient: false });
+      : { action: /** @type {CmdAction} */ ({ type: "set_stage", prospectId: h.id, stage: /** @type {string} */ (stage) }), label: lang === "en" ? `Move ${short(h.name)} to “${stageName(/** @type {string} */ (stage))}”` : `Pasar a ${short(h.name)} a «${stageName(/** @type {string} */ (stage))}»`, contactsClient: false });
     return plan(steps);
   }
 
@@ -420,7 +432,7 @@ export function interpretOne(raw, ctx) {
     const when = days.length ? dayLabel(days[0], ctx.todayDow, lang) : (lang === "en" ? "this week" : "esta semana");
     if (!sorted.length) return answer(lang === "en" ? `No appointments ${when}` : `No hay citas ${when}`, []);
     return answer(lang === "en" ? `${sorted.length} appointment(s) ${when}` : `${sorted.length} cita${sorted.length === 1 ? "" : "s"} ${when}`,
-      sorted.map((a) => `${days.length ? "" : dayLabel(a.dayOffset, ctx.todayDow, lang) + " · "}${a.time} · ${name(a.prospectId)} · ${L.kind[a.kind] ?? a.kind}${a.confirmed ? (lang === "en" ? " ✓" : " ✓ confirmada") : (lang === "en" ? " (to confirm)" : " (por confirmar)")}`));
+      sorted.map((a) => `${days.length ? "" : dayLabel(a.dayOffset, ctx.todayDow, lang) + " · "}${a.time} · ${name(a.prospectId)} · ${kindName(a.kind)}${a.confirmed ? (lang === "en" ? " ✓" : " ✓ confirmada") : (lang === "en" ? " (to confirm)" : " (por confirmar)")}`));
   }
 
   // Seguimientos
@@ -447,14 +459,22 @@ export function interpretOne(raw, ctx) {
   if (has(t, ["interesados", "interesadas", "interesado", "prospectos", "listos", "calientes", "llamar primero", "leads", "interested", "pipeline", "resume", "resumeme", "resumen", "summarize"]) || /a quien (llamo|visito)|who should i call/.test(t)) {
     const onlyReady = has(t, ["listos", "calientes", "ready", "hot"]) || /a quien (llamo|visito)|who should i call/.test(t);
     const order = { listo: 0, tibio: 1, curioso: 2, descartado: 3 };
-    const list = prospects.filter((p) => onlyReady ? p.tier === "listo" : ["nuevo", "interesado", "seguimiento"].includes(p.stage) && p.tier !== "descartado")
+    const open = ctx.openStages ?? ["nuevo", "interesado", "seguimiento"];
+    const list = prospects.filter((p) => onlyReady ? p.tier === "listo" : open.includes(p.stage) && p.tier !== "descartado")
       .sort((a, b) => (order[a.tier ?? "tibio"] ?? 1) - (order[b.tier ?? "tibio"] ?? 1));
-    if (!list.length) return answer(lang === "en" ? "Nobody right now" : "Nadie por ahora", []);
+    if (!list.length) return answer(lang === "en" ? "Nobody right now" : "Nadie por ahora", onlyReady && !prospects.some((p) => p.tier) ? [lang === "en" ? "This CRM doesn't score leads yet." : "Este CRM todavía no tiene el filtro de prospectos."] : []);
+    if (!list.some((p) => p.tier)) {
+      const byStage = Object.entries(list.reduce((m, p) => ({ ...m, [p.stage]: (m[p.stage] ?? 0) + 1 }), /** @type {Record<string, number>} */ ({}))).map(([k, n]) => `${n} ${stageName(k).toLowerCase()}`).join(", ");
+      return answer(lang === "en" ? `${list.length} open leads: ${byStage}` : `${list.length} prospectos abiertos: ${byStage}`, list.slice(0, 25).map((p) => {
+        const ap = appts.find((a) => a.prospectId === p.id);
+        return `${short(p.name)} · ${stageName(p.stage)}${ap ? (lang === "en" ? ` · appt ${dayLabel(ap.dayOffset, ctx.todayDow, lang)} ${ap.time}` : ` · cita ${dayLabel(ap.dayOffset, ctx.todayDow, lang)} ${ap.time}`) : ""}`;
+      }).concat(list.length > 25 ? [lang === "en" ? `…and ${list.length - 25} more` : `…y ${list.length - 25} más`] : []));
+    }
     const counts = Object.entries(list.reduce((m, p) => ({ ...m, [p.tier ?? "tibio"]: (m[p.tier ?? "tibio"] ?? 0) + 1 }), /** @type {Record<string, number>} */ ({})))
       .map(([k, n]) => `${n} ${String(L.tier[k] ?? k).toLowerCase()}`).join(", ");
     return answer(lang === "en" ? `${list.length} open leads: ${counts}` : `${list.length} prospectos abiertos: ${counts}`, list.map((p) => {
       const ap = appts.find((a) => a.prospectId === p.id);
-      return `${short(p.name)} · ${L.stage[p.stage] ?? p.stage}${p.tier ? ` · ${L.tier[p.tier] ?? p.tier}` : ""}${ap ? (lang === "en" ? ` · appt ${dayLabel(ap.dayOffset, ctx.todayDow, lang)} ${ap.time}` : ` · cita ${dayLabel(ap.dayOffset, ctx.todayDow, lang)} ${ap.time}`) : ""}`;
+      return `${short(p.name)} · ${stageName(p.stage)}${p.tier ? ` · ${L.tier[p.tier] ?? p.tier}` : ""}${ap ? (lang === "en" ? ` · appt ${dayLabel(ap.dayOffset, ctx.todayDow, lang)} ${ap.time}` : ` · cita ${dayLabel(ap.dayOffset, ctx.todayDow, lang)} ${ap.time}`) : ""}`;
     }));
   }
 
@@ -465,10 +485,10 @@ export function interpretOne(raw, ctx) {
 
 function personLines(p, ctx, lang) {
   const L = TX[lang];
-  const lines = [`${lang === "en" ? "Stage" : "Etapa"}: ${L.stage[p.stage] ?? p.stage}${p.tier ? ` · ${L.tier[p.tier] ?? p.tier}` : ""}${p.owner ? ` · ${lang === "en" ? "owner" : "lo atiende"} ${p.owner}` : ""}`];
+  const lines = [`${lang === "en" ? "Stage" : "Etapa"}: ${ctx.stageNames?.[p.stage] ?? L.stage[p.stage] ?? p.stage}${p.tier ? ` · ${L.tier[p.tier] ?? p.tier}` : ""}${p.owner ? ` · ${lang === "en" ? "owner" : "lo atiende"} ${p.owner}` : ""}`];
   const th = (ctx.threads ?? []).find((x) => x.prospectId === p.id);
   if (th?.lastText) lines.push(`${lang === "en" ? "Last message" : "Último mensaje"}: «${th.lastText.slice(0, 90)}»${th.lastFrom === "client" ? (lang === "en" ? " (no reply yet)" : " (sin contestar)") : ""}`);
-  for (const a of (ctx.appointments ?? []).filter((x) => x.prospectId === p.id)) lines.push(`${lang === "en" ? "Appointment" : "Cita"}: ${dayLabel(a.dayOffset, ctx.todayDow, lang)} ${a.time} · ${L.kind[a.kind] ?? a.kind}${a.confirmed ? " ✓" : ""}`);
+  for (const a of (ctx.appointments ?? []).filter((x) => x.prospectId === p.id)) lines.push(`${lang === "en" ? "Appointment" : "Cita"}: ${dayLabel(a.dayOffset, ctx.todayDow, lang)} ${a.time} · ${(L.kind[a.kind] ?? a.kind)}${a.confirmed ? " ✓" : ""}`);
   for (const f of (ctx.followups ?? []).filter((x) => x.prospectId === p.id && !x.done)) lines.push(`${lang === "en" ? "Pending" : "Pendiente"}: ${f.task}`);
   return lines;
 }
