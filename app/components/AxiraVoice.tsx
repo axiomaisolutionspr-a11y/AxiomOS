@@ -5,11 +5,13 @@
 // Usa la voz y el dictado del navegador: no tiene costo por uso.
 import { useEffect, useRef, useState } from "react";
 import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js";
+import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
 import "./axira-voice.css";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
 export type VoiceReview = { results: VoiceResult[]; picked: boolean[][]; extra: string[][] };
 export type VoiceOutcome = { ok: boolean; message: string }[];
+export type VoiceAccess = AccessState;
 type Phase = "idle" | "listening" | "thinking" | "speaking" | "confirming" | "working";
 type Entry = { id: number; who: "you" | "axira"; text: string; review?: VoiceReview; status?: "open" | "working" | "done" | "cancelled"; outcome?: VoiceOutcome };
 
@@ -24,6 +26,9 @@ const T = {
     phase: { idle: "Toca el micrófono para hablar", listening: "Te escucho…", thinking: "Pensando…", speaking: "Axira está hablando", confirming: "¿Lo hago? Di «sí» o «no»", working: "Haciéndolo…" },
     idleAsk: "No tengo nada pendiente. ¿Qué necesitas?",
     approve: "Aprobar", cancel: "Cancelar", you: "Tú", sayYes: "Di «sí» para hacerlo o «no» para dejarlo.",
+    renewTitle: "Terminó tu prueba gratis", renewText: (p: string) => `Para seguir hablándole al CRM, renueva «Hablar con Axira» por ${p} al mes (más IVU). Pagas en la página segura de Stripe y puedes cancelar cuando quieras.`,
+    renewBtn: (p: string) => `Renovar ahora · ${p}/mes`, renewing: "Abriendo el pago seguro…", simEnd: "Ver cómo se ve cuando termina la prueba", simBack: "Volver a la prueba",
+    renewSay: "Tu prueba gratis terminó. Toca Renovar para seguir usándome.",
   },
   en: {
     open: "Talk to Axira", title: "Axira", close: "Close", hush: "Stop", type: "Or type it here…", send: "Send",
@@ -35,17 +40,27 @@ const T = {
     phase: { idle: "Tap the mic to talk", listening: "Listening…", thinking: "Thinking…", speaking: "Axira is speaking", confirming: "Should I do it? Say “yes” or “no”", working: "Working on it…" },
     idleAsk: "Nothing is pending. What do you need?",
     approve: "Approve", cancel: "Cancel", you: "You", sayYes: "Say “yes” to do it or “no” to skip it.",
+    renewTitle: "Your free trial ended", renewText: (p: string) => `To keep talking to your CRM, renew “Talk to Axira” for ${p} a month (plus tax). You pay on Stripe's secure page and can cancel anytime.`,
+    renewBtn: (p: string) => `Renew now · ${p}/mo`, renewing: "Opening secure checkout…", simEnd: "See what happens when the trial ends", simBack: "Back to the trial",
+    renewSay: "Your free trial ended. Tap Renew to keep using me.",
   },
 };
 
 type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
-export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true }: {
+export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false }: {
   lang?: "es" | "en"; interpret: (text: string) => VoiceReview; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
   examples: string[]; note?: string; floating?: boolean;
+  access?: VoiceAccess; onFirstUse?: () => Promise<VoiceAccess | null>; onRenew?: () => Promise<{ url?: string; error?: string }>; demoAccess?: boolean;
 }) {
   const c = T[lang];
+  const [acc, setAcc] = useState<VoiceAccess | undefined>(access);
+  const [renewMsg, setRenewMsg] = useState("");
+  const [renewing, setRenewing] = useState(false);
+  const price = `$${(VOICE_PRICE_CENTS / 100).toFixed(2)}`;
+  const locked = Boolean(acc && !acc.usable);
+  const chip = acc ? accessLabel(acc, lang) : "";
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [log, setLog] = useState<Entry[]>([]);
@@ -174,8 +189,17 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   };
 
   // ---------- Abrir y cerrar ----------
-  const start = () => {
+  const renew = async () => {
+    if (!onRenew) return;
+    setRenewing(true); setRenewMsg("");
+    const r: { url?: string; error?: string } = await onRenew().catch(() => ({ error: lang === "en" ? "Couldn't open checkout." : "No se pudo abrir el pago." }));
+    if (r.url) { window.location.href = r.url; return; }
+    setRenewing(false); setRenewMsg(r.error ?? "");
+  };
+  const start = async () => {
     openRef.current = true; setOpen(true); missesRef.current = 0;
+    if (locked) { speak(c.renewSay); return; }
+    if (acc?.state === "new" && onFirstUse) { const next = await onFirstUse(); if (next) setAcc(next); }
     window.speechSynthesis?.getVoices(); // algunos navegadores cargan las voces tarde
     if (!logRef.current.length) push({ who: "axira", text: c.hello });
     talkThenListen(c.hello);
@@ -188,14 +212,20 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
 
   return <>
     {!open && <button type="button" className={`axv-launch${floating ? " floating" : ""}`} onClick={start} aria-label={c.open}>
-      <span className="axv-orb small" aria-hidden="true" /><span>🎙️ {c.open}</span></button>}
+      <span className="axv-orb small" aria-hidden="true" /><span>🎙️ {c.open}{chip && <small className={locked ? "axv-chip lock" : "axv-chip"}>{chip}</small>}</span></button>}
     {open && <div className="axv-panel" role="dialog" aria-label={c.open}>
       <header className="axv-head">
         <span className={`axv-orb ${phase}`} aria-hidden="true" />
-        <div><strong>{c.title}</strong><span aria-live="polite">{c.phase[phase]}</span></div>
+        <div><strong>{c.title}{chip && !locked && <small className="axv-chip">{chip}</small>}</strong><span aria-live="polite">{locked ? c.renewTitle : c.phase[phase]}</span></div>
         {phase === "speaking" && <button type="button" onClick={hush}>{c.hush}</button>}
         <button type="button" onClick={close}>{c.close}</button>
       </header>
+      {locked ? <div className="axv-renew">
+        <h3>{c.renewTitle}</h3><p>{c.renewText(price)}</p>
+        <button type="button" className="axv-renew-btn" disabled={renewing} onClick={renew}>{renewing ? c.renewing : c.renewBtn(price)}</button>
+        {renewMsg && <p className="axv-hint">{renewMsg}</p>}
+        {demoAccess && <button type="button" className="axv-sim" onClick={() => { setAcc({ state: "trial", usable: true, daysLeft: 30, endsAt: null }); setRenewMsg(""); }}>{c.simBack}</button>}
+      </div> : <>
       <div className="axv-log">
         {log.map((e) => <div key={e.id} className={`axv-msg ${e.who}`}>
           <p>{e.who === "you" ? <><strong>{c.you}:</strong> {e.text}</> : e.text}</p>
@@ -218,7 +248,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
         <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={c.type} aria-label={c.type} />
         <button type="submit" className="axv-send">{c.send}</button>
       </form>
-      {note && <p className="axv-note">{note}</p>}
+      </>}
+      {note && <p className="axv-note">{note}{demoAccess && !locked && <> · <button type="button" className="axv-sim" onClick={() => { recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setAcc({ state: "expired", usable: false, daysLeft: 0, endsAt: null }); setPhase("idle"); }}>{c.simEnd}</button></>}</p>}
     </div>}
   </>;
 }

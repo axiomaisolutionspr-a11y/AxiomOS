@@ -39,3 +39,9 @@
 .axv-send{background:#1464ed;color:#fff}
 .axv-note{margin:0;padding:0 16px 12px;font-size:12px;color:#93a9cb}
 @media(max-width:600px){.axv-panel{right:0;bottom:0;width:100vw;max-height:88vh;border-radius:22px 22px 0 0}.axv-launch.floating{right:12px;bottom:12px}}
+.axv-chip{display:block;font-size:11px;font-weight:600;opacity:.9;margin-top:2px}.axv-head .axv-chip{display:inline-block;margin:0 0 0 8px;padding:2px 8px;border-radius:999px;background:#ffffff1f;font-size:11px;vertical-align:middle}
+.axv-chip.lock{color:#fde68a}
+.axv-renew{padding:22px 18px;display:grid;gap:12px}.axv-renew h3{margin:0;font-size:20px}.axv-renew p{margin:0;color:#c7d7f0}
+.axv-renew-btn{min-height:52px;border:0;border-radius:14px;background:linear-gradient(120deg,#16a34a,#15803d);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.axv-renew-btn:disabled{opacity:.7;cursor:default}
+.axv-sim{background:none;border:0;padding:0;color:#93c5fd;text-decoration:underline;font:inherit;font-size:12px;cursor:pointer;justify-self:start}

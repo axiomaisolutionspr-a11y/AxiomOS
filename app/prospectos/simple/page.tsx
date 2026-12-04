@@ -2,6 +2,8 @@ import { neon } from "@neondatabase/serverless";
 import { cookies } from "next/headers";
 import CRMWorkspace from "./CRMWorkspace";
 import type { CrmAppt } from "./CrmCommandBar";
+import { loadVoiceAccess } from "../../lib/voice-access-store.mjs";
+import type { AccessState } from "../../lib/feature-access.mjs";
 import { crmLook } from "../_fx/crm-look";
 import { loadChannelStates } from "../../lib/axira-channels.mjs";
 import { cleanCallerName, cleanCompany, cleanNextAction } from "../../lib/insight-clean.mjs";
@@ -14,6 +16,7 @@ export default async function SimpleCRMPage() {
   let contacts: Contact[];
   let channels;
   let appointments: CrmAppt[] = [];
+  let voiceAccess: AccessState | undefined;
   try {
     const sql = neon(process.env.DATABASE_URL);
     const [prospects,calls,whatsapp] = await Promise.all([
@@ -29,6 +32,7 @@ export default async function SimpleCRMPage() {
       appointments = rows.map((r) => ({ id: String(r.id), startsAt: new Date(r.starts_at).toISOString(), name: String(r.contact_name || ""), phone: String(r.contact_phone || ""),
         company: String(r.company || ""), reason: String(r.reason || ""), status: String(r.status || "agendada") }));
     } catch { appointments = []; }
+    voiceAccess = await loadVoiceAccess(sql);
     contacts = prospects.map(p => {
       const reviewed = p.last_reviewed_at ? new Date(p.last_reviewed_at).getTime() : 0;
       const key = phoneKey(p.caller_phone || String(p.prospect_key || "").replace(/^phone:/,""));
@@ -51,6 +55,6 @@ export default async function SimpleCRMPage() {
     contacts = [];
     return loadError();
   }
-  return <CRMWorkspace mode="live" initialContacts={contacts} look={look} channels={channels} appointments={appointments} />;
+  return <CRMWorkspace mode="live" initialContacts={contacts} look={look} channels={channels} appointments={appointments} voiceAccess={voiceAccess} />;
 }
 function loadError() { return <main style={{padding:32}}><h1>No pudimos cargar tus contactos</h1><p>Puedes continuar en el CRM actual o abrir la demostración.</p><a href="/prospectos/anterior">CRM actual</a> · <a href="/prospectos/demo">Ver demo</a></main>; }

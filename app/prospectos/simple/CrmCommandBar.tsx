@@ -9,7 +9,8 @@ import { describeCheck, localDateString, localParts, localToUtc } from "../../li
 import { Contact, STAGES, isClosed, phoneKey } from "../../lib/crm/model";
 import { runCommandSteps, type CommandStep } from "./command-actions";
 import { sendCrmWhatsApp } from "./whatsapp-reply";
-import AxiraVoice, { type VoiceOutcome, type VoiceReview } from "../../components/AxiraVoice";
+import AxiraVoice, { type VoiceAccess, type VoiceOutcome, type VoiceReview } from "../../components/AxiraVoice";
+import { startVoiceCheckout, startVoiceTrial } from "./voice-access";
 import "./command-bar.css";
 
 export type CrmAppt = { id: string; startsAt: string; name: string; phone: string; company: string; reason: string; status: string };
@@ -36,8 +37,8 @@ function displayName(c: Contact) {
 const show12 = (min: number) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, "0")} ${min < 720 ? "AM" : "PM"}`;
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
-export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows, showBar = true }: {
-  mode: "live" | "demo"; contacts: Contact[]; appointments: CrmAppt[]; setDemoRows: (fn: (rows: Contact[]) => Contact[]) => void; showBar?: boolean;
+export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows, showBar = true, voiceAccess }: {
+  mode: "live" | "demo"; contacts: Contact[]; appointments: CrmAppt[]; setDemoRows: (fn: (rows: Contact[]) => Contact[]) => void; showBar?: boolean; voiceAccess?: VoiceAccess;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -202,7 +203,11 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
 
   const examples = ["¿Quién me escribió y no le he contestado?", "¿Qué citas tengo mañana?", "Resume los interesados", "Seguimientos atrasados"];
   const today = localDateString(new Date());
+  const demo = mode === "demo";
   const voice = <AxiraVoice lang="es" interpret={interpret} execute={execute}
+    access={demo ? { state: "trial", usable: true, daysLeft: 30, endsAt: null } : voiceAccess} demoAccess={demo}
+    onFirstUse={demo ? undefined : startVoiceTrial}
+    onRenew={demo ? async () => ({ error: "En el demo no se cobra. En el CRM del cliente este botón abre el pago seguro de Stripe." }) : startVoiceCheckout}
     examples={["¿qué citas tengo mañana?", "pasa a Luis a cotización enviada"]}
     note={mode === "demo" ? "Demo: no se envía nada ni se guarda en el CRM." : "Los mensajes salen por el WhatsApp de la empresa, solo cuando dices «sí» o tocas Aprobar."} />;
   if (!showBar) return voice;
