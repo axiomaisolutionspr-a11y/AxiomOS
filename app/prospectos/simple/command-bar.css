@@ -1,0 +1,32 @@
+/* "Habla con tu CRM": mismo estilo que la tarjeta de Axira Asiste (oscuro por defecto, claro con el tema claro). */
+.crm-talk{border-radius:20px;padding:20px 24px;margin:0 0 22px;background:linear-gradient(120deg,#0a1d3a,#102f5c);color:#fff;border:1px solid #2a5b9a}
+.crm-talk-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
+.crm-talk-head h2{margin:0;font-size:21px;color:inherit}.crm-talk-head p{margin:0;font-size:13px;color:#c3d4ec}
+.crm-talk-form{display:flex;gap:8px;margin-top:14px}
+.crm-talk-form input{flex:1;min-width:0;min-height:50px;border-radius:12px;border:1px solid #4a77b5;background:#fff;color:#10213b;padding:10px 14px;font-size:16px}
+.crm-talk-form button{min-height:50px;border-radius:12px;border:0;padding:0 16px;font-size:16px;font-weight:700}
+.crm-talk-form .mic{background:#1c3a66;color:#fff}.crm-talk-form .mic.on{background:#dc2626}
+.crm-talk-form .go{background:#1464ed;color:#fff}
+.crm-talk-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.crm-talk-chips button{border:1px solid #3d6aa8;background:transparent;color:#cfe2ff;border-radius:999px;padding:6px 12px;font-size:13px}
+.crm-talk-turns{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:12px}
+.crm-talk-turns>li{background:#ffffff12;border:1px solid #ffffff22;border-radius:14px;padding:14px 16px;font-size:15px}
+.crm-talk-you{margin:0;color:#a9bfdd}.crm-talk-title{margin:10px 0 4px;font-weight:700}
+.crm-talk-result ul,.crm-talk-outcome{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}
+.crm-talk-result label{display:flex;gap:10px;align-items:flex-start}.crm-talk-result input[type=checkbox]{margin-top:4px;width:18px;height:18px}
+.crm-talk-warn{margin:6px 0 0;font-size:13px;color:#fcd34d}
+.crm-talk-actions{display:flex;gap:8px;margin-top:10px}
+.crm-talk-actions button{min-height:44px;border-radius:10px;border:1px solid #ffffff44;background:transparent;color:inherit;padding:0 14px;font-weight:600}
+.crm-talk-actions .approve{background:#15803d;border-color:#15803d;color:#fff}
+.crm-talk-link{background:none;border:0;padding:0;color:#93c5fd;text-decoration:underline;text-align:left}
+.crm-talk-muted{margin:8px 0 0;color:#a9bfdd}.crm-talk-outcome .ok{color:#86efac}.crm-talk-outcome .bad{color:#fca5a5}
+.crm-talk-foot{margin:12px 0 0;font-size:12px;color:#a9bfdd}
+.crm-talk .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk{background:linear-gradient(135deg,#fff 0%,#eef5ff 100%)!important;color:#0f172a!important;border:1px solid #cfe0f7}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk :is(.crm-talk-head p,.crm-talk-you,.crm-talk-muted,.crm-talk-foot){color:#475569}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-chips button{color:#1e3a8a;border-color:#bfd3f2}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-turns>li{background:#fff;border-color:#d5e0f1}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-warn{color:#92400e}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-outcome .ok{color:#166534}.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-outcome .bad{color:#b91c1c}
+.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-link{color:#1d4ed8}
+@media(max-width:600px){.crm-talk{padding:16px}.crm-talk-form .go{padding:0 12px}}
