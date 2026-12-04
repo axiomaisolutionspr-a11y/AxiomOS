@@ -45,4 +45,6 @@ Plus a one-time ≈ 25 min per machine for install + 53 GB model download (≈ $
 
 - Input voice must already exist (TTS happens upstream in the CRM). Max 90 s per job by default.
 - One job per machine; each new machine pays the model download again. Next: keep the model on a Vast volume.
+  First end-to-end run (4-dic-2026, A100 SXM4 Poland $1.227/h): HF download stalled and needed 5 automatic
+  retries (92 min), render+finish 30 min, SyncNet 6.86 offset 0, total billed $3.62. Caching the model is the #1 fix.
 - Wan2.2 is Apache-2.0; the presenter photo and voice must belong to AxiomAI or the client (consent on file).
