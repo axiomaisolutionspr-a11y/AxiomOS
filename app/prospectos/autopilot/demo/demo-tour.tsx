@@ -11,7 +11,8 @@ import {
   type DemoCall, type DemoConversation, type DemoFollowup, type DemoProspect, type Stage,
 } from "./demo-data";
 import { VENTAS_APPOINTMENTS, VENTAS_CALLS, VENTAS_CONVERSATIONS, VENTAS_FOLLOWUPS, VENTAS_INVENTORY, VENTAS_PROSPECTS, VENTAS_REPLIES, VENTAS_TEXT,
-  type Appointment, type InventoryItem } from "./demo-ventas";
+  VENTAS_SILENCE_HOURS, VENTAS_SOURCES, type Appointment, type InventoryItem } from "./demo-ventas";
+import { LEAD_TIERS, nextQualifyingQuestion, scoreLead, summarizeLeads } from "../../../lib/lead-quality.js";
 
 export type Profile = "axiomai" | "ventas";
 type L2 = { es: string; en: string };
@@ -25,15 +26,16 @@ let PROFILE: Profile = "axiomai";
 function profileText(lang: Lang) {
   const base = demoText(lang);
   if (PROFILE !== "ventas") return { ...base, quickPriceQuestion: lang === "en" ? "How much is AxiomOS Basic?" : "¿Cuánto cuesta AxiomOS Básico?", agenda: VENTAS_TEXT[lang].agenda, inventory: VENTAS_TEXT[lang].inventory,
-    sections: { ...base.sections, agenda: VENTAS_TEXT[lang].agenda.title, inventario: VENTAS_TEXT[lang].inventory.title } };
+    quality: VENTAS_TEXT[lang].quality,
+    sections: { ...base.sections, agenda: VENTAS_TEXT[lang].agenda.title, inventario: VENTAS_TEXT[lang].inventory.title, filtro: VENTAS_TEXT[lang].quality.section } };
   const v = VENTAS_TEXT[lang];
-  return { ...base, ...v, sim: { ...base.sim, ...v.sim }, sections: { ...base.sections, agenda: v.agenda.title, inventario: v.inventory.title } };
+  return { ...base, ...v, sim: { ...base.sim, ...v.sim }, sections: { ...base.sections, agenda: v.agenda.title, inventario: v.inventory.title, filtro: v.quality.section } };
 }
 
 type Catalog = { status?: string; items: unknown[]; knowledge: unknown[] };
-const ALL_SECTIONS = ["inicio", "conversaciones", "prospectos", "agenda", "inventario", "seguimientos", "llamadas", "campanas", "panel", "brain", "actividad"] as const;
+const ALL_SECTIONS = ["inicio", "conversaciones", "filtro", "prospectos", "agenda", "inventario", "seguimientos", "llamadas", "campanas", "panel", "brain", "actividad"] as const;
 type Section = typeof ALL_SECTIONS[number];
-const sectionsFor = (p: Profile): readonly Section[] => p === "ventas" ? ALL_SECTIONS : ALL_SECTIONS.filter((s) => s !== "agenda" && s !== "inventario");
+const sectionsFor = (p: Profile): readonly Section[] => p === "ventas" ? ALL_SECTIONS : ALL_SECTIONS.filter((s) => s !== "agenda" && s !== "inventario" && s !== "filtro");
 const tourFor = (p: Profile): Section[] => sectionsFor(p).filter((s) => s !== "inicio" && s !== "actividad");
 
 type Extra = { from: "agent" | "axira" | "client" | "system"; text: string };
@@ -53,6 +55,7 @@ function initialState() {
     inventory: DATA.inventory.map((i) => ({ ...i })),
     appointments: DATA.appointments.map((a) => ({ ...a })),
     notes: {} as Record<string, string[]>,
+    manualTiers: {} as Record<string, LeadTier>,
     campaigns: [] as Array<{ name: string; recipients: number }>,
     log: [] as string[],
   };
@@ -125,6 +128,7 @@ export default function DemoTour({ lang, catalog, profile = "axiomai" }: { lang:
     {section === "inventario" && <Inventory t={t} lang={lang} state={state} setState={setState} log={log} openContact={openContact} />}
     {section === "conversaciones" && <Conversations t={t} lang={lang} catalog={catalog} state={state} setState={setState}
       selected={selected} opened={opened} setOpened={setOpened} openContact={openContact} prospect={prospect} log={log} startCall={setCalling} />}
+    {section === "filtro" && <LeadFilter t={t} lang={lang} state={state} setState={setState} log={log} openContact={openContact} />}
     {section === "prospectos" && <Prospects t={t} lang={lang} state={state} setState={setState} log={log} openContact={openContact} />}
     {section === "seguimientos" && <Followups t={t} lang={lang} state={state} setState={setState} prospect={prospect} log={log} openContact={openContact} />}
     {section === "llamadas" && <Calls t={t} lang={lang} state={state} prospect={prospect} openContact={openContact} startCall={setCalling} />}
@@ -501,6 +505,7 @@ function Prospects({ t, lang, state, setState, log, openContact }: { t: T; lang:
           {list.map((p) => <li key={p.id} className="fx-card rounded-xl border border-slate-200 p-3 text-sm">
             <button type="button" onClick={() => openContact(p.id)} className="text-left font-semibold text-blue-700 underline-offset-2 hover:underline">{p.name}</button>
             <p className="text-xs text-slate-500">{pick(p.business, lang)} · {t.channels[p.channel]}</p>
+            {PROFILE === "ventas" && (() => { const q = leadQuality(state, p.id, lang); return <p className="mt-1"><TierChip t={t} tier={q.tier} score={q.score} /></p>; })()}
             <p className="mt-1 text-xs">{pick(p.note, lang)}</p>
             <p className="mt-1 text-xs text-slate-500">{t.owner}: {p.owner ?? t.unassigned}</p>
             <div className="mt-2 flex flex-wrap gap-1">
@@ -794,6 +799,154 @@ function Inventory({ t, lang, state, setState, log, openContact }: {
         <button type="button" className="fx-card w-full rounded-xl border border-slate-200 p-3 text-left text-sm" onClick={() => openContact(p.id)}>
           <strong>{p.name}</strong> · {pick(p.business, lang)}<br /><span className="text-slate-600">{pick(p.note, lang)}</span></button></li>)}</ul>
         : <p className="mt-2 text-sm text-slate-500">{inv.refillNone}</p>}
+    </div>
+  </section>;
+}
+
+// ===== Filtro de prospectos (perfil ventas) =====
+type LeadTier = typeof LEAD_TIERS[number];
+type Quality = ReturnType<typeof scoreLead>;
+
+function leadQuality(state: St, id: string, lang: Lang): Quality {
+  const th = state.threads.find((x) => x.prospectId === id);
+  const messages = [
+    ...(th?.messages ?? []).map((m) => ({ from: m.from as "client" | "axira" | "agent", text: pick(m.text, lang) })),
+    ...(th?.extra ?? []).filter((e) => e.from !== "system").map((e) => ({ from: e.from as "client" | "axira" | "agent", text: e.text })),
+  ];
+  const answeredNow = (th?.extra ?? []).some((e) => e.from === "client");
+  return scoreLead({
+    messages,
+    source: VENTAS_SOURCES[id] ?? "desconocido",
+    hoursSinceLastClient: answeredNow ? 0 : (VENTAS_SILENCE_HOURS[id] ?? null),
+    hasAppointment: state.appointments.some((a) => a.prospectId === id && a.confirmed),
+    manualTier: state.manualTiers[id] ?? null,
+  });
+}
+
+const TIER_STYLE: Record<LeadTier, string> = {
+  listo: "bg-green-100 text-green-950 border-green-300",
+  tibio: "bg-amber-100 text-amber-950 border-amber-300",
+  curioso: "bg-slate-200 text-slate-800 border-slate-300",
+  descartado: "bg-red-100 text-red-900 border-red-300",
+};
+const TIER_DOT: Record<LeadTier, string> = { listo: "🟢", tibio: "🟡", curioso: "⚪", descartado: "🔴" };
+
+function TierChip({ t, tier, score }: { t: T; tier: LeadTier; score?: number }) {
+  return <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold ${TIER_STYLE[tier]}`}>
+    {TIER_DOT[tier]} {t.quality.tiers[tier]}{typeof score === "number" ? ` · ${score}` : ""}
+  </span>;
+}
+
+function LeadFilter({ t, lang, state, setState, log, openContact }: {
+  t: T; lang: Lang; state: St; setState: SetSt; log: (l: string) => void; openContact: (id: string) => void;
+}) {
+  const q = t.quality;
+  const [filter, setFilter] = useState<"all" | LeadTier>("all");
+  const [open, setOpen] = useState<string | null>(null);
+  const [trial, setTrial] = useState("");
+  const [trialResult, setTrialResult] = useState<Quality | null>(null);
+  const rows = state.prospects.filter((p) => p.stage !== "cliente").map((p) => ({ p, qa: leadQuality(state, p.id, lang) }))
+    .sort((a, b) => LEAD_TIERS.indexOf(a.qa.tier) - LEAD_TIERS.indexOf(b.qa.tier) || b.qa.score - a.qa.score);
+  const sum = summarizeLeads(rows.map((r) => r.qa));
+  const ads = rows.filter((r) => VENTAS_SOURCES[r.p.id] === "meta_ad");
+  const adsGood = ads.filter((r) => r.qa.tier === "listo" || r.qa.tier === "tibio").length;
+  const shown = filter === "all" ? rows : rows.filter((r) => r.qa.tier === filter);
+
+  const simulate = (id: string) => {
+    const th = state.threads.find((x) => x.prospectId === id);
+    const next = th ? DATA.replies[id]?.[th.replies] : undefined;
+    if (!th || !next) return;
+    setState((st) => ({ ...st, threads: st.threads.map((x) => x.prospectId === id
+      ? { ...x, replies: x.replies + 1, extra: [...x.extra, { from: "client", text: pick(next, lang) }] } : x) }));
+  };
+  const setManual = (id: string, name: string, tier: LeadTier | "auto") => {
+    setState((st) => {
+      const manualTiers = { ...st.manualTiers };
+      if (tier === "auto") delete manualTiers[id]; else manualTiers[id] = tier;
+      return { ...st, manualTiers };
+    });
+    log(q.changed(name, tier === "auto" ? q.auto : q.tiers[tier]));
+  };
+
+  return <section className="grid gap-4">
+    <div className="rounded-2xl bg-white p-5 shadow-sm">
+      <h2 className="text-xl font-bold">{q.title}</h2>
+      <p className="mt-1 text-sm text-slate-600">{q.intro}</p>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {LEAD_TIERS.map((tier) => <button key={tier} type="button" onClick={() => setFilter(filter === tier ? "all" : tier)}
+          aria-pressed={filter === tier}
+          className={`fx-card rounded-xl border p-3 text-left ${TIER_STYLE[tier]} ${filter === tier ? "ring-2 ring-blue-500" : ""}`}>
+          <p className="text-2xl font-bold">{sum[tier]}</p>
+          <p className="text-xs font-bold">{TIER_DOT[tier]} {q.tiers[tier]}</p>
+          <p className="text-xs">{q.tierHelp[tier]}</p>
+        </button>)}
+      </div>
+      {ads.length > 0 && <p className="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900"><strong>{q.adsTitle}:</strong> {q.adsText(adsGood, ads.length)}</p>}
+      {filter !== "all" && <button type="button" className="mt-3 rounded-lg px-3 py-1.5 text-sm" onClick={() => setFilter("all")}>{q.all}</button>}
+    </div>
+
+    <ul className="grid gap-3">
+      {shown.map(({ p, qa }) => {
+        const ask = nextQualifyingQuestion(qa);
+        const th = state.threads.find((x) => x.prospectId === p.id);
+        const canSimulate = !!(th && DATA.replies[p.id]?.[th.replies]);
+        const lastClient = [...(th?.extra ?? []).filter((e) => e.from === "client").map((e) => e.text),
+          ...(th?.messages ?? []).filter((m) => m.from === "client").map((m) => pick(m.text, lang))].at(0);
+        const silence = (th?.extra ?? []).some((e) => e.from === "client") ? null : VENTAS_SILENCE_HOURS[p.id];
+        return <li key={p.id} className="fx-card rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <button type="button" onClick={() => openContact(p.id)} className="text-left font-semibold text-blue-700 underline-offset-2 hover:underline">{p.name}</button>
+              <p className="text-xs text-slate-500">{q.sources[VENTAS_SOURCES[p.id] ?? "desconocido"]} · {t.channels[p.channel]}{typeof silence === "number" ? ` · ${q.silence(silence)}` : ""}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <TierChip t={t} tier={qa.tier} score={qa.score} />
+              {qa.manual && <span className="text-xs text-slate-500">({q.manual})</span>}
+            </div>
+          </div>
+          <div className="mt-2 h-2 w-full rounded-full bg-slate-100" aria-hidden="true">
+            <div className={`h-2 rounded-full ${qa.tier === "listo" ? "bg-green-500" : qa.tier === "tibio" ? "bg-amber-400" : qa.tier === "descartado" ? "bg-red-400" : "bg-slate-400"}`} style={{ width: `${qa.score}%` }} />
+          </div>
+          {lastClient && <p className="mt-2 text-sm italic text-slate-700">“{lastClient}”</p>}
+          <p className="mt-2 text-sm"><strong>{q.next}:</strong> {pick(qa.next, lang)}</p>
+          {ask && <p className="mt-1 text-sm text-blue-800"><strong>{q.ask}:</strong> {pick(ask, lang)}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="rounded-lg px-3 py-1.5 text-xs" onClick={() => setOpen(open === p.id ? null : p.id)}>{q.why} ({qa.reasons.length})</button>
+            {canSimulate && <button type="button" className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => simulate(p.id)}>{q.simulate}</button>}
+            <button type="button" className="rounded-lg px-3 py-1.5 text-xs" onClick={() => openContact(p.id)}>{t.openChat}</button>
+            <label className="flex items-center gap-1 text-xs">{q.change}:
+              <select className="rounded-lg border border-slate-300 px-2 py-1 text-xs" value={state.manualTiers[p.id] ?? "auto"}
+                onChange={(e) => setManual(p.id, p.name, e.target.value as LeadTier | "auto")}>
+                <option value="auto">{q.auto}</option>
+                {LEAD_TIERS.map((tier) => <option key={tier} value={tier}>{q.tiers[tier]}</option>)}
+              </select>
+            </label>
+          </div>
+          {open === p.id && <ul className="mt-3 grid gap-1 text-sm">
+            {qa.reasons.map((r) => <li key={r.key} className="flex justify-between gap-3 rounded-lg bg-slate-50 px-3 py-1.5">
+              <span>{lang === "en" ? r.en : r.es}</span>
+              <span className={`font-bold ${r.points > 0 ? "text-green-700" : r.points < 0 ? "text-red-700" : "text-slate-500"}`}>{r.points > 0 ? `+${r.points}` : r.points === 0 ? "—" : r.points}</span>
+            </li>)}
+          </ul>}
+        </li>;
+      })}
+    </ul>
+
+    <div className="rounded-2xl bg-white p-5 shadow-sm">
+      <h3 className="font-bold">{q.tryTitle}</h3>
+      <p className="mt-1 text-sm text-slate-600">{q.tryHelp}</p>
+      <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (trial.trim()) setTrialResult(scoreLead({ messages: [{ from: "client", text: trial }], source: "meta_ad" })); }}>
+        <input value={trial} onChange={(e) => setTrial(e.target.value)} placeholder={q.tryPlaceholder} aria-label={q.tryTitle}
+          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" maxLength={400} />
+        <button type="submit" disabled={!trial.trim()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{q.tryButton}</button>
+      </form>
+      {trialResult && <div className="mt-3 grid gap-2 text-sm">
+        <p><TierChip t={t} tier={trialResult.tier} score={trialResult.score} /></p>
+        <ul className="grid gap-1">{trialResult.reasons.map((r) => <li key={r.key} className="flex justify-between gap-3 rounded-lg bg-slate-50 px-3 py-1.5">
+          <span>{lang === "en" ? r.en : r.es}</span><span className="font-bold">{r.points > 0 ? `+${r.points}` : r.points === 0 ? "—" : r.points}</span></li>)}</ul>
+        <p><strong>{q.next}:</strong> {pick(trialResult.next, lang)}</p>
+      </div>}
+      <p className="mt-3 text-xs text-slate-500">{q.note}</p>
     </div>
   </section>;
 }

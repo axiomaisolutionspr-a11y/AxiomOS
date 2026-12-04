@@ -22,7 +22,21 @@ export const VENTAS_PROSPECTS: DemoProspect[] = [
   { id: "v4", name: "José Vega (demo)", business: { es: "Cliente · Toa Baja", en: "Client · Toa Baja" }, channel: "whatsapp", stage: "cliente", owner: "Chris", phoneLast4: "1404", consent: true, value: 0, note: { es: "Compró purificador hace 6 meses. Le toca cambio de filtro.", en: "Bought a purifier 6 months ago. Filter change is due." } },
   { id: "v5", name: "Ana Colón (demo)", business: { es: "Referida de José Vega · Cataño", en: "Referred by José Vega · Cataño" }, channel: "instagram", stage: "interesado", owner: null, phoneLast4: "1505", consent: false, value: 0, note: { es: "Referida. Pidió no recibir promociones, solo la cita.", en: "Referral. Asked for no promotions, just the appointment." } },
   { id: "v6", name: "Pedro Ramos (demo)", business: { es: "Casa · San Juan", en: "Home · San Juan" }, channel: "web", stage: "perdido", owner: "Chris", phoneLast4: "1606", consent: true, value: 0, note: { es: "Ya compró con otra persona.", en: "Already bought from someone else." } },
+  // Prospectos que llegan de anuncios de Meta: para enseñar el filtro de calidad.
+  { id: "v7", name: "Wanda Rivera (demo)", business: { es: "Anuncio de Facebook · Bayamón", en: "Facebook ad · Bayamón" }, channel: "whatsapp", stage: "nuevo", owner: null, phoneLast4: "1707", consent: true, value: 0, note: { es: "Llegó por el anuncio del purificador.", en: "Came from the purifier ad." } },
+  { id: "v8", name: "Yarelis Cruz (demo)", business: { es: "Anuncio de Facebook", en: "Facebook ad" }, channel: "whatsapp", stage: "nuevo", owner: null, phoneLast4: "1808", consent: true, value: 0, note: { es: "Llegó por el anuncio del purificador.", en: "Came from the purifier ad." } },
+  { id: "v9", name: "Kevin Santos (demo)", business: { es: "Anuncio de Instagram", en: "Instagram ad" }, channel: "messenger", stage: "nuevo", owner: null, phoneLast4: "1909", consent: true, value: 0, note: { es: "Llegó por el anuncio de la batería solar.", en: "Came from the solar battery ad." } },
+  { id: "v10", name: "Glorimar Díaz (demo)", business: { es: "Anuncio de Instagram", en: "Instagram ad" }, channel: "instagram", stage: "nuevo", owner: null, phoneLast4: "2010", consent: true, value: 0, note: { es: "Reaccionó al anuncio.", en: "Reacted to the ad." } },
+  { id: "v11", name: "Héctor Nieves (demo)", business: { es: "Anuncio de Facebook", en: "Facebook ad" }, channel: "whatsapp", stage: "nuevo", owner: null, phoneLast4: "2111", consent: true, value: 0, note: { es: "Llegó por el anuncio de la batería solar.", en: "Came from the solar battery ad." } },
 ];
+
+// De dónde llegó cada prospecto y cuántas horas lleva sin contestar (para el filtro de calidad).
+export const VENTAS_SOURCES: Record<string, "meta_ad" | "referido" | "puerta" | "organico" | "web"> = {
+  v1: "meta_ad", v2: "organico", v3: "puerta", v4: "referido", v5: "referido", v6: "web",
+  v7: "meta_ad", v8: "meta_ad", v9: "meta_ad", v10: "meta_ad", v11: "meta_ad",
+};
+export const VENTAS_SILENCE_HOURS: Record<string, number> = { v1: 1, v2: 2, v3: 20, v4: 30, v5: 1, v6: 70, v7: 1, v8: 30, v9: 60, v10: 3, v11: 5 };
+export const VENTAS_WITH_APPOINTMENT = new Set(["v3", "v4"]);
 
 export const VENTAS_CONVERSATIONS: DemoConversation[] = [
   { prospectId: "v1", unread: 1, messages: [
@@ -46,6 +60,25 @@ export const VENTAS_CONVERSATIONS: DemoConversation[] = [
     { from: "client", text: { es: "Gracias, ya lo compré con otra persona.", en: "Thanks, I already bought it from someone else." }, at: "Mar" },
     { from: "agent", text: { es: "Entendido, Pedro. Si necesitas filtros o servicio, aquí estoy.", en: "Understood, Pedro. If you need filters or service, I'm here." }, at: "Mar" },
   ] },
+  { prospectId: "v7", unread: 1, messages: [
+    { from: "client", text: { es: "Buenas, vivo en Bayamón y el agua de la pluma sale con mal sabor. Somos 5 en la casa.", en: "Hi, I live in Bayamón and the tap water tastes bad. There are 5 of us at home." }, at: "9:40" },
+    { from: "axira", text: { es: "¡Hola Wanda! La demostración en tu casa es gratis. ¿Te gustaría verla?", en: "Hi Wanda! The in-home demo is free. Would you like to see it?" }, at: "9:40" },
+    { from: "client", text: { es: "Sí. ¿Tienen plazos? ¿Puedes venir el sábado en la mañana?", en: "Yes. Do you have payment plans? Can you come Saturday morning?" }, at: "9:52" },
+  ] },
+  { prospectId: "v8", unread: 0, messages: [
+    { from: "client", text: { es: "Precio?", en: "Price?" }, at: "Ayer" },
+    { from: "axira", text: { es: "¡Hola! El precio depende del modelo y se cotiza en la demostración gratis. ¿En qué pueblo estás?", en: "Hi! The price depends on the model and is quoted at the free demo. Which town are you in?" }, at: "Ayer" },
+  ] },
+  { prospectId: "v9", unread: 0, messages: [
+    { from: "client", text: { es: "info", en: "info" }, at: "Lun" },
+    { from: "axira", text: { es: "¡Hola Kevin! ¿La batería la buscas para tu casa? ¿Qué equipos quieres mantener prendidos?", en: "Hi Kevin! Is the battery for your home? Which appliances do you want to keep on?" }, at: "Lun" },
+  ] },
+  { prospectId: "v10", unread: 1, messages: [
+    { from: "client", text: { es: "👍🔥", en: "👍🔥" }, at: "7:15" },
+  ] },
+  { prospectId: "v11", unread: 1, messages: [
+    { from: "client", text: { es: "¿Regalan algo? Solo estoy mirando", en: "Do you give anything away? Just looking" }, at: "8:02" },
+  ] },
 ];
 
 export const VENTAS_REPLIES: Record<string, L[]> = {
@@ -67,6 +100,11 @@ export const VENTAS_REPLIES: Record<string, L[]> = {
     { es: "Ok, gracias.", en: "Ok, thanks." },
   ],
   v6: [{ es: "Gracias, lo tendré en cuenta.", en: "Thanks, I'll keep it in mind." }],
+  v7: [{ es: "Perfecto, a las 10 me funciona.", en: "Perfect, 10 works for me." }],
+  v8: [{ es: "Ok", en: "Ok" }],
+  v9: [{ es: "👍", en: "👍" }],
+  v10: [{ es: "Vivo en Ponce. Se me va la luz y tengo a mi mamá con oxígeno. ¿Pueden venir?", en: "I live in Ponce. Power goes out and my mom is on oxygen. Can you come?" }],
+  v11: [{ es: "Por ahora no, gracias.", en: "Not right now, thanks." }],
 };
 
 export const VENTAS_FOLLOWUPS: DemoFollowup[] = [
@@ -132,6 +170,7 @@ const ES = {
   campaignNote: "En el CRM terminado las campañas usan plantillas aprobadas por WhatsApp y requieren tu aprobación. Solo información autorizada por la compañía.",
   tour: [
     ["Conversaciones", "Los mensajes de WhatsApp, Facebook e Instagram llegan a una sola bandeja. Axira contesta mientras estás en una visita y tú apruebas."],
+    ["Filtro de prospectos", "Axira separa a los que de verdad quieren comprar de los curiosos que llegan de los anuncios, y te dice por qué."],
     ["Prospectos", "Cada persona que conoces en la calle o en redes queda organizada por etapa: nuevo, interesado, seguimiento, cliente."],
     ["Agenda", "Tus demostraciones, instalaciones y cambios de filtro en un calendario. Axira confirma la cita y manda recordatorio."],
     ["Inventario", "Cuántos purificadores, baterías y filtros tienes. Te avisa cuando algo está bajo y quién necesita filtro."],
@@ -167,6 +206,21 @@ const ES = {
     refillNone: "Nadie por ahora.", sold: (p: string) => `Venta registrada: ${p} (demostración).`, received: (p: string) => `Entrada registrada: ${p} (demostración).`,
     note: "En el CRM terminado cada venta descuenta del inventario y queda en la ficha del cliente.",
   },
+  quality: {
+    title: "Filtro de prospectos", section: "Filtro",
+    intro: "Axira lee cada conversación y le da una puntuación de 0 a 100. No borra a nadie: te dice a quién llamar primero y a quién dejarle a Axira.",
+    tiers: { listo: "Listo para visita", tibio: "Tibio", curioso: "Curioso", descartado: "Descartado" } as Record<string, string>,
+    tierHelp: { listo: "Llámalo hoy.", tibio: "Axira le da seguimiento.", curioso: "Axira contesta sola. No gastes una visita.", descartado: "No insistir." } as Record<string, string>,
+    all: "Todos", why: "Por qué", next: "Próximo paso", ask: "Axira le preguntaría", manual: "Cambiado por ti", change: "Cambiar etiqueta", auto: "Automático",
+    sources: { meta_ad: "Anuncio", referido: "Referido", puerta: "Toque de puerta", organico: "Redes (sin anuncio)", web: "Web", desconocido: "Otro" } as Record<string, string>,
+    silence: (h: number) => (h >= 24 ? `Sin contestar hace ${Math.floor(h / 24)} ${Math.floor(h / 24) === 1 ? "día" : "días"}` : `Último mensaje hace ${h} h`),
+    adsTitle: "Cómo vienen tus anuncios", adsText: (good: number, total: number) => `De ${total} prospectos que llegaron por anuncios, ${good} ${good === 1 ? "vale" : "valen"} la pena llamar.`,
+    tryTitle: "Prueba el filtro", tryHelp: "Escribe un mensaje como si fueras un prospecto y mira cómo lo clasifica.",
+    tryPlaceholder: "Ej.: Vivo en Caguas, se me va la luz. ¿Pueden venir el sábado?", tryButton: "Clasificar",
+    note: "En el CRM terminado esto corre solo con cada mensaje nuevo. Tú puedes cambiar la etiqueta y el filtro aprende de tus ventas.",
+    simulate: "Simular respuesta del cliente", changed: (n: string, tier: string) => `${n}: etiqueta cambiada a ${tier}.`,
+    readyCount: (n: number) => `${n} listos para llamar`,
+  },
   status: [
     ["WhatsApp real: Axira contesta en la línea de demostración 787-454-8757", true],
     ["Prospectos, agenda, inventario, seguimientos y campañas (en esta demostración)", true],
@@ -194,6 +248,7 @@ const EN: typeof ES = {
   campaignNote: "In the finished CRM campaigns use WhatsApp-approved templates and need your approval. Only company-approved information.",
   tour: [
     ["Conversations", "WhatsApp, Facebook and Instagram messages arrive in one inbox. Axira answers while you're on a visit and you approve."],
+    ["Lead filter", "Axira separates people who really want to buy from the curious ones that come from ads, and tells you why."],
     ["Prospects", "Everyone you meet door to door or online is organized by stage."],
     ["Calendar", "Your demos, installs and filter changes in one calendar. Axira confirms and sends reminders."],
     ["Inventory", "How many purifiers, batteries and filters you have, with low-stock alerts and who needs a filter."],
@@ -218,6 +273,21 @@ const EN: typeof ES = {
     refillTitle: "Filter reorders", refillText: "Clients Axira will remind about their filter change:",
     refillNone: "Nobody for now.", sold: (p: string) => `Sale logged: ${p} (demo).`, received: (p: string) => `Stock received: ${p} (demo).`,
     note: "In the finished CRM each sale deducts inventory and is saved on the client's card.",
+  },
+  quality: {
+    ...ES.quality, title: "Lead filter", section: "Filter",
+    intro: "Axira reads each conversation and gives it a 0–100 score. It deletes no one: it tells you who to call first and who to leave to Axira.",
+    tiers: { listo: "Ready for a visit", tibio: "Warm", curioso: "Curious", descartado: "Discarded" },
+    tierHelp: { listo: "Call today.", tibio: "Axira follows up.", curioso: "Axira answers alone. Don't spend a visit.", descartado: "Don't push." },
+    all: "All", why: "Why", next: "Next step", ask: "Axira would ask", manual: "Changed by you", change: "Change label", auto: "Automatic",
+    sources: { meta_ad: "Ad", referido: "Referral", puerta: "Door to door", organico: "Social (no ad)", web: "Web", desconocido: "Other" },
+    silence: (h: number) => (h >= 24 ? `No reply for ${Math.floor(h / 24)} ${Math.floor(h / 24) === 1 ? "day" : "days"}` : `Last message ${h} h ago`),
+    adsTitle: "How your ads are doing", adsText: (good: number, total: number) => `Of ${total} prospects from ads, ${good} ${good === 1 ? "is" : "are"} worth calling.`,
+    tryTitle: "Try the filter", tryHelp: "Type a message as if you were a prospect and see how it's classified.",
+    tryPlaceholder: "E.g.: I live in Caguas, power keeps going out. Can you come Saturday?", tryButton: "Classify",
+    note: "In the finished CRM this runs on every new message. You can change the label and the filter learns from your sales.",
+    simulate: "Simulate client reply", changed: (n: string, tier: string) => `${n}: label changed to ${tier}.`,
+    readyCount: (n: number) => `${n} ready to call`,
   },
   status: [
     ["Real WhatsApp: Axira answers on the demo line 787-454-8757", true],
