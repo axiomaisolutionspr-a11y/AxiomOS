@@ -9,7 +9,8 @@
 #   1. installs Wan2.2-S2V (Python 3.10 venv, SDPA instead of flash-attn) and downloads the 14B model with
 #      bounded retries (the HF CDN hung for 20+ min on 4-dic-2026);
 #   2. renders the job with run_job.py → /workspace/out/<job_id>/final.mp4 + result.json + logs;
-#   3. writes /workspace/out/STATUS (DONE or FAILED) — the operator then backs /workspace/out/ up to Drive;
+#   3. writes /workspace/out/STATUS (DONE or FAILED) and backs /workspace/out/ up to Drive by itself
+#      (vastai cloud copy, connection DRIVE_CONNECTION_ID, default 47865 = "axiomai-drive");
 #   4. cost guards: destroys its own instance KEEP_AFTER_DONE_MIN after finishing (default 45) or after
 #      MAX_MIN total minutes (default 270 = 4.5 h), using the per-instance CONTAINER_API_KEY Vast injects.
 set -uo pipefail
@@ -73,5 +74,20 @@ step "render"
 export WAN_DIR="$WAN" WAN_CKPT="$WAN/Wan2.2-S2V-14B" RENDER_OUT="$OUT"
 if python "$JOB/run_job.py" "$JOB"; then echo DONE > "$OUT/STATUS"; else echo FAILED > "$OUT/STATUS"; fi
 cat "$OUT/STATUS"; uv pip freeze > "$OUT/pip_freeze.txt" 2>/dev/null
-step "fin — respaldar /workspace/out a Drive; me destruyo en ${KEEP_AFTER_DONE_MIN} min"
+step "fin — respaldar /workspace/out a Drive"
+# The box backs itself up (lesson of 5-dic-2026: it destroyed itself 45 min after finishing while nobody had
+# backed it up yet, and the finished video was lost). Uses the per-instance key Vast injects.
+JOB_ID=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["job_id"])' "$JOB/job.json" 2>/dev/null || echo unknown)
+DRIVE_DST="${DRIVE_OUT_ROOT:-/axiomai-render/out}/$JOB_ID/"
+backed=0
+pip install -q vastai >/dev/null 2>&1
+for i in 1 2 3; do
+  if vastai cloud copy --src /workspace/out/ --dst "$DRIVE_DST" --instance "$CONTAINER_ID" \
+       --connection "${DRIVE_CONNECTION_ID:-47865}" --transfer "Instance To Cloud" --api-key "$CONTAINER_API_KEY"; then
+    backed=1; echo "respaldo pedido a Drive: $DRIVE_DST"; break; fi
+  echo "respaldo intento $i falló"; sleep 60
+done
+# Without a confirmed backup request, wait longer so the operator can still rescue the files (MAX_MIN still caps it).
+[ $backed = 1 ] || KEEP_AFTER_DONE_MIN=${KEEP_IF_NOT_BACKED_MIN:-150}
+step "me destruyo en ${KEEP_AFTER_DONE_MIN} min (respaldo automático: $backed)"
 sleep $(( KEEP_AFTER_DONE_MIN * 60 )); destroy_self "job finished ${KEEP_AFTER_DONE_MIN} min ago"
