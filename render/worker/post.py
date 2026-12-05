@@ -64,6 +64,22 @@ def resolve_offset(raw, voice, spec):
         return FALLBACK_OFFSET, f"default ({type(e).__name__})"
 
 
+def align_video(src, dst, offset):
+    """Shift the PICTURE so the whole face/body matches a voice that starts at 0 (used before a mouth-only pass).
+
+    `offset` has the same meaning as --offset: < 0 means the picture runs ahead of the voice (Wan2.2-S2V: −0.24 s),
+    so the picture is delayed by |offset| (first frame held); > 0 means it runs behind, so its start is cut.
+    Lesson of 5-dic-2026: LatentSync re-times only the mouth; without this the lips matched the voice while the
+    head, jaw, cheeks and body still moved 240 ms early, which reads as "voice and lips not coordinated".
+    """
+    if abs(offset) < 0.02:
+        shutil.copy(src, dst); return
+    vf = f"fps=25,tpad=start={round(-offset * 25)}:start_mode=clone" if offset < 0 else "fps=25,setpts=PTS-STARTPTS"
+    pre = [] if offset < 0 else ["-ss", f"{offset:.3f}"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y"] + pre + ["-i", src, "-an", "-vf", vf, "-c:v", "libx264",
+                    "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p", dst], check=True)
+
+
 def build_cmd(raw, voice, out, offset, size, badge_png):
     W, H = size
     vf = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1[v0]")

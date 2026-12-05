@@ -74,3 +74,20 @@ def test_splice_keeps_length_and_audio(tmp_path):
     streams = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out],
                              capture_output=True, text=True).stdout.split()
     assert "audio" in streams
+
+
+def test_align_video_delays_picture_when_it_runs_early(tmp_path):
+    """offset < 0 (picture ahead of the voice, Wan2.2-S2V ≈ −0.24 s) → picture delayed, first frame held."""
+    import subprocess, sys, os
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "worker"))
+    import post
+    src = tmp_path / "src.mp4"; dst = tmp_path / "dst.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=25:duration=2",
+                    "-pix_fmt", "yuv420p", str(src)], check=True)
+    post.align_video(str(src), str(dst), -0.24)
+    n = lambda p: int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v",
+                                      "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", p],
+                                     capture_output=True, text=True).stdout.strip())
+    assert n(str(dst)) == n(str(src)) + 6        # 0.24 s at 25 fps
+    post.align_video(str(src), str(tmp_path / "cut.mp4"), 0.24)
+    assert n(str(tmp_path / "cut.mp4")) == n(str(src)) - 6

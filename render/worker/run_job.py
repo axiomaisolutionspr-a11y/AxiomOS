@@ -101,7 +101,13 @@ def run(job_dir, log=print):
     if job["lipsync"]:
         t1 = time.time(); synced = os.path.join(out, "lipsync.mp4")
         try:
-            subprocess.run(["bash", os.path.join(HERE, "lipsync.sh"), base, voice, synced], check=True)
+            # first put the WHOLE picture in time with the voice (Wan runs ~240 ms early), then re-time the mouth;
+            # otherwise lips match but head/jaw/body lead the voice (review of 5-dic-2026)
+            import post as _post
+            shift, shift_from = _post.resolve_offset(base, hq, "auto")
+            aligned = os.path.join(out, "aligned.mp4"); _post.align_video(base, aligned, shift)
+            log(f"alineación previa al lipsync: {shift:+.2f} s ({shift_from})")
+            subprocess.run(["bash", os.path.join(HERE, "lipsync.sh"), aligned, voice, synced], check=True)
             src, offset, lipsync = synced, "0", f"ok ({round(time.time() - t1)} s)"  # mouth now follows the voice exactly
         except Exception as e:  # noqa: BLE001 — never lose the render because the extra pass failed
             lipsync = f"failed, used raw ({type(e).__name__})"
