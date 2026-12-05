@@ -48,3 +48,9 @@ Plus a one-time ≈ 25 min per machine for install + 53 GB model download (≈ $
   First end-to-end run (4-dic-2026, A100 SXM4 Poland $1.227/h): HF download stalled and needed 5 automatic
   retries (92 min), render+finish 30 min, SyncNet 6.86 offset 0, total billed $3.62. Caching the model is the #1 fix.
 - Wan2.2 is Apache-2.0; the presenter photo and voice must belong to AxiomAI or the client (consent on file).
+
+### 5-dic-2026 — voz puertorriqueña real + LatentSync (axira-720p-voz-pr-001)
+- A100 PCIe Bulgaria (máquina 158472), $1.088/h: Wan2.2 720p a 74.8 s/paso, 4 clips, 6863 s; LatentSync 384 s.
+- SyncNet 7.29, desfase 0 (antes 6.07 con la voz F a 720p sin LatentSync).
+- Primer intento perdido: la caja se autodestruyó 45 min después de terminar sin respaldo. Desde bba1b3a el
+  worker se respalda solo a Drive (`vastai cloud copy`); en esta corrida funcionó (`respaldo automático: 1`).
