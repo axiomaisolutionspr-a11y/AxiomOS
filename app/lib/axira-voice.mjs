@@ -22,8 +22,9 @@ export function speakableText(text, maxChars = 600) {
   return t;
 }
 
-const PREFERRED_ES = ["paulina", "paloma", "dalia", "monica", "mónica", "sabina", "elvira", "helena", "lupe", "penélope", "penelope", "google español de estados unidos", "google español"];
-const PREFERRED_EN = ["samantha", "jenny", "aria", "ava", "allison", "google us english", "zira"];
+// Karina (es-PR) es la voz oficial de Axira: viene gratis en Microsoft Edge ("Microsoft Karina Online (Natural) - Spanish (Puerto Rico)").
+const PREFERRED_ES = ["karina", "paulina", "paloma", "dalia", "monica", "mónica", "sabina", "elvira", "helena", "lupe", "penélope", "penelope", "google español de estados unidos", "google español"];
+const PREFERRED_EN = ["jenny", "aria", "samantha", "ava", "allison", "google us english", "zira"];
 const MALE = ["jorge", "diego", "carlos", "juan", "enrique", "pablo", "alvaro", "álvaro", "raul", "raúl", "david", "mark", "guy", "daniel", "fred", "alex", "tom"];
 
 /** Picks a female voice in the right language when the browser has one. */
@@ -40,6 +41,7 @@ export function pickVoice(voices, language = "es") {
     const n = name(v);
     const idx = preferred.findIndex(p => n.includes(p));
     if (idx >= 0) s += 100 - idx;
+    if (language !== "en" && n.includes("karina")) s += 200; // siempre gana si el navegador la tiene
     if (/female|mujer|femenin/.test(n)) s += 40;
     if (MALE.some(m => n.includes(m))) s -= 80;
     const r = regional.indexOf(v.lang.toLowerCase().replace("_", "-"));

@@ -11,6 +11,9 @@ import { runCommandSteps, type CommandStep } from "./command-actions";
 import { sendCrmWhatsApp } from "./whatsapp-reply";
 import AxiraVoice, { type VoiceAccess, type VoiceOutcome, type VoiceReview } from "../../components/AxiraVoice";
 import { startVoiceCheckout, startVoiceTrial } from "./voice-access";
+import { askAxiraCommand, type CommandSnapshot } from "./command-ai";
+import { isOpenEnded } from "../../lib/axira-command-ai.mjs";
+import AxiraAlerts from "./AxiraAlerts";
 import "./command-bar.css";
 
 export type CrmAppt = { id: string; startsAt: string; name: string; phone: string; company: string; reason: string; status: string };
@@ -18,7 +21,7 @@ type CmdResult = ReturnType<typeof interpretCommand>[number];
 type CmdContext = Parameters<typeof interpretCommand>[1];
 type Plan = Extract<CmdResult, { kind: "plan" }>;
 type Step = Plan["steps"][number];
-type Turn = { id: number; ask: string; results: CmdResult[]; picked: boolean[][]; extra: string[][]; status: "open" | "working" | "done" | "cancelled"; outcome?: { ok: boolean; message: string }[] };
+type Turn = { id: number; ask: string; results: CmdResult[]; picked: boolean[][]; extra: string[][]; status: "thinking" | "open" | "working" | "done" | "cancelled"; outcome?: { ok: boolean; message: string }[] };
 
 const STAGE_WORDS: Record<string, string[]> = {
   "Nuevo": ["nuevo", "nueva"], "Seguimiento": ["seguimiento"], "Contactado": ["contactado", "contactada"],
@@ -114,12 +117,14 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     return { results: out, extra, picked };
   };
 
-  const ask = (q: string) => {
+  const ask = async (q: string) => {
     const query = q.trim();
     if (!query) return;
-    const { results, extra, picked } = interpret(query);
-    setTurns((ts) => [{ id: Date.now(), ask: query, results, picked, extra, status: "open" as const }, ...ts].slice(0, 6));
+    const id = Date.now();
     setText("");
+    setTurns((ts) => [{ id, ask: query, results: [], picked: [], extra: [], status: "thinking" as const }, ...ts].slice(0, 6));
+    const { results, extra, picked } = await interpret(query);
+    setTurns((ts) => ts.map((x) => x.id === id ? { ...x, results, picked, extra, status: "open" as const } : x));
   };
 
   // ---------- Aplicar ----------
@@ -174,7 +179,24 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     router.refresh();
     return out;
   };
-  const interpret = (text: string) => review(interpretCommand(text, context()));
+  // Lo que las reglas entienden se resuelve aquí mismo (gratis). Lo demás, y las preguntas de criterio, van a la IA.
+  const snapshot = (): CommandSnapshot => {
+    const c = context(); const p = localParts(new Date());
+    return { today: localDateString(new Date()), todayDow: p.dow, nowMinutes: p.min,
+      prospects: c.prospects.map((x) => ({ id: x.id, name: x.name, stage: x.stage, owner: x.owner ?? null })),
+      appointments: upcoming.map((a) => ({ id: a.id, prospectId: a.prospectId, dayOffset: a.dayOffset, time: a.time, kind: a.kind, confirmed: a.confirmed })),
+      followups: (c.followups ?? []).map((f) => ({ prospectId: f.prospectId, dueInHours: f.dueInHours, task: f.task })),
+      threads: (c.threads ?? []).map((t) => ({ prospectId: t.prospectId, lastFrom: t.lastFrom, lastText: t.lastText, unread: t.unread, hoursSinceClient: t.hoursSinceClient ?? null })) };
+  };
+  const interpret = async (text: string) => {
+    const local = interpretCommand(text, context());
+    const understood = local.some((r) => r.kind !== "unknown");
+    if (understood && !isOpenEnded(text)) return review(local);
+    const ai = await askAxiraCommand(text, snapshot()).catch(() => ({ ok: false as const, error: "No se pudo conectar con la IA." }));
+    if (ai.ok) return review(ai.results as CmdResult[]);
+    if (understood) return review(local);
+    return review([{ kind: "unknown", title: ai.error, lines: local[0]?.kind === "unknown" ? local[0].lines : [] }]);
+  };
 
   const apply = async (turn: Turn) => {
     setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "working" } : x));
@@ -201,16 +223,22 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     recRef.current = rec; setMicMsg(""); setListening(true); rec.start();
   };
 
-  const examples = ["¿Quién me escribió y no le he contestado?", "¿Qué citas tengo mañana?", "Resume los interesados", "Seguimientos atrasados"];
+  const examples = ["¿A quién le damos seguimiento hoy?", "Organízame el día", "¿Qué me recomiendas?", "¿Qué citas tengo mañana?"];
   const today = localDateString(new Date());
   const demo = mode === "demo";
   const voice = <AxiraVoice lang="es" interpret={interpret} execute={execute}
     access={demo ? { state: "trial", usable: true, daysLeft: 30, endsAt: null } : voiceAccess} demoAccess={demo}
     onFirstUse={demo ? undefined : startVoiceTrial}
     onRenew={demo ? async () => ({ error: "En el demo no se cobra. En el CRM del cliente este botón abre el pago seguro de Stripe." }) : startVoiceCheckout}
-    examples={["¿qué citas tengo mañana?", "pasa a Luis a cotización enviada"]}
+    examples={["¿a quién le damos seguimiento hoy?", "organízame el día"]}
     note={mode === "demo" ? "Demo: no se envía nada ni se guarda en el CRM." : "Los mensajes salen por el WhatsApp de la empresa, solo cuando dices «sí» o tocas Aprobar."} />;
-  if (!showBar) return voice;
+  const alertSource = () => ({
+    appointments: upcoming.filter((a) => a.dayOffset === 0).map((a) => ({ id: a.id, name: [...contacts.map((c) => ({ id: c.id, name: displayName(c) })), ...extraPeople].find((p) => p.id === a.prospectId)?.name ?? "un cliente", startsAt: a.startsAt, kind: a.kind })),
+    unread: contacts.filter((c) => c.unread > 0).map((c) => ({ id: c.id, name: displayName(c), count: c.unread, lastAt: c.messages.find((m) => m.incoming)?.at ?? "" })),
+    followups: contacts.filter((c) => c.followUpAt && !isClosed(c) && c.stage !== "Cita agendada").map((c) => ({ id: c.id, name: displayName(c), dueAt: c.followUpAt!, task: c.nextAction || "dar seguimiento" })),
+  });
+  const alerts = <AxiraAlerts live={!demo} source={alertSource} />;
+  if (!showBar) return <>{voice}<AxiraAlerts live={!demo} source={alertSource} hidden /></>;
   return <><section className="crm-talk fx-card" aria-label="Habla con tu CRM">
     <div className="crm-talk-head"><h2>💬 Habla con tu CRM</h2><p>Escribe o dicta lo que necesitas. Si cambia algo, te enseño el plan y tú lo apruebas.</p></div>
     <form className="crm-talk-form" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
@@ -239,11 +267,13 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
             </div>}
           </>}
         </div>)}
+        {turn.status === "thinking" && <p className="crm-talk-muted">Axira está pensando…</p>}
         {turn.status === "working" && <p className="crm-talk-muted">Guardando…</p>}
         {turn.outcome && <ul className="crm-talk-outcome">{turn.outcome.map((o, k) => <li key={k} className={o.ok ? "ok" : "bad"}>{o.ok ? "✓" : "✗"} {o.message}</li>)}</ul>}
         {turn.status === "cancelled" && <p className="crm-talk-muted">Cancelado: no cambié nada.</p>}
       </li>)}
     </ol>}
+    {alerts}
     <p className="crm-talk-foot">{mode === "demo" ? "Demo: los cambios se quedan en esta pantalla." : `Hoy ${dayLabel(0, localParts(new Date()).dow)} ${today} · la agenda acepta citas de lunes a viernes, 9:00 a 5:00.`}</p>
   </section>{voice}</>;
 }

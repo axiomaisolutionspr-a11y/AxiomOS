@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js";
 import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
+import { pickVoice as pickSharedVoice } from "../lib/axira-voice.mjs";
 import "./axira-voice.css";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
@@ -55,7 +56,7 @@ type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; con
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
 export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false }: {
-  lang?: "es" | "en"; interpret: (text: string) => VoiceReview; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
+  lang?: "es" | "en"; interpret: (text: string) => VoiceReview | Promise<VoiceReview>; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
   examples: string[]; note?: string; floating?: boolean;
   access?: VoiceAccess; onFirstUse?: () => Promise<VoiceAccess | null>; onRenew?: () => Promise<{ url?: string; error?: string }>; demoAccess?: boolean;
 }) {
@@ -92,16 +93,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const patch = (id: number, p: Partial<Entry>) => setLog((l) => l.map((e) => e.id === id ? { ...e, ...p } : e));
 
   // ---------- Hablar ----------
-  const pickVoice = () => {
-    const voices = window.speechSynthesis?.getVoices() ?? [];
-    const want = lang === "en" ? ["en-US", "en"] : ["es-PR", "es-US", "es-MX", "es-419", "es"];
-    for (const w of want) {
-      const list = voices.filter((v) => v.lang.toLowerCase().startsWith(w.toLowerCase()));
-      const female = list.find((v) => /paulina|m[oó]nica|helena|sabina|lupe|penelope|female|mujer|google español de estados unidos|samantha/i.test(v.name));
-      if (female || list[0]) return female ?? list[0];
-    }
-    return null;
-  };
+  const pickVoice = () => pickSharedVoice(window.speechSynthesis?.getVoices() ?? [], lang) as SpeechSynthesisVoice | null;
   const speak = (text: string, after?: () => void) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const say = speakable(text, lang);
@@ -143,12 +135,16 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   // ---------- Entender y responder ----------
   const describe = (r: VoiceResult) => {
     if (r.kind === "unknown") return `${r.title}. ${r.lines.length ? c.unknownTail(examples[0] ?? "", examples[1] ?? "") : ""}`;
+    if (r.kind === "answer" && /[.?!]$/.test(r.title.trim())) return r.title; // respuesta de la IA: ya viene redactada para decirla
     if (r.kind === "answer") return `${r.title}. ${r.lines.slice(0, 4).join(". ")}${r.lines.length > 4 ? `, ${c.more(r.lines.length - 4)}` : ""}`;
     return "";
   };
-  const respond = (text: string) => {
+  const respond = async (text: string) => {
     setPhase("thinking");
-    const review = fnRef.current.interpret(text);
+    let review: VoiceReview;
+    try { review = await fnRef.current.interpret(text); }
+    catch { review = { results: [{ kind: "unknown", title: lang === "en" ? "I couldn't think that through right now." : "No pude pensarlo ahora. Intenta otra vez.", lines: [] }], picked: [[]], extra: [[]] }; }
+    if (!openRef.current) return;
     const spoken: string[] = [];
     let planEntry: number | null = null;
     review.results.forEach((r, i) => {
