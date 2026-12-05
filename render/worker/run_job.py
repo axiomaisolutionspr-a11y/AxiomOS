@@ -12,6 +12,7 @@ job.json
     "quality": "premium",                        # premium = 720p 20 steps (sync ≈ 8.4) | economico = 480p 20 steps (sync ≈ 7.1)
     "size": "1080x1920",                         # delivery size (vertical default; 1920x1080 for horizontal)
     "brand": true,                               # "Powered by AxiomAI" badge
+    "lipsync": false,                            # true = extra mouth re-sync pass with LatentSync 1.6 (~+15-25 min)
     "seed": 1247
   }
 
@@ -43,7 +44,7 @@ def load_job(job_dir):
     if q not in QUALITY: errors.append(f"quality must be one of {sorted(QUALITY)}")
     if not re.fullmatch(r"\d{3,4}x\d{3,4}", job.setdefault("size", "1080x1920")): errors.append("size like 1080x1920")
     job.setdefault("brand", True); job.setdefault("seed", 1247); job.setdefault("prompt", DEFAULT_PROMPT)
-    job.setdefault("max_seconds", 90)
+    job.setdefault("max_seconds", 90); job.setdefault("lipsync", False)
     if errors: raise ValueError("; ".join(errors))
     return job
 
@@ -74,15 +75,23 @@ def run(job_dir, log=print):
            "--infer_frames", "80", "--save_file", raw]
     subprocess.run(cmd, cwd=WAN_DIR, check=True)
     gen_s = time.time() - t0
-    final = os.path.join(out, "final.mp4")
-    post = [sys.executable, os.path.join(HERE, "post.py"), raw, voice, final, "--size", job["size"]]
+    final = os.path.join(out, "final.mp4"); src, offset, lipsync = raw, "auto", "off"
+    if job["lipsync"]:
+        t1 = time.time(); synced = os.path.join(out, "lipsync.mp4")
+        try:
+            subprocess.run(["bash", os.path.join(HERE, "lipsync.sh"), raw, voice, synced], check=True)
+            src, offset, lipsync = synced, "0", f"ok ({round(time.time() - t1)} s)"  # mouth now follows the voice exactly
+        except Exception as e:  # noqa: BLE001 — never lose the render because the extra pass failed
+            lipsync = f"failed, used raw ({type(e).__name__})"
+        log(f"lipsync: {lipsync}")
+    post = [sys.executable, os.path.join(HERE, "post.py"), src, voice, final, "--size", job["size"], "--offset", offset]
     if not job["brand"]: post.append("--no-brand")
     subprocess.run(post, check=True)
     result = {"job_id": job["job_id"], "quality": job["quality"], "wan_size": q["size"], "steps": q["steps"],
               "audio_seconds": round(secs, 2), "generate_seconds": round(gen_s), "total_seconds": round(time.time() - t0),
               "gpu_price_per_hour": PRICE_PER_HOUR, "cost_usd": round((time.time() - t0) / 3600 * PRICE_PER_HOUR, 2),
               "cost_per_minute_usd": round((time.time() - t0) / 3600 * PRICE_PER_HOUR / secs * 60, 2),
-              "estimate": est, "size": job["size"], "brand": job["brand"], "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+              "estimate": est, "size": job["size"], "brand": job["brand"], "lipsync": lipsync, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     with open(os.path.join(out, "result.json"), "w") as f: json.dump(result, f, indent=2)
     shutil.copy(os.path.join(job_dir, "job.json"), os.path.join(out, "job.json"))
     log(json.dumps(result)); return result
