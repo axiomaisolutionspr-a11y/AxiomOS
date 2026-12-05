@@ -94,6 +94,9 @@ def main(job_dir):
             results.append(run_variant(job_dir, out_root, job, v))
         except Exception as e:  # noqa: BLE001
             log(f"[{v['name']}] ERROR: {e}"); results.append({"name": v["name"], "ok": False, "error": str(e)[-800:]})
+            if not any(r.get("ok") for r in results) and "out of memory" not in str(e).lower():
+                log("la primera variante falló por el entorno, no por la variante: no gasto GPU en las demás")
+                break
         with open(os.path.join(out_root, "result.json"), "w", encoding="utf-8") as f:
             json.dump({"job_id": job["job_id"], "engine": "longcat-video-avatar-1.6", "variants": results}, f, indent=1, ensure_ascii=False)
     print(json.dumps(results, ensure_ascii=False))

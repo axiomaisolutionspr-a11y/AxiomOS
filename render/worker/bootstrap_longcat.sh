@@ -47,9 +47,9 @@ if ! python -c "import torch, diffusers, librosa, audio_separator" 2>/dev/null; 
   { cat requirements.txt; echo; cat requirements_avatar.txt; } | grep -v -i -E '^(torch|torchvision|torchaudio|flash.attn|flash_attn|streamlit|tritonserverclient|libsndfile1)([=<> ]|$)' \
     | grep -v '^\s*#' | grep -v '^\s*$' > /tmp/req_lc.txt
   echo 'torch==2.6.0' > /tmp/pin_torch.txt   # keep the CUDA 12.4 build installed above (PyPI's 2.6.0 is also cu124)
-  uv pip install -q --no-config --index-url https://pypi.org/simple -r /tmp/req_lc.txt -c /tmp/pin_torch.txt huggingface_hub ninja packaging pillow 2>&1 | tail -5 \
+  uv pip install -q --no-config --index-url https://pypi.org/simple -r /tmp/req_lc.txt -c /tmp/pin_torch.txt huggingface_hub ninja packaging pillow setuptools wheel 2>&1 | tail -5 \
     || { echo "versiones exactas fallaron; instalo sin fijar versión"; sed 's/[=<>].*//' /tmp/req_lc.txt > /tmp/req_lc_loose.txt
-         uv pip install -q --no-config --index-url https://pypi.org/simple -r /tmp/req_lc_loose.txt -c /tmp/pin_torch.txt huggingface_hub 2>&1 | tail -5; }
+         uv pip install -q --no-config --index-url https://pypi.org/simple -r /tmp/req_lc_loose.txt -c /tmp/pin_torch.txt huggingface_hub setuptools wheel 2>&1 | tail -5; }
   # flash-attn 2.7.4.post1 prebuilt wheel for torch 2.6 / CUDA 12 / Python 3.10 (no compile on the box)
   uv pip install -q --no-config "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp310-cp310-linux_x86_64.whl" 2>&1 | tail -2 || true
   uv cache clean -q 2>/dev/null
@@ -64,6 +64,29 @@ if python -c "import flash_attn" 2>/dev/null; then ATTN=fa2; else ATTN=xformers
   python -c "import xformers.ops" 2>/dev/null || fail "ni flash-attn ni xformers importan con torch 2.6"
 fi
 echo "atención: $ATTN"
+# smoke test BEFORE the ~80 GB download (5-dic-2026: a uv venv has no setuptools, triton imports it when the DiT
+# starts, and all three LongCat variants died 8 s into the render after 15 min of downloads)
+python -c "import setuptools" 2>/dev/null || uv pip install -q --no-config setuptools wheel
+ATTN=$ATTN python - <<'PY' || fail "LongCat no importa (ver arriba)"
+import torch, setuptools, triton
+from triton.runtime.build import _build  # what failed on 5-dic
+# exactly the imports of run_demo_avatar_single_audio_to_video.py (LongCat commit 58eb336)
+from transformers import AutoTokenizer, UMT5EncoderModel
+from diffusers.utils import load_image
+from longcat_video.pipeline_longcat_video_avatar import LongCatVideoAvatarPipeline
+from longcat_video.modules.scheduling_flow_match_euler_discrete import FlowMatchEulerDiscreteScheduler
+from longcat_video.modules.autoencoder_kl_wan import AutoencoderKLWan
+from longcat_video.modules.avatar.longcat_video_dit_avatar import LongCatVideoAvatarTransformer3DModel
+from longcat_video.modules.quantization import enable_fp8_ffn, load_quantized_dit
+from longcat_video.context_parallel import context_parallel_util
+from longcat_video.audio_process import get_audio_encoder, get_audio_feature_extractor
+from longcat_video.audio_process.torch_utils import save_video_ffmpeg
+from longcat_video.audio_process.vocal_separator import separate_vocals
+from audio_separator.separator import Separator
+import importlib; importlib.import_module('flash_attn' if __import__('os').environ.get('ATTN','fa2')=='fa2' else 'xformers.ops')
+x = torch.randn(1, 4, 64, 64, device="cuda", dtype=torch.bfloat16)
+print("SMOKE OK", torch.__version__, triton.__version__, float(torch.nn.functional.scaled_dot_product_attention(x, x, x).abs().mean()))
+PY
 
 step "venv de QA (mediapipe, Silero, gráficas)"
 ( [ -d /workspace/venv_qa ] || uv venv -q --python 3.10 /workspace/venv_qa ) && \
@@ -104,7 +127,7 @@ cat "$OUT/STATUS"; uv pip freeze > "$OUT/pip_freeze.txt" 2>/dev/null
 deactivate 2>/dev/null || true
 # variant D (optional): the previous Wan2.2 render with the whole picture shifted into time with the voice
 # (it ran 240 ms early), then LatentSync on the mouth — the cheap fix for the old pipeline, for the A/B
-if [ -f "$JOB/pr002_alineado.mp4" ]; then
+if [ -f "$JOB/pr002_alineado.mp4" ] && python3 -c 'import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get("variant_d", True) else 1)' "$JOB/job.json"; then
   step "variante D: pr-002 alineado + LatentSync"
   D="$OUT/$JOB_ID/D_pr002_alineado_latentsync"; mkdir -p "$D"
   if timeout 2400 bash "$JOB/lipsync.sh" "$JOB/pr002_alineado.mp4" "$JOB/voz.wav" "$D/lipsync.mp4" > "$D/run.log" 2>&1; then
