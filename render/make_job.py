@@ -14,7 +14,7 @@ sys.path.insert(0, WORKER)
 import run_job  # noqa: E402
 
 WORKER_FILES = ("bootstrap.sh", "run_job.py", "wan_generate.py", "post.py", "av_offset.py", "face_landmarker.task",
-                "lipsync.sh", "powered-by-logo.webp")
+                "lipsync.sh", "powered-by-logo.webp", "scene.py")
 QA_FILES = ("audit.py",)  # from render/qa — copied flat next to the worker scripts
 
 

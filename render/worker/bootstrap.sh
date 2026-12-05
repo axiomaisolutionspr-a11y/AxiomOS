@@ -76,19 +76,34 @@ step "render"
 export WAN_DIR="$WAN" WAN_CKPT="$WAN/Wan2.2-S2V-14B" RENDER_OUT="$OUT"
 if python "$JOB/run_job.py" "$JOB"; then echo DONE > "$OUT/STATUS"; else echo FAILED > "$OUT/STATUS"; fi
 cat "$OUT/STATUS"; uv pip freeze > "$OUT/pip_freeze.txt" 2>/dev/null
-step "fin — respaldar /workspace/out a Drive"
 # The box backs itself up (lesson of 5-dic-2026: it destroyed itself 45 min after finishing while nobody had
 # backed it up yet, and the finished video was lost). Uses the per-instance key Vast injects.
 JOB_ID=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["job_id"])' "$JOB/job.json" 2>/dev/null || echo unknown)
 DRIVE_DST="${DRIVE_OUT_ROOT:-/axiomai-render/out}/$JOB_ID/"
-backed=0
 pip install -q vastai >/dev/null 2>&1
-for i in 1 2 3; do
-  if vastai cloud copy --src /workspace/out/ --dst "$DRIVE_DST" --instance "$CONTAINER_ID" \
-       --connection "${DRIVE_CONNECTION_ID:-47865}" --transfer "Instance To Cloud" --api-key "$CONTAINER_API_KEY"; then
-    backed=1; echo "respaldo pedido a Drive: $DRIVE_DST"; break; fi
-  echo "respaldo intento $i falló"; sleep 60
-done
+backup(){ for i in 1 2 3; do
+    if vastai cloud copy --src /workspace/out/ --dst "$DRIVE_DST" --instance "$CONTAINER_ID" \
+         --connection "${DRIVE_CONNECTION_ID:-47865}" --transfer "Instance To Cloud" --api-key "$CONTAINER_API_KEY"; then
+      echo "respaldo pedido a Drive: $DRIVE_DST"; return 0; fi
+    echo "respaldo intento $i falló"; sleep 60
+  done; return 1; }
+step "fin — respaldar /workspace/out a Drive"
+backed=0; backup && backed=1
+
+# optional exploratory full-body scene (job.json "scene"), after the main video is safe in Drive
+if python -c 'import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get("scene") else 1)' "$JOB/job.json" 2>/dev/null; then
+  step "escena de cuerpo completo (Wan2.2-TI2V-5B)"
+  cd "$WAN"; free_gb=$(df -BG --output=avail /workspace | tail -1 | tr -dc 0-9)
+  [ "${free_gb:-0}" -lt 35 ] && { echo "libero espacio: borro el modelo S2V (${free_gb} GB libres)"; rm -rf ./Wan2.2-S2V-14B; }
+  ok=0
+  for i in 1 2 3 4; do
+    rm -f ./Wan2.2-TI2V-5B/.cache/huggingface/download/*.lock
+    if timeout 900 python -c 'from huggingface_hub import snapshot_download as s; s("Wan-AI/Wan2.2-TI2V-5B", local_dir="./Wan2.2-TI2V-5B")'; then ok=1; break; fi
+    echo "descarga TI2V intento $i falló; reintento"
+  done
+  if [ $ok = 1 ] && timeout 3600 python "$JOB/scene.py" "$JOB"; then echo "escena: ok"; else echo "escena: falló (el video principal no se afecta)"; fi
+  backup && backed=1
+fi
 # Without a confirmed backup request, wait longer so the operator can still rescue the files (MAX_MIN still caps it).
 [ $backed = 1 ] || KEEP_AFTER_DONE_MIN=${KEEP_IF_NOT_BACKED_MIN:-150}
 step "me destruyo en ${KEEP_AFTER_DONE_MIN} min (respaldo automático: $backed)"
