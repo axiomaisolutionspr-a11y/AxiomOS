@@ -44,7 +44,7 @@ def run_variant(job_dir, out_root, job, v):
     name = v["name"]; d = os.path.join(out_root, name); os.makedirs(d, exist_ok=True)
     audio = os.path.join(job_dir, v.get("audio") or job.get("audio_hq") or job["audio"])
     sec = seconds(audio); nseg = int(v.get("num_segments") or segments_for(sec))
-    spec = {"prompt": v["prompt"], "cond_image": os.path.join(job_dir, job["image"]), "cond_audio": {"person1": audio}}
+    spec = {"prompt": v["prompt"], "cond_image": os.path.join(job_dir, v.get("image") or job["image"]), "cond_audio": {"person1": audio}}
     with open(os.path.join(d, "input.json"), "w", encoding="utf-8") as f: json.dump(spec, f, ensure_ascii=False, indent=1)
     gen_dir = os.path.join(d, "gen"); shutil.rmtree(gen_dir, ignore_errors=True)
     cmd = ["torchrun", "--nproc_per_node=1", "run_demo_avatar_single_audio_to_video.py", "--context_parallel_size=1",
@@ -64,13 +64,19 @@ def run_variant(job_dir, out_root, job, v):
     if (p.returncode != 0 or not vids) and not v.get("int8") and "out of memory" in open(os.path.join(d, "run.log"), errors="replace").read().lower():
         log(f"[{name}] sin memoria en bf16 → reintento con el DiT INT8 (--use_int8)")
         return run_variant(job_dir, out_root, job, {**v, "int8": True})
-    if p.returncode != 0 or not vids:
+    # 5-dic-2026 (pr-004): a 720p run ended with "BrokenPipeError" in save_video_ffmpeg AFTER the last segment's video
+    # was fully written (17.08 s of 17.1 s). The render is good: accept the last video when it covers the voice.
+    whole = bool(vids) and seconds(vids[-1]) >= sec - 0.3
+    if p.returncode != 0 and whole:
+        log(f"[{name}] LongCat terminó con código {p.returncode}, pero el último video cubre la voz ({seconds(vids[-1]):.2f} s): se usa")
+    elif p.returncode != 0 or not vids:
         tail = open(os.path.join(d, "run.log"), errors="replace").read()[-1500:]
         raise RuntimeError(f"LongCat falló (código {p.returncode}) después de {gen_s} s: …{tail}")
     raw = os.path.join(d, "raw.mp4"); shutil.copy(vids[-1], raw)
     final = os.path.join(d, "final.mp4")
-    # LongCat's video already carries the voice in sync (frame 0 = audio 0); keep offset 0 and let QA measure it
-    post = [sys.executable, os.path.join(HERE, "post.py"), raw, audio, final, "--offset", "0", "--size", job.get("size", "1080x1920")]
+    # LongCat's picture runs 2 frames (≈ 80 ms) ahead of its own voice: SyncNet −2 frames in every 2 s window of all
+    # three pr-004 renders (480p and 720p). Delaying the picture 80 ms gave offset 0 everywhere (conf 8.3–8.8).
+    post = [sys.executable, os.path.join(HERE, "post.py"), raw, audio, final, "--offset", str(v.get("offset", -0.08)), "--size", job.get("size", "1080x1920")]
     if not job.get("brand", True): post.append("--no-brand")
     subprocess.run(post, check=True)
     r = {"name": name, "ok": True, "voice_seconds": round(sec, 2), "segments": nseg, "generate_seconds": gen_s,

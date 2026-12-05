@@ -109,6 +109,9 @@ dl meituan-longcat/LongCat-Video weights/LongCat-Video \
 dl meituan-longcat/LongCat-Video-Avatar-1.6 weights/LongCat-Video-Avatar-1.6 \
   '["*.json","scheduler/*","base_model/*","base_model_int8/*","loraA/*","loraB/*","vocal_separator/*","whisper-large-v3/*.json","whisper-large-v3/*.txt","whisper-large-v3/model.safetensors"]' \
   || fail "no pude bajar LongCat-Video-Avatar-1.6"
+# planos de ambiente (b-roll, render/worker/broll_job.py) need the base video model too: dit + its LoRAs
+HAS_BROLL=$(python3 -c 'import json,sys;print(1 if json.load(open(sys.argv[1])).get("broll") else 0)' "$JOB/job.json")
+[ "$HAS_BROLL" = 1 ] && { dl meituan-longcat/LongCat-Video weights/LongCat-Video '["dit/*","lora/*"]' || echo "sin modelo base: no habrá b-roll"; }
 [ "$ATTN" = xformers ] && python - <<'PY'
 import json, glob
 for p in glob.glob("weights/*/*/config.json"):
@@ -122,7 +125,13 @@ du -sh weights/* | tee -a "$OUT/weights_size.txt"
 step "render (variantes A/B)"
 sleep 20
 export LONGCAT_DIR="$LC" RENDER_OUT="$OUT" PYTHONPATH="$JOB:${PYTHONPATH:-}"
-if python "$JOB/longcat_job.py" "$JOB"; then echo DONE > "$OUT/STATUS"; else echo FAILED > "$OUT/STATUS"; fi
+if [ "$HAS_BROLL" = 1 ] && [ -f "$JOB/broll_job.py" ]; then
+  step "planos de ambiente (b-roll)"
+  torchrun --nproc_per_node=1 "$JOB/broll_job.py" "$JOB" > "$OUT/broll.log" 2>&1 || echo "b-roll con errores (ver broll.log)"
+  torch_gc_sleep=10; sleep $torch_gc_sleep
+fi
+if [ -z "$(python3 -c 'import json,sys;print(1 if json.load(open(sys.argv[1])).get("variants") else "")' "$JOB/job.json")" ]; then echo DONE > "$OUT/STATUS"
+elif python "$JOB/longcat_job.py" "$JOB"; then echo DONE > "$OUT/STATUS"; else echo FAILED > "$OUT/STATUS"; fi
 cat "$OUT/STATUS"; uv pip freeze > "$OUT/pip_freeze.txt" 2>/dev/null
 deactivate 2>/dev/null || true
 # variant D (optional): the previous Wan2.2 render with the whole picture shifted into time with the voice
