@@ -56,7 +56,7 @@ type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; con
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
 export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false }: {
-  lang?: "es" | "en"; interpret: (text: string) => VoiceReview; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
+  lang?: "es" | "en"; interpret: (text: string) => VoiceReview | Promise<VoiceReview>; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
   examples: string[]; note?: string; floating?: boolean;
   access?: VoiceAccess; onFirstUse?: () => Promise<VoiceAccess | null>; onRenew?: () => Promise<{ url?: string; error?: string }>; demoAccess?: boolean;
 }) {
@@ -135,12 +135,16 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   // ---------- Entender y responder ----------
   const describe = (r: VoiceResult) => {
     if (r.kind === "unknown") return `${r.title}. ${r.lines.length ? c.unknownTail(examples[0] ?? "", examples[1] ?? "") : ""}`;
+    if (r.kind === "answer" && /[.?!]$/.test(r.title.trim())) return r.title; // respuesta de la IA: ya viene redactada para decirla
     if (r.kind === "answer") return `${r.title}. ${r.lines.slice(0, 4).join(". ")}${r.lines.length > 4 ? `, ${c.more(r.lines.length - 4)}` : ""}`;
     return "";
   };
-  const respond = (text: string) => {
+  const respond = async (text: string) => {
     setPhase("thinking");
-    const review = fnRef.current.interpret(text);
+    let review: VoiceReview;
+    try { review = await fnRef.current.interpret(text); }
+    catch { review = { results: [{ kind: "unknown", title: lang === "en" ? "I couldn't think that through right now." : "No pude pensarlo ahora. Intenta otra vez.", lines: [] }], picked: [[]], extra: [[]] }; }
+    if (!openRef.current) return;
     const spoken: string[] = [];
     let planEntry: number | null = null;
     review.results.forEach((r, i) => {

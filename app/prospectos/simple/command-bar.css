@@ -31,3 +31,9 @@
 .fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-link{color:#1d4ed8}
 @media(max-width:600px){.crm-talk{padding:16px}.crm-talk-form .go{padding:0 12px}}
 .crm-talk-client{font-style:normal;font-weight:700;color:#fcd34d}.fx[data-fx-theme="claro"][data-fx-mode] .crm-talk-client{color:#92400e}
+/* Avisos hablados y memoria de Axira */
+.crm-talk-alerts{margin-top:12px;font-size:13px}
+.axira-alert-btn{min-height:40px;border-radius:999px;border:1px solid #475569;background:#475569;color:#fff;padding:0 14px;font-weight:600}
+.axira-alert-btn.on{background:#16a34a;border-color:#16a34a}
+.crm-talk-memory{margin-top:8px}.crm-talk-memory summary{cursor:pointer;font-weight:600}
+.crm-talk-memory ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
