@@ -5,10 +5,17 @@
 import { useEffect, useRef, useState } from "react";
 import { dueAlerts } from "../../lib/axira-alerts.mjs";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
+import { LEAD_CLASSES } from "../../lib/axira-command-ai.mjs";
 import { doneAxiraMemory, listAxiraMemory, type MemoryItem } from "./command-ai";
 
 type AlertInput = Parameters<typeof dueAlerts>[0];
 const KEY = "axira_avisos_hablados";
+// Las correcciones se guardan con una etiqueta técnica; aquí se enseñan en palabras.
+const pretty = (t: string) => {
+  const c = t.match(/^\[clasificacion:[^\]]+\]\s*([a-z_]+)\s*\(([^)]*)\)/);
+  if (c) return `Clasificación: ${c[2] || "contacto"} → ${(LEAD_CLASSES as Record<string, string>)[c[1]] ?? c[1]}`;
+  return t.startsWith("Preferencia: ") ? `⚙️ ${t}` : t;
+};
 
 export default function AxiraAlerts({ live, source, hidden = false }: { live: boolean; source: () => Omit<AlertInput, "nowMs" | "memory">; hidden?: boolean }) {
   const [on, setOn] = useState(false);
@@ -73,10 +80,10 @@ export default function AxiraAlerts({ live, source, hidden = false }: { live: bo
     {on && <span className="crm-talk-muted"> Te aviso de citas en 15 min, clientes esperando y seguimientos que vencen, mientras el CRM esté abierto.</span>}
     {last && <p className="crm-talk-muted">Último aviso: {last}</p>}
     {live && <details className="crm-talk-memory">
-      <summary>🧠 Lo que Axira recuerda ({memory.length})</summary>
+      <summary>🧠 Lo que Axira recuerda ({memory.length}) · toca «olvidar» para borrar</summary>
       {!installed && <p className="crm-talk-warn">La memoria todavía no está instalada en la base de datos.</p>}
       {installed && !memory.length && <p className="crm-talk-muted">Nada todavía. Dile «acuérdate de…» o «recuérdame…».</p>}
-      <ul>{memory.map((m) => <li key={m.id}>• {m.text} <button type="button" className="crm-talk-link" onClick={async () => { const r = await doneAxiraMemory(m.id); if (r.ok) setMemory((x) => x.filter((y) => y.id !== m.id)); }}>hecho</button></li>)}</ul>
+      <ul>{memory.map((m) => <li key={m.id}>• {pretty(m.text)} <button type="button" className="crm-talk-link" onClick={async () => { const r = await doneAxiraMemory(m.id); if (r.ok) setMemory((x) => x.filter((y) => y.id !== m.id)); }}>{m.text.startsWith("[") || m.text.startsWith("Preferencia: ") ? "olvidar" : "hecho"}</button></li>)}</ul>
     </details>}
   </div>;
 }

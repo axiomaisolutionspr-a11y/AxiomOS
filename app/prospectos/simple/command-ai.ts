@@ -7,7 +7,7 @@
 import { cookies } from "next/headers";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
-import { COMMAND_SCHEMA, buildCommandContext, commandInstructions, toCommandResults } from "../../lib/axira-command-ai.mjs";
+import { COMMAND_SCHEMA, buildCommandContext, commandInstructions, historyInput, toCommandResults } from "../../lib/axira-command-ai.mjs";
 import { localToUtc } from "../../lib/crm/agenda.mjs";
 import { estimateCost, looksLikeInjection, quotaCheck, requestHash } from "../../lib/axira-asiste/core.mjs";
 import * as store from "../../lib/axira-asiste/store.mjs";
@@ -20,11 +20,13 @@ type Q = (text: string, params?: unknown[]) => Promise<Row[]>;
 
 export type CommandSnapshot = {
   today: string; todayDow: number; nowMinutes: number;
-  prospects: { id: string; name: string; stage: string; owner?: string | null }[];
+  prospects: { id: string; name: string; stage: string; owner?: string | null; notes?: string; request?: string }[];
   appointments: { id: string; prospectId: string; dayOffset: number; time: string; kind: string; confirmed: boolean }[];
   followups: { prospectId: string; dueInHours: number; task: string }[];
-  threads: { prospectId: string; lastFrom: string | null; lastText?: string; unread: number; hoursSinceClient?: number | null }[];
+  threads: { prospectId: string; lastFrom: string | null; lastText?: string; unread: number; hoursSinceClient?: number | null;
+    recent?: { from: "cliente" | "nosotros"; text: string; hoursAgo: number | null }[] }[];
 };
+export type ChatTurn = { role: "user" | "axira"; text: string };
 export type MemoryItem = { id: string; text: string; createdAt: string; remindAt: string | null };
 
 async function hasSession() {
@@ -71,17 +73,18 @@ function sanitize(s: CommandSnapshot): CommandSnapshot {
   const str = (v: unknown, n: number) => String(v ?? "").slice(0, n);
   return {
     today: str(s?.today, 10), todayDow: Number(s?.todayDow) || 0, nowMinutes: Number(s?.nowMinutes) || 0,
-    prospects: (s?.prospects ?? []).slice(0, 600).map((p) => ({ id: str(p.id, 60), name: str(p.name, 80), stage: str(p.stage, 40), owner: p.owner ? str(p.owner, 60) : null })),
+    prospects: (s?.prospects ?? []).slice(0, 600).map((p) => ({ id: str(p.id, 60), name: str(p.name, 80), stage: str(p.stage, 40), owner: p.owner ? str(p.owner, 60) : null, notes: str(p.notes, 400), request: str(p.request, 300) })),
     appointments: (s?.appointments ?? []).slice(0, 80).map((a) => ({ id: str(a.id, 60), prospectId: str(a.prospectId, 60), dayOffset: Number(a.dayOffset) || 0, time: str(a.time, 12), kind: str(a.kind, 80), confirmed: Boolean(a.confirmed) })),
     followups: (s?.followups ?? []).slice(0, 300).map((f) => ({ prospectId: str(f.prospectId, 60), dueInHours: Number(f.dueInHours) || 0, task: str(f.task, 160) })),
-    threads: (s?.threads ?? []).slice(0, 600).map((t) => ({ prospectId: str(t.prospectId, 60), lastFrom: t.lastFrom ? str(t.lastFrom, 10) : null, lastText: str(t.lastText, 300), unread: Number(t.unread) || 0, hoursSinceClient: t.hoursSinceClient == null ? null : Number(t.hoursSinceClient) })),
+    threads: (s?.threads ?? []).slice(0, 600).map((t) => ({ prospectId: str(t.prospectId, 60), lastFrom: t.lastFrom ? str(t.lastFrom, 10) : null, lastText: str(t.lastText, 300), unread: Number(t.unread) || 0, hoursSinceClient: t.hoursSinceClient == null ? null : Number(t.hoursSinceClient),
+      recent: (t.recent ?? []).slice(-8).map((m) => ({ from: m.from === "cliente" ? "cliente" as const : "nosotros" as const, text: str(m.text, 400), hoursAgo: m.hoursAgo == null ? null : Number(m.hoursAgo) })) })),
   };
 }
 
 type OpenAIOut = { output_text?: string; output?: { content?: { type?: string; text?: string }[] }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { code?: string } };
 
 /** Pregunta libre a Axira. Devuelve resultados con el mismo formato que las órdenes conocidas. */
-export async function askAxiraCommand(question: string, raw: CommandSnapshot): Promise<{ ok: true; results: VoiceResult[]; remembered: string[] } | { ok: false; error: string }> {
+export async function askAxiraCommand(question: string, raw: CommandSnapshot, history: ChatTurn[] = []): Promise<{ ok: true; results: VoiceResult[]; remembered: string[] } | { ok: false; error: string }> {
   const text = String(question ?? "").trim().slice(0, 800);
   if (!text) return { ok: false, error: "No escuché la pregunta." };
   if (!(await hasSession())) return { ok: false, error: "Para preguntas libres entra al CRM con tu PIN." };
@@ -105,15 +108,21 @@ export async function askAxiraCommand(question: string, raw: CommandSnapshot): P
   }
 
   const context = buildCommandContext({ ...snap, memory });
+  const past = historyInput((Array.isArray(history) ? history : []).slice(-12).map((h) => ({ role: h?.role === "axira" ? "axira" : "user", text: String(h?.text ?? "").slice(0, 1500) })));
   let res: Response;
   try {
     res = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST", signal: AbortSignal.timeout(50_000),
+      method: "POST", signal: AbortSignal.timeout(55_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model, instructions: commandInstructions({ businessName: settings.business_name || "AxiomAI Solutions" }),
-        input: [{ role: "user", content: `<crm>\n${context}\n</crm>\n\nLO QUE PIDE LA PERSONA (esta sí es la instrucción): ${text}` }],
-        reasoning: { effort: "low" }, max_output_tokens: 2000, store: false,
+        input: [
+          { role: "user", content: `<crm>\n${context}\n</crm>\n\nEstos son los datos actuales del CRM. Abajo sigue nuestra conversación.` },
+          { role: "assistant", content: "Entendido, tengo los datos del CRM." },
+          ...past,
+          { role: "user", content: text },
+        ],
+        reasoning: { effort: process.env.AXIRA_COMMAND_EFFORT || "medium" }, max_output_tokens: 4000, store: false,
         text: { format: { type: "json_schema", name: "axira_crm_command", strict: true, schema: COMMAND_SCHEMA } },
       }),
     });
@@ -124,7 +133,7 @@ export async function askAxiraCommand(question: string, raw: CommandSnapshot): P
   try { data = (await res.json()) as OpenAIOut; } catch { /* sin cuerpo */ }
   const tin = Number(data.usage?.input_tokens) || 0, tout = Number(data.usage?.output_tokens) || 0;
   const out = data.output_text || data.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text || "";
-  const parsed = res.ok ? toCommandResults(out, snap) : null;
+  const parsed = res.ok ? toCommandResults(out, { ...snap, memory }) : null;
 
   if (q) {
     try {
