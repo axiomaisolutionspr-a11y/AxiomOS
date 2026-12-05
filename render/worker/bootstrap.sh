@@ -51,11 +51,13 @@ if ! python -c "import torch, wan, peft, PIL" 2>/dev/null; then
   uv cache clean -q 2>/dev/null
 fi
 python -c "import torch, wan; print('WAN OK', torch.__version__, torch.cuda.is_available())" 2>&1 | tail -1
-# small separate venv for the lip-offset measurement (mediapipe); optional — post.py falls back to −0.24 s
+# small separate venv for the lip-offset measurement and the QA audit (mediapipe, Silero VAD, plots); optional —
+# post.py falls back to −0.24 s and run_job.py reports "qa: error" if it is missing. CPU torch keeps it small.
 ( [ -d /workspace/venv_qa ] || uv venv -q --python 3.10 /workspace/venv_qa ) && \
-  /workspace/venv_qa/bin/python -c "import mediapipe, cv2" 2>/dev/null || \
+  /workspace/venv_qa/bin/python -c "import mediapipe, cv2, silero_vad, soundfile, matplotlib" 2>/dev/null || \
   uv pip install -q --no-config --python /workspace/venv_qa/bin/python --index-url https://pypi.org/simple \
-    mediapipe==0.10.21 opencv-python-headless numpy 2>&1 | tail -2 || true
+    --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
+    mediapipe==0.10.21 opencv-python-headless numpy torch silero-vad soundfile matplotlib 2>&1 | tail -2 || true
 [ -x /workspace/venv_qa/bin/python ] && export AV_PYTHON=/workspace/venv_qa/bin/python
 
 step "bajar modelo"

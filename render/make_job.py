@@ -13,7 +13,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); WORKER = os.path.join(HERE, "
 sys.path.insert(0, WORKER)
 import run_job  # noqa: E402
 
-WORKER_FILES = ("bootstrap.sh", "run_job.py", "post.py", "av_offset.py", "face_landmarker.task", "lipsync.sh", "powered-by-logo.webp")
+WORKER_FILES = ("bootstrap.sh", "run_job.py", "wan_generate.py", "post.py", "av_offset.py", "face_landmarker.task",
+                "lipsync.sh", "powered-by-logo.webp")
+QA_FILES = ("audit.py",)  # from render/qa — copied flat next to the worker scripts
 
 
 def main(argv=None):
@@ -25,10 +27,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     d = os.path.join(a.out, a.id); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     for f in WORKER_FILES: shutil.copy(os.path.join(WORKER, f), d)
+    for f in QA_FILES: shutil.copy(os.path.join(HERE, "qa", f), d)
     img = "presentador" + os.path.splitext(a.image)[1].lower(); shutil.copy(a.image, os.path.join(d, img))
     # voice as 16 kHz mono WAV: what Wan's wav2vec expects; also normalizes odd formats (m4a, mp3, ogg)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a.audio, "-ac", "1", "-ar", "16000", os.path.join(d, "voz.wav")], check=True)
-    job = {"job_id": a.id, "image": img, "audio": "voz.wav", "prompt": a.prompt, "quality": a.quality,
+    # delivery copy at 48 kHz: the 16 kHz file cuts everything above 8 kHz (sibilants, breath, "air" of the voice)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a.audio, "-ac", "1", "-ar", "48000", os.path.join(d, "voz_hq.wav")], check=True)
+    job = {"job_id": a.id, "image": img, "audio": "voz.wav", "audio_hq": "voz_hq.wav", "prompt": a.prompt, "quality": a.quality,
            "size": a.size, "brand": not a.no_brand, "seed": a.seed, "lipsync": a.lipsync}
     with open(os.path.join(d, "job.json"), "w", encoding="utf-8") as f: json.dump(job, f, indent=2, ensure_ascii=False)
     job = run_job.load_job(d)
