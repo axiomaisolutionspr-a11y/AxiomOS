@@ -46,11 +46,24 @@ source /workspace/venv_wan/bin/activate
 if ! python -c "import torch, wan, peft, PIL" 2>/dev/null; then
   grep -v -i flash_attn requirements.txt > /tmp/req_wan.txt
   [ -f requirements_s2v.txt ] && grep -v -i flash_attn requirements_s2v.txt >> /tmp/req_wan.txt
-  uv pip install -q --no-config --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cu128 \
-    --index-strategy unsafe-best-match "torch>=2.4.0" torchvision torchaudio -r /tmp/req_wan.txt huggingface_hub peft pillow 2>&1 | tail -3
+  # torch ONLY from the CUDA 12.8 index: PyPI's newest torch is built for CUDA 13 and fails on hosts whose driver
+  # tops out at 12.x (5-dic-2026, France A100, driver 12.8). cu128 wheels run on 12.8+ and 13.x drivers alike.
+  uv pip install -q --no-config --index-url https://download.pytorch.org/whl/cu128 torch torchvision torchaudio 2>&1 | tail -3
+  uv pip install -q --no-config --index-url https://pypi.org/simple -r /tmp/req_wan.txt huggingface_hub peft pillow 2>&1 | tail -3
   uv cache clean -q 2>/dev/null
 fi
-python -c "import torch, wan; print('WAN OK', torch.__version__, torch.cuda.is_available())" 2>&1 | tail -1
+python -c "import torch, wan; print('WAN OK', torch.__version__, torch.version.cuda, torch.cuda.is_available())" 2>&1 | tail -1
+# fail fast (and back up the log) instead of paying for a box that cannot use its GPU
+if ! python -c "import torch,sys; torch.zeros(1).cuda(); sys.exit(0)" 2>/dev/null; then
+  echo "GPU NO USABLE con este torch (driver: $(nvidia-smi --query-gpu=driver_version --format=csv,noheader))"
+  echo FAILED > "$OUT/STATUS"
+  until [ -f "$JOB/job.json" ]; do sleep 10; done
+  JID=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["job_id"])' "$JOB/job.json" 2>/dev/null || echo unknown)
+  pip install -q vastai >/dev/null 2>&1
+  vastai cloud copy --src /workspace/out/ --dst "${DRIVE_OUT_ROOT:-/axiomai-render/out}/$JID/" --instance "$CONTAINER_ID" \
+    --connection "${DRIVE_CONNECTION_ID:-47865}" --transfer "Instance To Cloud" --api-key "$CONTAINER_API_KEY"
+  sleep 180; destroy_self "GPU unusable with installed torch"; exit 1
+fi
 # small separate venv for the lip-offset measurement and the QA audit (mediapipe, Silero VAD, plots); optional —
 # post.py falls back to −0.24 s and run_job.py reports "qa: error" if it is missing. CPU torch keeps it small.
 ( [ -d /workspace/venv_qa ] || uv venv -q --python 3.10 /workspace/venv_qa ) && \
