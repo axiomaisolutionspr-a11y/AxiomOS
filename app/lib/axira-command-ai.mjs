@@ -40,7 +40,14 @@ export const COMMAND_SCHEMA = {
         },
       },
     },
-    recordar: { type: "array", items: { type: "string" }, description: "Cosas que la persona pidió recordar (texto corto). Vacío si no pidió nada." },
+    recordar: {
+      type: "array", description: "Cosas que la persona pidió recordar. Vacío si no pidió nada.",
+      items: { type: "object", additionalProperties: false, required: ["texto", "dayOffset", "time"], properties: {
+        texto: { type: "string" },
+        dayOffset: { type: ["integer", "null"], description: "Si pidió que se lo recuerdes un día: 0 = hoy, 1 = mañana… Si no dio día, null." },
+        time: { type: ["string", "null"], description: "Hora local de Puerto Rico HH:MM (24 h) si la dio; si dio día sin hora, 08:00." },
+      } },
+    },
   },
 };
 
@@ -54,7 +61,7 @@ export function commandInstructions({ businessName = "AxiomAI Solutions", ownerN
     "Si propones cambios, ponlos en 'acciones' usando SOLO ids que aparecen en <crm>. Un mensaje al cliente (send_message) debe ser corto, cordial y sin precios ni promesas que no estén en los datos. No propongas más de 6 acciones.",
     "Citas: solo de lunes a viernes, 9:00 a 17:00. 'time' siempre en 24 h (HH:MM).",
     "'respuesta' se lee en voz alta: sin listas, sin emojis, sin enlaces, máximo 3 oraciones. El detalle va en 'puntos'.",
-    "Si la persona pide recordar algo ('acuérdate', 'recuérdame', 'no se te olvide'), ponlo en 'recordar' y confírmalo en la respuesta.",
+    "Si la persona pide recordar algo ('acuérdate', 'recuérdame', 'no se te olvide'), ponlo en 'recordar' (con día y hora si los dio, para avisarle) y confírmalo en la respuesta. No lo pongas también como seguimiento de un cliente salvo que lo pida.",
   ].join("\n");
 }
 
@@ -135,6 +142,10 @@ export function toCommandResults(raw, snap) {
   const lines = (Array.isArray(data.puntos) ? data.puntos : []).map((l) => clip(l, 240)).filter(Boolean).slice(0, 8);
   const results = [{ kind: "answer", title: clip(data.respuesta, 600), lines }];
   if (steps.length) results.push({ kind: "plan", title: "Esto es lo que te propongo", steps, warnings: dropped.length ? ["Quité una sugerencia que no se pudo verificar en el CRM."] : [] });
-  const remember = (Array.isArray(data.recordar) ? data.recordar : []).map((r) => clip(r, 300)).filter(Boolean).slice(0, 5);
+  const remember = (Array.isArray(data.recordar) ? data.recordar : []).map((r) => {
+    if (typeof r === "string") return { text: clip(r, 300), dayOffset: null, minutes: null };
+    const d = Number.isInteger(r?.dayOffset) && r.dayOffset >= 0 && r.dayOffset <= 365 ? r.dayOffset : null;
+    return { text: clip(r?.texto, 300), dayOffset: d, minutes: d == null ? null : toMin(r?.time) ?? 480 };
+  }).filter((r) => r.text).slice(0, 5);
   return { results, remember };
 }

@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { COMMAND_SCHEMA, buildCommandContext, commandInstructions, toCommandResults } from "../../lib/axira-command-ai.mjs";
+import { localToUtc } from "../../lib/crm/agenda.mjs";
 import { estimateCost, looksLikeInjection, quotaCheck, requestHash } from "../../lib/axira-asiste/core.mjs";
 import * as store from "../../lib/axira-asiste/store.mjs";
 import type { VoiceResult } from "../../components/AxiraVoice";
@@ -141,7 +142,14 @@ export async function askAxiraCommand(question: string, raw: CommandSnapshot): P
   const remembered: string[] = [];
   if (q && parsed.remember.length) {
     for (const r of parsed.remember) {
-      try { await q(`INSERT INTO axira_asiste.owner_memory (tenant_id, text, created_by) VALUES ($1, $2, $3)`, [TENANT, r, "Propietario (PIN del CRM)"]); remembered.push(r); }
+      let at: string | null = null;
+      if (r.dayOffset != null && r.minutes != null) {
+        const [y, mo, d] = snap.today.split("-").map(Number);
+        const day = new Date(Date.UTC(y, mo - 1, d + r.dayOffset));
+        const ds = `${day.getUTCFullYear()}-${String(day.getUTCMonth() + 1).padStart(2, "0")}-${String(day.getUTCDate()).padStart(2, "0")}`;
+        at = localToUtc(ds, `${String(Math.floor(r.minutes / 60)).padStart(2, "0")}:${String(r.minutes % 60).padStart(2, "0")}`)?.toISOString() ?? null;
+      }
+      try { await q(`INSERT INTO axira_asiste.owner_memory (tenant_id, text, remind_at, created_by) VALUES ($1, $2, $3, $4)`, [TENANT, r.text, at, "Propietario (PIN del CRM)"]); remembered.push(r.text); }
       catch (e) { if (noMemoryTable(e)) { parsed.results.push({ kind: "unknown", title: "Todavía no tengo memoria instalada en esta base de datos, así que no pude guardarlo.", lines: [] }); break; } }
     }
   }

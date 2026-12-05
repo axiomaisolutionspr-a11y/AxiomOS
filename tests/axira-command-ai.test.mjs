@@ -35,7 +35,7 @@ test("las acciones de la IA se validan: ids inventados se descartan y los mensaj
       { type: "set_stage", prospectId: "zzz", appointmentId: null, stage: "Vendido", text: null, dayOffset: null, time: null },
       { type: "move_appointment", prospectId: null, appointmentId: "a1", stage: null, text: null, dayOffset: 1, time: "10:30" },
       { type: "create_followup", prospectId: "c1", appointmentId: null, stage: null, text: "Enviar cotización", dayOffset: 1, time: "09:00" },
-    ], recordar: ["Inventario el lunes"],
+    ], recordar: [{ texto: "Inventario el lunes", dayOffset: 0, time: "15:30" }, { texto: "Sin fecha", dayOffset: null, time: null }],
   }), snap);
   assert.equal(out.results[0].kind, "answer");
   const plan = out.results[1];
@@ -45,7 +45,7 @@ test("las acciones de la IA se validan: ids inventados se descartan y los mensaj
   assert.equal(plan.steps[1].action.toTime, "10:30 AM");
   assert.equal(plan.steps[2].action.minutes, 540);
   assert.equal(plan.warnings.length, 1);
-  assert.deepEqual(out.remember, ["Inventario el lunes"]);
+  assert.deepEqual(out.remember, [{ text: "Inventario el lunes", dayOffset: 0, minutes: 930 }, { text: "Sin fecha", dayOffset: null, minutes: null }]);
   assert.equal(toCommandResults("no es json", snap), null);
 });
 
@@ -58,4 +58,16 @@ test("los avisos salen una vez por evento y solo cuando toca", () => {
     memory: [{ id: "m1", text: "pagar el IVU", remindAt: "2026-12-07T13:59:00Z" }, { id: "m2", text: "sin hora", remindAt: null }] });
   assert.deepEqual(a.map((x) => x.key), ["cita:a1", "msg:c2:2026-12-07T13:50:00Z", "seg:c3:2026-12-07T13:30:00Z", "mem:m1"]);
   assert.match(a[0].text, /10 minutos/);
+});
+
+test("el resumen diario cuenta lo pendiente y lleva el pie de AxiomAI", async () => {
+  const { dailySummary } = await import("../app/lib/axira-daily.mjs");
+  const s = dailySummary({ dateLabel: "lunes 7 de diciembre",
+    appointments: [{ starts_at: "2026-12-07T18:00:00Z", contact_name: "Luis", reason: "Demo", status: "confirmada" }],
+    followups: [{ name: "Rosa", follow_up_at: "2026-12-06T13:00:00Z", stage: "Interesado", overdue: true }],
+    waiting: [{ name: "Ana", phone: "787", last_at: "", message: "¿Precio?" }], memory: [{ text: "Pagar IVU" }] });
+  assert.equal(s.total, 3);
+  assert.match(s.text, /2:00 p/i);
+  assert.match(s.text, /ATRASADO/);
+  assert.match(s.html, /Powered by AxiomAI/);
 });
