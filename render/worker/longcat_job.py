@@ -44,7 +44,15 @@ def run_variant(job_dir, out_root, job, v):
     name = v["name"]; d = os.path.join(out_root, name); os.makedirs(d, exist_ok=True)
     audio = os.path.join(job_dir, v.get("audio") or job.get("audio_hq") or job["audio"])
     sec = seconds(audio); nseg = int(v.get("num_segments") or segments_for(sec))
-    spec = {"prompt": v["prompt"], "cond_image": os.path.join(job_dir, v.get("image") or job["image"]), "cond_audio": {"person1": audio}}
+    cond = os.path.join(job_dir, v.get("image") or job["image"])
+    if v.get("image_from_broll"):
+        # the reference is the LAST frame of a b-roll shot rendered earlier in this job (broll_job.py), e.g. a slow
+        # pull-back that turns a half-body photo into a full-body plate before the walking shot
+        src = os.path.join(out_root, "broll", f"{v['image_from_broll']}.mp4")
+        if not os.path.exists(src): raise RuntimeError(f"falta el plano {v['image_from_broll']} para la referencia")
+        cond = os.path.join(d, "ref_desde_broll.png")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-sseof", "-0.1", "-i", src, "-frames:v", "1", cond], check=True)
+    spec = {"prompt": v["prompt"], "cond_image": cond, "cond_audio": {"person1": audio}}
     with open(os.path.join(d, "input.json"), "w", encoding="utf-8") as f: json.dump(spec, f, ensure_ascii=False, indent=1)
     gen_dir = os.path.join(d, "gen"); shutil.rmtree(gen_dir, ignore_errors=True)
     cmd = ["torchrun", "--nproc_per_node=1", "run_demo_avatar_single_audio_to_video.py", "--context_parallel_size=1",

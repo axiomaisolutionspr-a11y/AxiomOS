@@ -80,7 +80,7 @@ def align_video(src, dst, offset):
                     "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p", dst], check=True)
 
 
-def build_cmd(raw, voice, out, offset, size, badge_png):
+def build_cmd(raw, voice, out, offset, size, badge_png, badge_from=None):
     W, H = size
     vf = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1[v0]")
     inputs = ["-i", raw]
@@ -90,7 +90,10 @@ def build_cmd(raw, voice, out, offset, size, badge_png):
     maps = "[v0]"
     if badge_png:
         inputs += ["-i", badge_png]; m = W // 30
-        vf += f";[v0][2:v]overlay=W-w-{m}:H-h-{m}[v1]"; maps = "[v1]"
+        # badge_from = s: the seal shows only from that time on (the closing seconds), so it never covers the hands
+        # while the presenter gestures (pr-004 review: the bottom-right seal hid her right hand in A and B)
+        when = f":enable='gte(t,{badge_from:.2f})'" if badge_from else ""
+        vf += f";[v0][2:v]overlay=W-w-{m}:H-h-{m}{when}[v1]"; maps = "[v1]"
     return (["ffmpeg", "-v", "error", "-y"] + inputs +
             ["-filter_complex", vf + ";[1:a]loudnorm=I=-16:TP=-1.5:LRA=11[a]", "-map", maps, "-map", "[a]",
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
@@ -102,6 +105,7 @@ def main(argv=None):
     ap.add_argument("raw"); ap.add_argument("voice"); ap.add_argument("out")
     ap.add_argument("--offset", default="auto"); ap.add_argument("--size", default="1080x1920")
     ap.add_argument("--no-brand", action="store_true"); ap.add_argument("--logo", default=DEFAULT_LOGO)
+    ap.add_argument("--brand-tail", type=float, default=0, help="show the seal only in the last N seconds (0 = whole video)")
     a = ap.parse_args(argv)
     W, H = (int(x) for x in a.size.lower().split("x"))
     tmp = tempfile.mkdtemp(prefix="axpost_"); badge = None
@@ -110,7 +114,8 @@ def main(argv=None):
             if not os.path.exists(a.logo): sys.exit(f"logo not found: {a.logo} (use --no-brand to skip)")
             badge = os.path.join(tmp, "badge.png"); make_badge(a.logo, badge, max(120, W // 6))
         offset, how = resolve_offset(a.raw, a.voice, a.offset)
-        subprocess.run(build_cmd(a.raw, a.voice, a.out, offset, (W, H), badge), check=True)
+        tail_from = max(0.0, probe(a.raw)["dur"] - a.brand_tail) if a.brand_tail else None
+        subprocess.run(build_cmd(a.raw, a.voice, a.out, offset, (W, H), badge, tail_from), check=True)
         info = {"out": a.out, "in": probe(a.raw), "final": probe(a.out), "offset_s": offset, "offset_from": how,
                 "brand": bool(badge)}
         print(json.dumps(info)); return info

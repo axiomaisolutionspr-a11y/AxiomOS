@@ -78,3 +78,17 @@ test("review documents cover brief, script, scenes and continuity", () => {
   assert.match(d["03_escenas.md"], /\| 3 \| 9 \| Salón de belleza \| axira \| plano medio \| estática \| avatar \|/);
   assert.match(d["04_continuidad.md"], /blusa azul marino/);
 });
+
+test("plan seconds are what the viewer sees: crossfades are added back so the total matches the plan", () => {
+  const spec = planToSpec(PLAN, {});
+  const sum = spec.scenes.reduce((t, s) => t + s.duration, 0);
+  const fades = spec.scenes.filter((s, i) => i && s.transition !== "none").length;
+  assert.equal(+(sum - fades * 0.5).toFixed(2), 33);
+});
+
+test("a provisional location still always drifts (never a frozen frame), even with a static camera", () => {
+  const spec = normalizeSpec(planToSpec(PLAN, { locations: { salon: "/tmp/salon.png" }, provisional: ["salon"] }));
+  assert.equal(spec.scenes[4].background.kenburns, true);   // s5: "estática" on a provisional card
+  const real = normalizeSpec(planToSpec(PLAN, { locations: { salon: "/tmp/salon.png" } }));
+  assert.equal(real.scenes[4].background.kenburns, false);  // a real photo keeps the locked-off camera
+});

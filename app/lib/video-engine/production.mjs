@@ -24,7 +24,8 @@ export const RENDER = ["avatar", "broll", "grafico", "compuesto"];
 // compuesto = presenter cut out over a location plate (CPU, final quality when the presenter is real footage)
 const ROLES = ["gancho", "problema", "solucion", "beneficio", "prueba", "oferta", "cta", "cierre", "transicion"];
 const GRAPHICS = { titulo: "title", subtitulo: "subtitle", rotulo: "lower-third", vinetas: "bullets", destacado: "callout", cta: "cta" };
-const WPS = { es: 2.6, en: 2.5 }; // comfortable spoken words per second (Spanish ≈ 150–160 wpm)
+const WPS = { es: 2.6, en: 2.5 };
+export const TRANS_S = 0.5; // crossfade length used by tools/video-engine/render-video.mjs // comfortable spoken words per second (Spanish ≈ 150–160 wpm)
 
 const words = (s) => String(s || "").trim().split(/\s+/).filter(Boolean).length;
 
@@ -180,7 +181,9 @@ export function planToSpec(plan, assets = {}) {
     const background = shot ? { type: "video", src: shot }
       : refImg ? { type: "image", src: refImg, kenburns: true, blur: 0 }
       : s.render === "grafico" || !locImg ? { type: "gradient", colors: s.colors || [brand.secondary || "#0B1020", brand.primary || "#2F6BFF"] }
-      : { type: "image", src: locImg, kenburns: s.shot?.camera !== "estática", blur: s.render === "compuesto" ? 0 : undefined };
+      // a provisional still always drifts slowly: a locked-off camera on a real scene still shows life, a still
+      // image does not, and the review would flag it as frozen (draft pr-004: 23.2–26.2 s)
+      : { type: "image", src: locImg, kenburns: s.shot?.camera !== "estática" || !!assets.provisional?.includes(s.location), blur: s.render === "compuesto" ? 0 : undefined };
     const layers = [];
     // CPU talking avatar only when the plan asks for it (draft_avatar: "cpu") and the character has a platform avatar
     if (!shot && !refImg && plan.draft_avatar === "cpu" && (s.render === "avatar" || s.render === "compuesto") && ch?.ref) layers.push({ type: "talking", face: ch.ref, position: s.render === "avatar" ? "full" : (s.presenter_position || "right") });
@@ -188,7 +191,11 @@ export function planToSpec(plan, assets = {}) {
       if (g.type === "logo") { layers.push({ type: "image", src: brand.logo, x: g.x ?? 0.5, y: g.y ?? 0.5, w: g.w ?? 0.4, anim: "pop", start: g.start ?? 0.2 }); continue; }
       layers.push({ type: "text", style: GRAPHICS[g.type], text: g.text, items: g.items, anim: g.anim || "slide-up", start: g.start ?? 0.2, position: g.position || null });
     }
-    return { id: s.id || `s${i + 1}`, voiceover: spokenText(s), voiceFile: assets.voices?.[s.id] || (s.dialogue || [])[0]?.audio || undefined, duration: Number(s.seconds), background, layers, transition: s.transition || (i ? "fade" : "none") };
+    // plan seconds are what the viewer sees of each scene; a crossfade overlaps the previous scene by TRANS_S, so the
+    // scene is rendered that much longer and the total matches the plan (draft pr-004: 33 s planned → 30.7 s rendered)
+    const transition = s.transition || (i ? "fade" : "none");
+    const overlap = i && transition !== "none" ? TRANS_S : 0;
+    return { id: s.id || `s${i + 1}`, voiceover: spokenText(s), voiceFile: assets.voices?.[s.id] || (s.dialogue || [])[0]?.audio || undefined, duration: Number(s.seconds) + overlap, background, layers, transition };
   });
   const voiceChar = (bible.characters || []).find((c) => c.speaks !== false && c.voice);
   return {

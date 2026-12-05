@@ -41,20 +41,30 @@ def filt(path, vf=None, af=None):
 def norm(s):
     s = unicodedata.normalize("NFD", s.lower())
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    # spelling variants that sound the same: a recognizer writes "Aksira" for "Axira", "whatsapp" for "WhatsApp"
+    s = s.replace("ks", "x").replace("cs", "x")
     return re.findall(r"[a-z0-9ñ]+", s)
 
 
 def wer(ref, hyp):
+    """word error rate + the script words that were not heard, each with its neighbours (so a repeated short word
+    such as "en" in "pruébame en tu negocio" is still reported where it was lost)"""
     r, h = norm(ref), norm(hyp)
-    d = list(range(len(h) + 1))
+    D = [[0] * (len(h) + 1) for _ in range(len(r) + 1)]
+    for i in range(len(r) + 1): D[i][0] = i
+    for j in range(len(h) + 1): D[0][j] = j
     for i in range(1, len(r) + 1):
-        prev, d[0] = d[0], i
         for j in range(1, len(h) + 1):
-            cur = d[j]
-            d[j] = min(d[j] + 1, d[j - 1] + 1, prev + (r[i - 1] != h[j - 1]))
-            prev = cur
-    missed = [w for w in dict.fromkeys(r) if w not in set(h)]
-    return (d[len(h)] / max(1, len(r))), missed
+            D[i][j] = min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (r[i - 1] != h[j - 1]))
+    i, j, missed = len(r), len(h), []
+    while i > 0 or j > 0:                       # backtrace: deletions and substitutions of script words
+        if i and j and D[i][j] == D[i - 1][j - 1] + (r[i - 1] != h[j - 1]):
+            if r[i - 1] != h[j - 1]: missed.append(f"{r[i - 1]} → {h[j - 1]} («{' '.join(r[max(0, i - 3):i + 2])}»)")
+            i, j = i - 1, j - 1
+        elif i and D[i][j] == D[i - 1][j] + 1:
+            missed.append(f"{r[i - 1]} → (falta) («{' '.join(r[max(0, i - 3):i + 2])}»)"); i -= 1
+        else: j -= 1
+    return D[len(r)][len(h)] / max(1, len(r)), missed[::-1]
 
 
 ASR = """
@@ -110,7 +120,13 @@ def main():
     blk = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", filt(a.video, vf="blackdetect=d=0.5:pix_th=0.08"))
     add("negro", "ok" if not blk else "falla", "Sin tramos en negro." if not blk else f"Tramos en negro: {[(round(float(s),1), round(float(t),1)) for s, t in blk]}.")
     frz = re.findall(r"freeze_start: ([\d.]+)[\s\S]*?freeze_end: ([\d.]+)", filt(a.video, vf="freezedetect=n=0.002:d=2.5"))
-    add("congelado", "ok" if not frz else "aviso", "Sin imagen congelada." if not frz else f"Imagen congelada en {[(round(float(s),1), round(float(t),1)) for s, t in frz]} (¿plano fijo o falta movimiento?).")
+    # where each planned scene sits on the real timeline (plan seconds = what the viewer sees of each scene)
+    starts, t0 = [], 0.0
+    for sc in plan.get("scenes", []):
+        starts.append((sc.get("id"), t0, t0 + float(sc.get("seconds", 0)))); t0 += float(sc.get("seconds", 0))
+    scene_at = lambda t: next((sid for sid, a, b in starts if a <= t < b), starts[-1][0] if starts else "?")
+    spans = [(round(float(s_), 1), round(float(t), 1), scene_at((float(s_) + float(t)) / 2)) for s_, t in frz]
+    add("congelado", "ok" if not frz else "aviso", "Sin imagen congelada." if not frz else f"Imagen congelada en {[(a, b, f'escena {sid}') for a, b, sid in spans]} (¿plano fijo o falta movimiento?).", spans=spans)
 
     if a.asr != "off" and info["audio"]:
         try:
@@ -118,7 +134,7 @@ def main():
             script = " ".join(" ".join([*(d.get("line", "") for d in s.get("dialogue", [])), s.get("narration", "")]) for s in plan.get("scenes", []))
             w, missed = wer(script, heard)
             v = "ok" if w <= 0.12 else "aviso" if w <= 0.25 else "falla"
-            add("diccion", v, f"Error de palabras {w:.0%} entre el guion y lo que se entiende al escucharlo." + (f" Palabras que no se entienden o faltan: {', '.join(missed[:15])}." if missed else ""), wer=round(w, 3), heard=heard, missed=missed)
+            add("diccion", v, f"Error de palabras {w:.0%} entre el guion y lo que se entiende al escucharlo." + (f" Diferencias: {'; '.join(missed[:12])}." if missed else ""), wer=round(w, 3), heard=heard, missed=missed)
         except Exception as e:  # ASR not installed: say so, never pretend
             add("diccion", "aviso", f"No se pudo transcribir para revisar la dicción ({str(e)[:120]}).")
 

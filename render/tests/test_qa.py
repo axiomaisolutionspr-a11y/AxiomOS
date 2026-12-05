@@ -91,3 +91,13 @@ def test_align_video_delays_picture_when_it_runs_early(tmp_path):
     assert n(str(dst)) == n(str(src)) + 6        # 0.24 s at 25 fps
     post.align_video(str(src), str(tmp_path / "cut.mp4"), 0.24)
     assert n(str(tmp_path / "cut.mp4")) == n(str(src)) - 6
+
+
+def test_review_wer_reports_where_a_repeated_short_word_was_lost():
+    import importlib.util, os
+    spec = importlib.util.spec_from_file_location("review", os.path.join(os.path.dirname(__file__), "../../tools/video-engine/review.py"))
+    rv = importlib.util.module_from_spec(spec); spec.loader.exec_module(rv)
+    w, missed = rv.wer("Hola, soy Axira. Escríbenos y pruébame en tu negocio en San Juan.",
+                       "Hola, soy Aksira. Escríbenos y pruebame tu negocio en San Juan.")
+    assert round(w, 3) == round(1 / 12, 3)          # "Aksira" counts as "Axira"; only one "en" is missing
+    assert missed and missed[0].startswith("en → (falta)") and "pruebame en tu" in missed[0]

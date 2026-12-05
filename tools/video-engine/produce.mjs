@@ -55,7 +55,7 @@ async function main() {
   if (!v.ok) { log("El plan tiene errores:\n- " + v.errors.join("\n- ")); fs.writeFileSync(path.join(out, "RESUMEN.md"), `# ${plan.title}\n\nNo se produjo: el plan tiene errores.\n\n- ${v.errors.join("\n- ")}\n`); process.exit(1); }
 
   // 2) assets, each with its provenance
-  const assets = { locations: {}, shots: {}, voices: {}, refs: {}, music: null };
+  const assets = { locations: {}, shots: {}, voices: {}, refs: {}, provisional: [], music: null };
   const ledger = [];
   const abs = (p) => (path.isAbsolute(p) ? p : path.resolve(base, p.replace(/^~(?=\/)/, process.env.HOME || "")));
   for (const c of plan.bible.characters || []) if (c.reference_image && fs.existsSync(abs(c.reference_image))) { assets.refs[c.id] = abs(c.reference_image); ledger.push({ asset: `referencia de ${c.name}`, source: "usuario", file: c.reference_image, note: "foto aprobada del personaje (identidad y vestuario)" }); }
@@ -63,7 +63,7 @@ async function main() {
   for (const loc of plan.bible.locations || []) {
     if (loc.image && fs.existsSync(abs(loc.image))) { assets.locations[loc.id] = abs(loc.image); ledger.push({ asset: `ambiente ${loc.name}`, source: loc.image_source || "usuario", file: loc.image }); continue; }
     const f = path.join(out, "assets", `ambiente_${loc.id}.png`); fs.mkdirSync(path.dirname(f), { recursive: true });
-    placeholderCard(loc, plan, f); assets.locations[loc.id] = f;
+    placeholderCard(loc, plan, f); assets.locations[loc.id] = f; assets.provisional.push(loc.id);
     ledger.push({ asset: `ambiente ${loc.name}`, source: "provisional", file: path.relative(out, f), note: "tarjeta con el nombre del ambiente; el ambiente real sale del servidor GPU o de una foto del cliente" });
   }
   for (const s of plan.scenes) {
@@ -131,7 +131,9 @@ async function main() {
     spawnSync("python3", [path.join(HERE, "review.py"), video, path.join(out, "plan.json"), "--json", rj, "--asr", arg("--asr", "small")], { stdio: ["ignore", "inherit", "inherit"] });
     review = fs.existsSync(rj) ? JSON.parse(fs.readFileSync(rj, "utf8")) : null;
     if (review) fs.writeFileSync(path.join(out, "05_revision.md"), [`# Revisión técnica — ${path.basename(video)}`, "", `Veredicto: **${review.verdict}**`, "", "| Revisión | Resultado | Detalle |", "|---|---|---|",
-      ...review.checks.map((c) => `| ${c.check} | ${c.verdict} | ${c.msg.replace(/\|/g, "/")} |`), "", "La sincronía labial solo se mide en planos de avatar renderizados en GPU (SyncNet por ventanas); en este borrador no hay boca que medir."].join("\n") + "\n");
+      ...review.checks.map((c) => `| ${c.check} | ${c.verdict} | ${c.msg.replace(/\|/g, "/")} |`), "",
+      ...(provisional.length ? ["**Este veredicto es técnico, no una aprobación:** el video tiene recursos provisionales (ver assets.json) y no corresponde todavía a la escena pedida.", ""] : []),
+      "La sincronía labial solo se mide en planos de avatar renderizados en GPU (SyncNet por ventanas); en este borrador no hay boca que medir."].join("\n") + "\n");
   }
 
   // 6) summary for the user
