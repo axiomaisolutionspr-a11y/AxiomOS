@@ -32,3 +32,16 @@ test("adviceToSpeech reads the summary and top recommendations", () => {
   assert.equal(text, "Tienes 3 clientes esperando. Te recomiendo: Contesta a Javier. Y también, Llama a Loraine.");
   assert.equal(adviceToSpeech(null), "");
 });
+
+test("Karina (es-PR) de Edge gana sobre las demás voces en español", async () => {
+  const { pickVoice } = await import("../app/lib/axira-voice.mjs");
+  const voices = [
+    { name: "Google español de Estados Unidos", lang: "es-US" },
+    { name: "Microsoft Paloma Online (Natural) - Spanish (United States)", lang: "es-US" },
+    { name: "Microsoft Karina Online (Natural) - Spanish (Puerto Rico)", lang: "es-PR" },
+    { name: "Microsoft Jenny Online (Natural) - English (United States)", lang: "en-US" },
+  ];
+  assert.match(pickVoice(voices, "es").name, /Karina/);
+  assert.match(pickVoice(voices, "en").name, /Jenny/);
+  assert.match(pickVoice(voices.filter((v) => !/Karina/.test(v.name)), "es").name, /Paloma/);
+});

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js";
 import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
+import { pickVoice as pickSharedVoice } from "../lib/axira-voice.mjs";
 import "./axira-voice.css";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
@@ -92,16 +93,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const patch = (id: number, p: Partial<Entry>) => setLog((l) => l.map((e) => e.id === id ? { ...e, ...p } : e));
 
   // ---------- Hablar ----------
-  const pickVoice = () => {
-    const voices = window.speechSynthesis?.getVoices() ?? [];
-    const want = lang === "en" ? ["en-US", "en"] : ["es-PR", "es-US", "es-MX", "es-419", "es"];
-    for (const w of want) {
-      const list = voices.filter((v) => v.lang.toLowerCase().startsWith(w.toLowerCase()));
-      const female = list.find((v) => /paulina|m[oó]nica|helena|sabina|lupe|penelope|female|mujer|google español de estados unidos|samantha/i.test(v.name));
-      if (female || list[0]) return female ?? list[0];
-    }
-    return null;
-  };
+  const pickVoice = () => pickSharedVoice(window.speechSynthesis?.getVoices() ?? [], lang) as SpeechSynthesisVoice | null;
   const speak = (text: string, after?: () => void) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const say = speakable(text, lang);
