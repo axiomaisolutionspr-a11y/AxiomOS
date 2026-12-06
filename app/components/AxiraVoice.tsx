@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js";
 import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
 import { pickVoice as pickSharedVoice } from "../lib/axira-voice.mjs";
-import { shouldBargeIn, userPart } from "../lib/axira-bargein.mjs";
+import { shouldBargeIn, userPart, workingPhrase } from "../lib/axira-bargein.mjs";
 import "./axira-voice.css";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
@@ -26,7 +26,8 @@ const T = {
     cancelled: "Está bien, no hice nada.", dropped: "Dejé lo anterior sin hacer.", nothing: "Eso no lo puedo hacer desde aquí.",
     unknownTail: (a: string, b: string) => `Puedes decirme, por ejemplo: ${a}. O: ${b}.`, more: (n: number) => `y ${n} más; los tienes en pantalla.`,
     noMic: "Este navegador no deja dictar. Puedes escribirme abajo.", miss: "No te oí. Toca el micrófono cuando quieras hablar.",
-    phase: { idle: "Toca el micrófono para hablar", listening: "Te escucho…", thinking: "Pensando…", speaking: "Axira está hablando · toca para interrumpir", confirming: "¿Lo hago? Di «sí» o «no»", working: "Haciéndolo…" },
+    phase: { idle: "Toca el micrófono para hablar", listening: "Te escucho…", thinking: "Trabajando en lo que pediste · te sigo escuchando", speaking: "Axira está hablando · háblame o toca para interrumpir", confirming: "¿Lo hago? Di «sí» o «no»", working: "Haciéndolo · te sigo escuchando" },
+    adjust: "Entendido, lo ajusto.", dropWork: "Está bien, lo dejé.", queued: "Te oí. Termino esto y sigo con lo tuyo.", doing: "Lo estoy haciendo ahora.", stop: "Detener",
     idleAsk: "No tengo nada pendiente. ¿Qué necesitas?",
     approve: "Aprobar", cancel: "Cancelar", you: "Tú", sayYes: "Di «sí» para hacerlo o «no» para dejarlo.",
     renewTitle: "Terminó tu prueba gratis", renewText: (p: string) => `Para seguir hablándole al CRM, renueva «Hablar con Axira» por ${p} al mes (más IVU). Pagas en la página segura de Stripe y puedes cancelar cuando quieras.`,
@@ -43,7 +44,8 @@ const T = {
     cancelled: "Okay, I didn't do anything.", dropped: "I left the previous request undone.", nothing: "I can't do that from here.",
     unknownTail: (a: string, b: string) => `You can say, for example: ${a}. Or: ${b}.`, more: (n: number) => `and ${n} more on screen.`,
     noMic: "This browser can't take dictation. You can type below.", miss: "I didn't hear you. Tap the mic when you want to talk.",
-    phase: { idle: "Tap the mic to talk", listening: "Listening…", thinking: "Thinking…", speaking: "Axira is speaking · tap to interrupt", confirming: "Should I do it? Say “yes” or “no”", working: "Working on it…" },
+    phase: { idle: "Tap the mic to talk", listening: "Listening…", thinking: "Working on it · still listening", speaking: "Axira is speaking · talk or tap to interrupt", confirming: "Should I do it? Say “yes” or “no”", working: "Doing it · still listening" },
+    adjust: "Got it, adjusting.", dropWork: "Okay, I dropped it.", queued: "Got it. I'll finish this and then do yours.", doing: "Doing it now.", stop: "Stop",
     idleAsk: "Nothing is pending. What do you need?",
     approve: "Approve", cancel: "Cancel", you: "You", sayYes: "Say “yes” to do it or “no” to skip it.",
     renewTitle: "Your free trial ended", renewText: (p: string) => `To keep talking to your CRM, renew “Talk to Axira” for ${p} a month (plus tax). You pay on Stripe's secure page and can cancel anytime.`,
@@ -84,6 +86,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const pendingRef = useRef<number | null>(null);     // id de la entrada con un plan esperando "sí"
   const logRef = useRef<Entry[]>([]);
   const missesRef = useRef(0);
+  const turnRef = useRef(0);                           // cada pedido tiene su turno: si llega otro, la respuesta vieja se descarta
   const heardRef = useRef(false);
   const fnRef = useRef({ interpret, execute });
   const listEnd = useRef<HTMLDivElement | null>(null);
@@ -124,9 +127,27 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     setPhase("speaking");
     next();
     // Escucha mientras habla: si la persona habla encima, Axira se calla y la atiende (como la recepcionista).
-    if (bargeOn) startDuplex(say, () => { doneOnce = true; clearTimeout(guard); synth.cancel(); });
+    if (bargeOn) startDuplex({
+      saying: () => say,
+      onBarge: () => { doneOnce = true; clearTimeout(guard); synth.cancel(); setPhase("listening"); },
+      onSaid: (t) => { missesRef.current = 0; setHint(""); handle(t); },
+      onEmpty: listen,
+      alive: () => !doneOnce && openRef.current,
+    });
   };
-  const hush = () => { stopDuplex(); window.speechSynthesis?.cancel(); setPhase(pendingRef.current ? "confirming" : "idle"); };
+  // Frase corta mientras trabaja («Estoy trabajando en lo que pediste»): no cambia el estado ni espera respuesta.
+  const sayBrief = (text: string) => {
+    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+    if (!synth || !text) return;
+    const u = new SpeechSynthesisUtterance(text); const v = pickVoice();
+    if (v) u.voice = v;
+    u.lang = v?.lang ?? (lang === "en" ? "en-US" : "es-US"); u.rate = 1.06; u.pitch = 1.05;
+    synth.speak(u);
+  };
+  const hush = () => {
+    if (phase === "thinking") turnRef.current += 1; // deja de esperar esa respuesta
+    stopDuplex(); window.speechSynthesis?.cancel(); setHint(""); setPhase(pendingRef.current ? "confirming" : "idle");
+  };
 
   // ---------- Escuchar mientras habla ----------
   const [bargeOn, setBargeOn] = useState(true);
@@ -134,24 +155,35 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const toggleBarge = () => setBargeOn((v) => { try { localStorage.setItem("axira-interrumpir", v ? "0" : "1"); } catch { /* */ } return !v; });
   const duplexRef = useRef<Rec | null>(null);
   const stopDuplex = () => { const d = duplexRef.current; duplexRef.current = null; try { d?.abort(); } catch { /* */ } };
-  const startDuplex = (saying: string, silence: () => void) => {
+  type Duplex = { saying: () => string; onBarge: () => void; onSaid: (t: string) => void; onEmpty?: () => void; alive: () => boolean };
+  // Micrófono abierto mientras Axira habla, piensa o ejecuta. Si el teléfono lo cierra solo, se vuelve a abrir.
+  const startDuplex = (o: Duplex, restarts = 0) => {
     const W = window as unknown as Record<string, unknown>;
     const Ctor = (W.SpeechRecognition ?? W.webkitSpeechRecognition) as (new () => Rec) | undefined;
-    if (!Ctor) return;
+    if (!Ctor || !o.alive()) return;
     stopDuplex();
     const rec = new Ctor();
     rec.lang = langs[Math.min(langIdx.current, langs.length - 1)]; rec.interimResults = true; rec.maxAlternatives = 1;
     (rec as unknown as { continuous: boolean }).continuous = true;
-    let barged = false, text = "", quiet: ReturnType<typeof setTimeout> | undefined;
-    const done = () => { if (duplexRef.current !== rec) return; stopDuplex(); const said = userPart(text, saying).trim(); if (said) { missesRef.current = 0; setHint(""); handle(said); } else listen(); };
+    let barged = false, dead = false, text = "", quiet: ReturnType<typeof setTimeout> | undefined;
+    const done = () => {
+      if (duplexRef.current !== rec) return; stopDuplex();
+      const said = userPart(text, o.saying()).trim();
+      if (said) o.onSaid(said); else o.onEmpty?.();
+    };
     rec.onresult = (e) => {
       const list = e.results as unknown as ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
       text = ""; for (let i = 0; i < list.length; i++) text += ` ${list[i]?.[0]?.transcript ?? ""}`;
-      if (!barged && shouldBargeIn(text, saying)) { barged = true; silence(); setPhase("listening"); }
-      if (barged) { setHint(`«${userPart(text, saying).slice(-80)}»`); clearTimeout(quiet); quiet = setTimeout(done, 1300); } // al callarse la persona, contesta
+      if (!barged && shouldBargeIn(text, o.saying())) { barged = true; o.onBarge(); }
+      if (barged) { setHint(`«${userPart(text, o.saying()).slice(-80)}»`); clearTimeout(quiet); quiet = setTimeout(done, 1300); } // al callarse la persona, contesta
     };
-    rec.onerror = () => { /* si el teléfono no deja escuchar y hablar a la vez, queda el toque para interrumpir */ };
-    rec.onend = () => { if (barged && duplexRef.current === rec) { clearTimeout(quiet); done(); } };
+    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") dead = true; /* si el teléfono no deja escuchar y hablar a la vez, queda el toque */ };
+    rec.onend = () => {
+      if (duplexRef.current !== rec) return;
+      if (barged) { clearTimeout(quiet); done(); return; }
+      duplexRef.current = null;
+      if (!dead && restarts < 25 && o.alive()) setTimeout(() => { if (!duplexRef.current) startDuplex(o, restarts + 1); }, 150);
+    };
     duplexRef.current = rec;
     try { rec.start(); } catch { duplexRef.current = null; }
   };
@@ -208,11 +240,41 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     return "";
   };
   const respond = async (text: string) => {
+    turnRef.current += 1; const myTurn = turnRef.current;
+    const current = () => turnRef.current === myTurn && openRef.current;
     setPhase("thinking");
+    // No se queda callada: avisa que oyó y que está trabajando, y vuelve a avisar si tarda.
+    const fillers: string[] = []; let step = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => { if (!current()) return; const p = workingPhrase(text, step, lang); step += 1; if (!p) return; fillers.push(p); setHint(p); sayBrief(p); timer = setTimeout(tick, 7000); };
+    timer = setTimeout(tick, 700);
+    // Y sigue escuchando: si la persona corrige o añade algo, se usa eso en vez de esperar la respuesta vieja.
+    if (bargeOn) startDuplex({
+      saying: () => fillers.join(" "),
+      onBarge: () => { window.speechSynthesis?.cancel(); setPhase("listening"); },
+      onSaid: (t) => {
+        if (!current()) return;
+        // Solo un «no» / «para» corto cancela; «no, mejor los de mañana» es una corrección.
+        const short = t.split(/\s+/).length <= 3;
+        const r = short ? parseReply(t) : null;
+        const stopWord = /^(para|parar|detente|stop|olvidalo|olvídalo|cancela)/i.test(t.trim());
+        if (r === "yes") { setPhase("thinking"); return; } // «sí, sí» mientras trabaja: sigue con lo mismo
+        clearTimeout(timer); turnRef.current += 1;
+        if (r === "end" && !stopWord) { handle(t); return; }
+        push({ who: "you", text: t });
+        if (r === "no" || (short && stopWord)) { push({ who: "axira", text: c.dropWork }); talkThenListen(c.dropWork); return; }
+        sayBrief(c.adjust);
+        respond(`${text}. ${lang === "en" ? "Correction" : "Corrección"}: ${t}`);
+      },
+      onEmpty: () => { if (current()) setPhase("thinking"); },
+      alive: current,
+    });
     let review: VoiceReview;
     try { review = await fnRef.current.interpret(text); }
     catch { review = { results: [{ kind: "unknown", title: lang === "en" ? "I couldn't think that through right now." : "No pude pensarlo ahora. Intenta otra vez.", lines: [] }], picked: [[]], extra: [[]] }; }
-    if (!openRef.current) return;
+    clearTimeout(timer);
+    if (!current()) return; // la persona pidió otra cosa mientras tanto, o cerró
+    stopDuplex(); setHint("");
     const spoken: string[] = [];
     let planEntry: number | null = null;
     review.results.forEach((r, i) => {
@@ -233,13 +295,25 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     if (!entry?.review || entry.status !== "open") return;
     pendingRef.current = null; setPendingId(null);
     patch(entryId, { status: "working" }); setPhase("working");
+    turnRef.current += 1;
+    sayBrief(c.doing);
+    // Lo que ya se aprobó no se puede parar a mitad; lo que diga la persona se atiende al terminar.
+    let busy = true, queued = "";
+    if (bargeOn) startDuplex({
+      saying: () => `${c.doing} ${c.queued}`,
+      onBarge: () => window.speechSynthesis?.cancel(),
+      onSaid: (t) => { queued = queued ? `${queued}. ${t}` : t; setHint(`«${t.slice(-80)}»`); sayBrief(c.queued); },
+      alive: () => busy && openRef.current,
+    });
     let outcome: VoiceOutcome;
     try { outcome = await fnRef.current.execute(entry.review); }
     catch { outcome = [{ ok: false, message: lang === "en" ? "I couldn't confirm it was saved." : "No pude confirmar si se guardó. Revisa antes de repetirlo." }]; }
+    busy = false; stopDuplex(); setHint("");
     patch(entryId, { status: "done", outcome });
     const bad = outcome.filter((o) => !o.ok);
     const msg = !bad.length ? c.done : bad.length === outcome.length ? `${c.none} ${bad.map((b) => b.message).join(". ")}` : `${c.partial} ${bad.map((b) => b.message).join(". ")}`;
     push({ who: "axira", text: msg });
+    if (queued && openRef.current) { const next = queued; speak(msg, () => handle(next)); return; }
     talkThenListen(msg);
   };
   const cancelPlan = (entryId: number, say = true) => {
@@ -249,7 +323,9 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
 
   const handle = (said: string) => {
     push({ who: "you", text: said });
-    const reply = parseReply(said);
+    const long = said.trim().split(/\s+/).length > 3;   // «cancela la cita de Pedro» es una orden, no un «no»
+    const parsed = parseReply(said);
+    const reply = !long ? parsed : /^(s[ií]|yes)[\s,.!]+(hazlo|dale|por favor|claro|adelante|do it|go ahead)/i.test(said.trim()) ? "yes" : null;
     if (reply === "end") { if (pendingRef.current) cancelPlan(pendingRef.current, false); push({ who: "axira", text: c.bye }); speak(c.bye, () => close()); return; }
     const pending = pendingRef.current;
     if (pending) {
@@ -279,7 +355,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     talkThenListen(c.hello);
     if (acc?.state === "new" && onFirstUse) { const next = await onFirstUse(); if (next) setAcc(next); }
   };
-  const close = () => { openRef.current = false; stopDuplex(); recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
+  const close = () => { openRef.current = false; turnRef.current += 1; stopDuplex(); recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
   const micTap = () => {
     if (!openRef.current) { start(); return; }
     if (phase === "listening" || phase === "confirming") { recRef.current?.stop(); return; }
@@ -330,7 +406,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       <header className="axv-head">
         <span className={`axv-orb ${phase}`} aria-hidden="true"><i /><i /><i /></span>
         <div><strong>{c.title}{chip && !locked && <small className="axv-chip">{chip}</small>}</strong><span aria-live="polite">{locked ? c.renewTitle : c.phase[phase]}</span></div>
-        {phase === "speaking" && <button type="button" onClick={hush}>{c.hush}</button>}
+        {(phase === "speaking" || phase === "thinking") && <button type="button" onClick={hush}>{phase === "thinking" ? c.stop : c.hush}</button>}
         {!pipWin && <button type="button" onClick={minimize} title={c.mini} aria-label={c.mini}>—</button>}
         {!pipWin && pipOk && <button type="button" onClick={popOut} title={c.pip} aria-label={c.pip}>⧉</button>}
         <button type="button" onClick={close} title={c.close} aria-label={c.close}>✕</button>
