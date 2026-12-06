@@ -11,8 +11,8 @@ import { runCommandSteps, type CommandStep } from "./command-actions";
 import { sendCrmWhatsApp } from "./whatsapp-reply";
 import AxiraVoice, { type VoiceAccess, type VoiceOutcome, type VoiceReview } from "../../components/AxiraVoice";
 import { startVoiceCheckout, startVoiceTrial } from "./voice-access";
-import { askAxiraCommand, type CommandSnapshot } from "./command-ai";
-import { isOpenEnded } from "../../lib/axira-command-ai.mjs";
+import { askAxiraCommand, type ChatTurn, type CommandSnapshot } from "./command-ai";
+import { isSimpleCommand } from "../../lib/axira-command-ai.mjs";
 import AxiraAlerts from "./AxiraAlerts";
 import "./command-bar.css";
 
@@ -180,23 +180,37 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     return out;
   };
   // Lo que las reglas entienden se resuelve aquí mismo (gratis). Lo demás, y las preguntas de criterio, van a la IA.
+  const byId = new Map(contacts.map((k) => [k.id, k]));
+  // Historial de la conversación con Axira (barra y voz comparten el mismo): así entiende «ese», «no, los otros», las correcciones…
+  const chat = useRef<ChatTurn[]>([]);
+  const remember = (role: ChatTurn["role"], text: string) => { if (text) chat.current = [...chat.current, { role, text: text.slice(0, 1500) }].slice(-16); };
   const snapshot = (): CommandSnapshot => {
     const c = context(); const p = localParts(new Date());
     return { today: localDateString(new Date()), todayDow: p.dow, nowMinutes: p.min,
-      prospects: c.prospects.map((x) => ({ id: x.id, name: x.name, stage: x.stage, owner: x.owner ?? null })),
+      prospects: c.prospects.map((x) => { const k = byId.get(x.id); return { id: x.id, name: x.name, stage: x.stage, owner: x.owner ?? null, notes: k?.notes ?? "", request: k?.request ?? "" }; }),
       appointments: upcoming.map((a) => ({ id: a.id, prospectId: a.prospectId, dayOffset: a.dayOffset, time: a.time, kind: a.kind, confirmed: a.confirmed })),
       followups: (c.followups ?? []).map((f) => ({ prospectId: f.prospectId, dueInHours: f.dueInHours, task: f.task })),
-      threads: (c.threads ?? []).map((t) => ({ prospectId: t.prospectId, lastFrom: t.lastFrom, lastText: t.lastText, unread: t.unread, hoursSinceClient: t.hoursSinceClient ?? null })) };
+      threads: (c.threads ?? []).map((t) => ({ prospectId: t.prospectId, lastFrom: t.lastFrom, lastText: t.lastText, unread: t.unread, hoursSinceClient: t.hoursSinceClient ?? null,
+        // La conversación real (lo último 8, del más viejo al más nuevo): con esto la IA distingue un curioso de un comprador.
+        recent: (byId.get(t.prospectId)?.messages ?? []).slice(0, 8).reverse().map((m) => ({ from: m.incoming ? "cliente" as const : "nosotros" as const, text: m.text, hoursAgo: Math.round((Date.now() - new Date(m.at).getTime()) / 3600_000) })) })) };
   };
   const interpret = async (text: string) => {
     const local = interpretCommand(text, context());
     const understood = local.some((r) => r.kind !== "unknown");
-    if (understood && !isOpenEnded(text)) return review(local);
-    const ai = await askAxiraCommand(text, snapshot()).catch(() => ({ ok: false as const, error: "No se pudo conectar con la IA." }));
-    if (ai.ok) return review(ai.results as CmdResult[]);
-    if (understood) return review(local);
-    return review([{ kind: "unknown", title: ai.error, lines: local[0]?.kind === "unknown" ? local[0].lines : [] }]);
+    // Solo las órdenes simples y exactas («pasa a Luis a Interesado») se resuelven sin IA. Todo lo demás, a la IA con el historial.
+    if (understood && isSimpleCommand(text)) { remember("user", text); remember("axira", local.map((r) => r.title).join(". ")); return review(local); }
+    const past = chat.current;
+    const ai = await askAxiraCommand(text, snapshot(), past).catch(() => ({ ok: false as const, error: "No se pudo conectar con la IA." }));
+    remember("user", text);
+    if (ai.ok) {
+      const res = ai.results as CmdResult[];
+      remember("axira", res.map((r) => r.kind === "plan" ? `Propuse: ${r.steps.map((x) => x.label).join("; ")}` : [r.title, ...r.lines].join("\n")).join("\n"));
+      return review(res);
+    }
+    if (understood) { remember("axira", local.map((r) => r.title).join(". ")); return review(local); }
+    return review([{ kind: "unknown", title: ai.error, lines: [] }]);
   };
+
 
   const apply = async (turn: Turn) => {
     setTurns((ts) => ts.map((x) => x.id === turn.id ? { ...x, status: "working" } : x));

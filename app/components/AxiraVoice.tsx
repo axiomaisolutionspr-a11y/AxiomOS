@@ -25,7 +25,7 @@ const T = {
     cancelled: "Está bien, no hice nada.", dropped: "Dejé lo anterior sin hacer.", nothing: "Eso no lo puedo hacer desde aquí.",
     unknownTail: (a: string, b: string) => `Puedes decirme, por ejemplo: ${a}. O: ${b}.`, more: (n: number) => `y ${n} más; los tienes en pantalla.`,
     noMic: "Este navegador no deja dictar. Puedes escribirme abajo.", miss: "No te oí. Toca el micrófono cuando quieras hablar.",
-    phase: { idle: "Toca el micrófono para hablar", listening: "Te escucho…", thinking: "Pensando…", speaking: "Axira está hablando", confirming: "¿Lo hago? Di «sí» o «no»", working: "Haciéndolo…" },
+    phase: { idle: "Toca el micrófono para hablar", listening: "Te escucho…", thinking: "Pensando…", speaking: "Axira está hablando · toca para interrumpir", confirming: "¿Lo hago? Di «sí» o «no»", working: "Haciéndolo…" },
     idleAsk: "No tengo nada pendiente. ¿Qué necesitas?",
     approve: "Aprobar", cancel: "Cancelar", you: "Tú", sayYes: "Di «sí» para hacerlo o «no» para dejarlo.",
     renewTitle: "Terminó tu prueba gratis", renewText: (p: string) => `Para seguir hablándole al CRM, renueva «Hablar con Axira» por ${p} al mes (más IVU). Pagas en la página segura de Stripe y puedes cancelar cuando quieras.`,
@@ -41,7 +41,7 @@ const T = {
     cancelled: "Okay, I didn't do anything.", dropped: "I left the previous request undone.", nothing: "I can't do that from here.",
     unknownTail: (a: string, b: string) => `You can say, for example: ${a}. Or: ${b}.`, more: (n: number) => `and ${n} more on screen.`,
     noMic: "This browser can't take dictation. You can type below.", miss: "I didn't hear you. Tap the mic when you want to talk.",
-    phase: { idle: "Tap the mic to talk", listening: "Listening…", thinking: "Thinking…", speaking: "Axira is speaking", confirming: "Should I do it? Say “yes” or “no”", working: "Working on it…" },
+    phase: { idle: "Tap the mic to talk", listening: "Listening…", thinking: "Thinking…", speaking: "Axira is speaking · tap to interrupt", confirming: "Should I do it? Say “yes” or “no”", working: "Working on it…" },
     idleAsk: "Nothing is pending. What do you need?",
     approve: "Approve", cancel: "Cancel", you: "You", sayYes: "Say “yes” to do it or “no” to skip it.",
     renewTitle: "Your free trial ended", renewText: (p: string) => `To keep talking to your CRM, renew “Talk to Axira” for ${p} a month (plus tax). You pay on Stripe's secure page and can cancel anytime.`,
@@ -94,41 +94,76 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
 
   // ---------- Hablar ----------
   const pickVoice = () => pickSharedVoice(window.speechSynthesis?.getVoices() ?? [], lang) as SpeechSynthesisVoice | null;
+  // En teléfonos el navegador a veces no avisa que terminó de hablar (iOS) o corta frases largas (Chrome):
+  // se habla por oraciones y un reloj de respaldo da por terminado el turno para no quedar «sorda».
+  const lastSaid = useRef("");
   const speak = (text: string, after?: () => void) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const say = speakable(text, lang);
     if (!synth || !say) { after?.(); return; }
     synth.cancel();
-    const u = new SpeechSynthesisUtterance(say);
-    const v = pickVoice(); if (v) u.voice = v;
-    u.lang = v?.lang ?? (lang === "en" ? "en-US" : "es-US"); u.rate = 1.04; u.pitch = 1.05;
-    let doneOnce = false;
-    const finish = () => { if (doneOnce) return; doneOnce = true; if (openRef.current) after?.(); };
-    u.onend = finish; u.onerror = finish;
+    lastSaid.current = say;
+    const parts = say.match(/[^.!?¿¡]+[.!?]*|[¿¡][^?!]+[?!]/g)?.map((x) => x.trim()).filter(Boolean) ?? [say];
+    const v = pickVoice();
+    let doneOnce = false, idx = 0;
+    const finish = () => { if (doneOnce) return; doneOnce = true; clearTimeout(guard); if (openRef.current) setTimeout(() => { if (openRef.current) after?.(); }, 350); };
+    let guard = setTimeout(finish, 4000 + say.length * 90);
+    const next = () => {
+      if (doneOnce) return;
+      if (idx >= parts.length) { finish(); return; }
+      const u = new SpeechSynthesisUtterance(parts[idx++]);
+      if (v) u.voice = v;
+      u.lang = v?.lang ?? (lang === "en" ? "en-US" : "es-US"); u.rate = 1.04; u.pitch = 1.05;
+      u.onend = next; u.onerror = (e) => { if ((e as SpeechSynthesisErrorEvent).error === "interrupted" || (e as SpeechSynthesisErrorEvent).error === "canceled") { doneOnce = true; clearTimeout(guard); return; } next(); };
+      clearTimeout(guard); guard = setTimeout(finish, 4000 + (parts.slice(idx - 1).join(" ").length) * 90);
+      synth.speak(u);
+    };
     setPhase("speaking");
-    synth.speak(u);
+    next();
   };
   const hush = () => { window.speechSynthesis?.cancel(); setPhase(pendingRef.current ? "confirming" : "idle"); };
 
   // ---------- Escuchar ----------
+  // Idiomas de dictado: si el teléfono no tiene es-PR, prueba es-US y luego es-ES.
+  const langs = lang === "en" ? ["en-US"] : ["es-PR", "es-US", "es-ES", "es-MX"];
+  const langIdx = useRef(0);
+  const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ñ ]/g, "").trim();
+  // ¿Lo que «oyó» es su propia voz saliendo por la bocina? (el teléfono a veces la capta)
+  const isEcho = (heard: string) => { const h = norm(heard), last = norm(lastSaid.current); return h.length > 6 && last.includes(h); };
   const listen = () => {
     if (!openRef.current) return;
+    if (window.speechSynthesis?.speaking) { setTimeout(listen, 250); return; } // nunca escucha mientras habla: así no se oye a sí misma
     const W = window as unknown as Record<string, unknown>;
     const Ctor = (W.SpeechRecognition ?? W.webkitSpeechRecognition) as (new () => Rec) | undefined;
     if (!Ctor) { setHint(c.noMic); setPhase(pendingRef.current ? "confirming" : "idle"); return; }
     recRef.current?.abort();
     const rec = new Ctor();
-    rec.lang = lang === "en" ? "en-US" : "es-PR"; rec.interimResults = false; rec.maxAlternatives = 1; rec.continuous = false;
+    rec.lang = langs[Math.min(langIdx.current, langs.length - 1)]; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
     heardRef.current = false;
-    rec.onresult = (e) => { const said = e.results[0]?.[0]?.transcript?.trim() ?? ""; if (said) { heardRef.current = true; missesRef.current = 0; handle(said); } };
-    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { setHint(c.noMic); heardRef.current = true; setPhase("idle"); } };
+    let finalText = "", interim = "";
+    rec.onresult = (e) => {
+      const list = e.results as unknown as ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
+      finalText = ""; interim = "";
+      for (let i = 0; i < list.length; i++) { const t = list[i]?.[0]?.transcript ?? ""; if (list[i].isFinal) finalText += t; else interim += t; }
+      if (finalText.trim() || interim.trim()) setHint(`«${(finalText + interim).trim().slice(-80)}»`);
+    };
+    rec.onerror = (e) => {
+      const err = e.error ?? "";
+      if (err === "not-allowed" || err === "service-not-allowed") { setHint(c.noMic); heardRef.current = true; setPhase("idle"); }
+      else if (err === "language-not-supported" && langIdx.current < langs.length - 1) { langIdx.current += 1; heardRef.current = true; setTimeout(listen, 50); }
+      else if (err === "audio-capture") { setHint(lang === "en" ? "Another app is using the microphone." : "Otra aplicación está usando el micrófono. Ciérrala y toca el micrófono."); heardRef.current = true; setPhase("idle"); }
+      else if (err === "network") { setHint(lang === "en" ? "Dictation needs internet. Try again or type." : "El dictado necesita internet. Intenta otra vez o escríbelo."); heardRef.current = true; setPhase("idle"); }
+    };
     rec.onend = () => {
-      if (heardRef.current || !openRef.current) return;
+      if (!openRef.current || heardRef.current) return;
+      // En Android el dictado a veces termina sin marcar el resultado como final: se usa lo último que oyó.
+      const said = (finalText || interim).trim();
+      if (said && !isEcho(said)) { heardRef.current = true; missesRef.current = 0; setHint(""); handle(said); return; }
       missesRef.current += 1;
-      if (missesRef.current < 2) listen(); else { setHint(c.miss); setPhase(pendingRef.current ? "confirming" : "idle"); }
+      if (missesRef.current < 3) listen(); else { setHint(c.miss); setPhase(pendingRef.current ? "confirming" : "idle"); }
     };
     recRef.current = rec; setHint(""); setPhase(pendingRef.current ? "confirming" : "listening");
-    try { rec.start(); } catch { setPhase("idle"); }
+    try { rec.start(); } catch { setTimeout(() => { try { rec.start(); } catch { setPhase("idle"); } }, 300); }
   };
   const talkThenListen = (text: string) => speak(text, listen);
 
@@ -205,16 +240,18 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     openRef.current = true; setOpen(true); missesRef.current = 0;
     setView((v) => (v === "mini" ? "mini" : "panel"));
     if (locked) { speak(c.renewSay); return; }
-    if (acc?.state === "new" && onFirstUse) { const next = await onFirstUse(); if (next) setAcc(next); }
+    // Hablar ANTES de cualquier espera: los teléfonos solo dejan sonar la voz si empieza con el toque de la persona.
     window.speechSynthesis?.getVoices(); // algunos navegadores cargan las voces tarde
     if (!logRef.current.length) push({ who: "axira", text: c.hello });
     talkThenListen(c.hello);
+    if (acc?.state === "new" && onFirstUse) { const next = await onFirstUse(); if (next) setAcc(next); }
   };
   const close = () => { openRef.current = false; recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
   const micTap = () => {
     if (!openRef.current) { start(); return; }
     if (phase === "listening" || phase === "confirming") { recRef.current?.stop(); return; }
-    window.speechSynthesis?.cancel(); missesRef.current = 0; listen();
+    // Tocar mientras habla = interrumpirla y escuchar enseguida.
+    window.speechSynthesis?.cancel(); missesRef.current = 0; setTimeout(listen, 150);
   };
   // Vista pequeña que se queda en pantalla: se recuerda en este equipo y se abre con /prospectos/simple?axira=voz.
   const remember = (v: string) => { try { if (v) localStorage.setItem("axira-voz-vista", v); else localStorage.removeItem("axira-voz-vista"); } catch { /* sin almacenamiento */ } };

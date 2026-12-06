@@ -22,7 +22,7 @@ test("las preguntas de criterio van a la IA", () => {
 test("el contexto pone primero lo urgente y marca los mensajes sin contestar", () => {
   const ctx = buildCommandContext({ ...snap, memory: [{ text: "Llamar al contable el viernes" }] });
   const people = ctx.slice(ctx.indexOf("CONTACTOS"));
-  assert.ok(people.indexOf("\nc2 |") < people.indexOf("\nc1 |"));
+  assert.ok(people.indexOf("[c2]") < people.indexOf("[c1]"));
   assert.match(ctx, /SIN CONTESTAR/);
   assert.match(ctx, /Llamar al contable/);
 });
