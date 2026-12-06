@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js";
 import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
 import { pickVoice as pickSharedVoice } from "../lib/axira-voice.mjs";
+import { shouldBargeIn, userPart } from "../lib/axira-bargein.mjs";
 import "./axira-voice.css";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
@@ -20,7 +21,7 @@ type Entry = { id: number; who: "you" | "axira"; text: string; review?: VoiceRev
 const T = {
   es: {
     open: "Hablar con Axira", title: "Axira", close: "Cerrar", hush: "Callar", type: "O escríbelo aquí…", send: "Enviar",
-    hello: "Hola, soy Axira. ¿Qué necesitas?", bye: "Aquí estoy cuando me necesites.", plan: "Esto es lo que voy a hacer:", ask: "¿Lo hago?",
+    hello: "Hola, soy Axira. ¿En qué te puedo ayudar?", bye: "Aquí estoy cuando me necesites.", plan: "Esto es lo que voy a hacer:", ask: "¿Lo hago?",
     client: "Ojo: esto le llega al cliente.", done: "Listo, ya está hecho.", partial: "Hice una parte. Esto no se pudo:", none: "No se pudo:",
     cancelled: "Está bien, no hice nada.", dropped: "Dejé lo anterior sin hacer.", nothing: "Eso no lo puedo hacer desde aquí.",
     unknownTail: (a: string, b: string) => `Puedes decirme, por ejemplo: ${a}. O: ${b}.`, more: (n: number) => `y ${n} más; los tienes en pantalla.`,
@@ -33,6 +34,7 @@ const T = {
     renewSay: "Tu prueba gratis terminó. Toca Renovar para seguir usándome.",
     mini: "Minimizar", expand: "Abrir completo", pip: "Ventana aparte", pipOn: "Axira está en una ventana aparte", pipBack: "Traerla aquí",
     tapTalk: "Toca para hablar", yes: "Sí", no: "No",
+    soloTitle: "¿En qué te ayudo?", soloSub: "Toca y háblame. Puedes interrumpirme cuando quieras.", openCrm: "Abrir el CRM", barge: "Escucharte mientras hablo",
   },
   en: {
     open: "Talk to Axira", title: "Axira", close: "Close", hush: "Stop", type: "Or type it here…", send: "Send",
@@ -49,15 +51,16 @@ const T = {
     renewSay: "Your free trial ended. Tap Renew to keep using me.",
     mini: "Minimize", expand: "Open full", pip: "Pop out", pipOn: "Axira is in a separate window", pipBack: "Bring it back",
     tapTalk: "Tap to talk", yes: "Yes", no: "No",
+    soloTitle: "How can I help?", soloSub: "Tap and talk. You can interrupt me anytime.", openCrm: "Open the CRM", barge: "Listen while I talk",
   },
 };
 
 type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
-export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false }: {
+export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false }: {
   lang?: "es" | "en"; interpret: (text: string) => VoiceReview | Promise<VoiceReview>; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
-  examples: string[]; note?: string; floating?: boolean;
+  examples: string[]; note?: string; floating?: boolean; solo?: boolean;
   access?: VoiceAccess; onFirstUse?: () => Promise<VoiceAccess | null>; onRenew?: () => Promise<{ url?: string; error?: string }>; demoAccess?: boolean;
 }) {
   const c = T[lang];
@@ -106,7 +109,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     const parts = say.match(/[^.!?¿¡]+[.!?]*|[¿¡][^?!]+[?!]/g)?.map((x) => x.trim()).filter(Boolean) ?? [say];
     const v = pickVoice();
     let doneOnce = false, idx = 0;
-    const finish = () => { if (doneOnce) return; doneOnce = true; clearTimeout(guard); if (openRef.current) setTimeout(() => { if (openRef.current) after?.(); }, 350); };
+    const finish = () => { if (doneOnce) return; doneOnce = true; clearTimeout(guard); stopDuplex(); if (openRef.current) setTimeout(() => { if (openRef.current) after?.(); }, 350); };
     let guard = setTimeout(finish, 4000 + say.length * 90);
     const next = () => {
       if (doneOnce) return;
@@ -120,8 +123,38 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     };
     setPhase("speaking");
     next();
+    // Escucha mientras habla: si la persona habla encima, Axira se calla y la atiende (como la recepcionista).
+    if (bargeOn) startDuplex(say, () => { doneOnce = true; clearTimeout(guard); synth.cancel(); });
   };
-  const hush = () => { window.speechSynthesis?.cancel(); setPhase(pendingRef.current ? "confirming" : "idle"); };
+  const hush = () => { stopDuplex(); window.speechSynthesis?.cancel(); setPhase(pendingRef.current ? "confirming" : "idle"); };
+
+  // ---------- Escuchar mientras habla ----------
+  const [bargeOn, setBargeOn] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem("axira-interrumpir") === "0") setBargeOn(false); } catch { /* */ } }, []);
+  const toggleBarge = () => setBargeOn((v) => { try { localStorage.setItem("axira-interrumpir", v ? "0" : "1"); } catch { /* */ } return !v; });
+  const duplexRef = useRef<Rec | null>(null);
+  const stopDuplex = () => { const d = duplexRef.current; duplexRef.current = null; try { d?.abort(); } catch { /* */ } };
+  const startDuplex = (saying: string, silence: () => void) => {
+    const W = window as unknown as Record<string, unknown>;
+    const Ctor = (W.SpeechRecognition ?? W.webkitSpeechRecognition) as (new () => Rec) | undefined;
+    if (!Ctor) return;
+    stopDuplex();
+    const rec = new Ctor();
+    rec.lang = langs[Math.min(langIdx.current, langs.length - 1)]; rec.interimResults = true; rec.maxAlternatives = 1;
+    (rec as unknown as { continuous: boolean }).continuous = true;
+    let barged = false, text = "", quiet: ReturnType<typeof setTimeout> | undefined;
+    const done = () => { if (duplexRef.current !== rec) return; stopDuplex(); const said = userPart(text, saying).trim(); if (said) { missesRef.current = 0; setHint(""); handle(said); } else listen(); };
+    rec.onresult = (e) => {
+      const list = e.results as unknown as ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
+      text = ""; for (let i = 0; i < list.length; i++) text += ` ${list[i]?.[0]?.transcript ?? ""}`;
+      if (!barged && shouldBargeIn(text, saying)) { barged = true; silence(); setPhase("listening"); }
+      if (barged) { setHint(`«${userPart(text, saying).slice(-80)}»`); clearTimeout(quiet); quiet = setTimeout(done, 1300); } // al callarse la persona, contesta
+    };
+    rec.onerror = () => { /* si el teléfono no deja escuchar y hablar a la vez, queda el toque para interrumpir */ };
+    rec.onend = () => { if (barged && duplexRef.current === rec) { clearTimeout(quiet); done(); } };
+    duplexRef.current = rec;
+    try { rec.start(); } catch { duplexRef.current = null; }
+  };
 
   // ---------- Escuchar ----------
   // Idiomas de dictado: si el teléfono no tiene es-PR, prueba es-US y luego es-ES.
@@ -246,12 +279,12 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     talkThenListen(c.hello);
     if (acc?.state === "new" && onFirstUse) { const next = await onFirstUse(); if (next) setAcc(next); }
   };
-  const close = () => { openRef.current = false; recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
+  const close = () => { openRef.current = false; stopDuplex(); recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
   const micTap = () => {
     if (!openRef.current) { start(); return; }
     if (phase === "listening" || phase === "confirming") { recRef.current?.stop(); return; }
     // Tocar mientras habla = interrumpirla y escuchar enseguida.
-    window.speechSynthesis?.cancel(); missesRef.current = 0; setTimeout(listen, 150);
+    stopDuplex(); window.speechSynthesis?.cancel(); missesRef.current = 0; setTimeout(listen, 150);
   };
   // Vista pequeña que se queda en pantalla: se recuerda en este equipo y se abre con /prospectos/simple?axira=voz.
   const remember = (v: string) => { try { if (v) localStorage.setItem("axira-voz-vista", v); else localStorage.removeItem("axira-voz-vista"); } catch { /* sin almacenamiento */ } };
@@ -293,9 +326,9 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     <button type="button" className="axv-mini-btn" onClick={expand} aria-label={c.expand} title={c.expand}>⤢</button>
     <button type="button" className="axv-mini-btn" onClick={close} aria-label={c.close} title={c.close}>✕</button>
   </div>;
-  const panel = <div className={`axv-panel${pipWin ? " in-pip" : ""}`} role="dialog" aria-label={c.open}>
+  const panel = <div className={`axv-panel${pipWin ? " in-pip" : ""}${solo ? " solo" : ""}`} role="dialog" aria-label={c.open}>
       <header className="axv-head">
-        <span className={`axv-orb ${phase}`} aria-hidden="true" />
+        <span className={`axv-orb ${phase}`} aria-hidden="true"><i /><i /><i /></span>
         <div><strong>{c.title}{chip && !locked && <small className="axv-chip">{chip}</small>}</strong><span aria-live="polite">{locked ? c.renewTitle : c.phase[phase]}</span></div>
         {phase === "speaking" && <button type="button" onClick={hush}>{c.hush}</button>}
         {!pipWin && <button type="button" onClick={minimize} title={c.mini} aria-label={c.mini}>—</button>}
@@ -325,6 +358,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
         <div ref={listEnd} />
       </div>
       {hint && <p className="axv-hint">{hint}</p>}
+      <label className="axv-barge"><input type="checkbox" checked={bargeOn} onChange={toggleBarge} /> {c.barge}</label>
       <form className="axv-input" onSubmit={(e) => { e.preventDefault(); const t = typed.trim(); if (!t) return; setTyped(""); recRef.current?.abort(); window.speechSynthesis?.cancel(); handle(t); }}>
         <button type="button" className={`axv-mic ${phase === "listening" || phase === "confirming" ? "on" : ""}`} onClick={micTap} aria-label="Micrófono">🎤</button>
         <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={c.type} aria-label={c.type} />
@@ -338,7 +372,13 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   if (pipWin) body = <div className="axv-mini axv-pip-note"><span className="axv-orb small" /><strong>{c.pipOn}</strong><button type="button" className="axv-mini-btn" onClick={() => pipWin.close()}>{c.pipBack}</button></div>;
   else if (view === "mini") body = mini;
   else if (view === "panel") body = panel;
-  else body = <button type="button" className={`axv-launch${floating ? " floating" : ""}`} onClick={start} aria-label={c.open}>
-    <span className="axv-orb small" aria-hidden="true" /><span>🎙️ {c.open}{chip && <small className={locked ? "axv-chip lock" : "axv-chip"}>{chip}</small>}</span></button>;
+  else if (solo) body = <section className="axv-solo" aria-label={c.open}>
+    <button type="button" className="axv-bigorb" onClick={start} aria-label={c.open}><span className="axv-orb idle" aria-hidden="true"><i /><i /><i /></span></button>
+    <h1>{c.soloTitle}</h1><p>{c.soloSub}</p>{chip && <small className={locked ? "axv-chip lock" : "axv-chip"}>{chip}</small>}
+    <a className="axv-solo-link" href="/prospectos/simple">{c.openCrm}</a>
+  </section>;
+  else body = <button type="button" className={`axv-bigorb${floating ? " floating" : ""}`} onClick={start} aria-label={c.open} title={c.open}>
+    <span className="axv-orb idle" aria-hidden="true"><i /><i /><i /></span>
+    <span className="axv-bigorb-label">Axira{chip && <small className={locked ? "axv-chip lock" : "axv-chip"}>{chip}</small>}</span></button>;
   return <>{body}{pipWin && createPortal(panel, pipWin.document.body)}</>;
 }

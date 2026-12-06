@@ -34,8 +34,8 @@
     {
       "name": "Hablar con Axira",
       "short_name": "Axira",
-      "description": "Abre el CRM con Axira lista para escucharte.",
-      "url": "/prospectos/simple?axira=voz",
+      "description": "Abre solo a Axira, lista para escucharte.",
+      "url": "/prospectos/simple?axira=solo",
       "icons": [
         {
           "src": "/app-icons/icon-192.png",
