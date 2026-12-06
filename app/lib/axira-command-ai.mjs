@@ -27,9 +27,25 @@ export const LEAD_CLASSES = {
   no_desea_seguimiento: "No desea seguimiento",
   spam: "Spam",
   insuficiente: "Información insuficiente",
+  prueba: "Contacto de prueba",
 };
-/** Con estas clases NO se recomienda seguimiento comercial. */
-export const NO_FOLLOWUP = new Set(["curioso", "error", "no_desea_seguimiento", "spam"]);
+/** Con estas clases NO se recomienda seguimiento comercial (ni salen como atrasados en el CRM). */
+export const NO_FOLLOWUP = new Set(["curioso", "error", "no_desea_seguimiento", "spam", "prueba"]);
+
+/**
+ * Contactos que el dueño marcó para no darles seguimiento (prueba, error, spam…), a partir de
+ * las filas de la memoria (de la más reciente a la más vieja). Devuelve Map id → etiqueta.
+ */
+export function noFollowupMap(memoryRows = []) {
+  const seen = new Set(), out = new Map();
+  for (const m of memoryRows) {
+    const c = String(m?.text ?? m ?? "").match(/^\[clasificacion:([^\]]+)\]\s*([a-z_]+)/);
+    if (!c || seen.has(c[1])) continue;
+    seen.add(c[1]);
+    if (NO_FOLLOWUP.has(c[2])) out.set(c[1], LEAD_CLASSES[c[2]]);
+  }
+  return out;
+}
 const CLASS_KEYS = Object.keys(LEAD_CLASSES);
 
 // Prefijos con los que se guardan en la memoria las correcciones y preferencias del dueño.
@@ -107,6 +123,8 @@ export function commandInstructions({ businessName = "AxiomAI Solutions", ownerN
     "SEGUIMIENTOS (Axira Lead Intelligence): lee la conversación completa de cada contacto y clasifícalo (clasificaciones) con evidencia y confianza. Recomienda seguimiento SOLO si hay una razón comercial clara (pidió precio, cita, cotización, mostró interés, quedó algo pendiente). NO recomiendes seguimiento a curiosos, mensajes por error (\"perdón, número equivocado\", un solo saludo sin respuesta, stickers), spam, quien dijo que no le interesa, ni a contactos en Vendido o Perdido. Si no hay a quién darle seguimiento, dilo claramente en vez de rellenar la lista.",
     "Las clasificaciones que el dueño corrigió (CLASIFICACIÓN DEL DUEÑO) y sus PREFERENCIAS mandan sobre tu criterio: no las cambies sin evidencia nueva, y si hay evidencia nueva explícala.",
     "Si la persona da una instrucción permanente de cómo trabajar, ponla en 'preferencias'. Si corrige la clasificación de un contacto, ponla en 'correcciones'. Si pide recordar algo, ponlo en 'recordar' (con día y hora si los dio).",
+    "MENSAJES Y LLAMADAS NUEVOS: si preguntan si llegó algo (mensajes, llamadas, clientes nuevos), contesta con ACTIVIDAD RECIENTE: di cuántos, de quién, por qué canal y a qué hora. Distingue llamadas de WhatsApp. Nunca digas que no ha llegado nada sin mirar esa sección; si preguntan por llamadas y solo hay mensajes, dilo así.",
+    "WHATSAPP (regla de Meta): solo se le puede escribir a un cliente si te escribió en las últimas 24 horas (WhatsApp ABIERTO). Si está CERRADO, NO propongas send_message: explica que hace falta la plantilla aprobada o una llamada, y ofrece un recordatorio o una nota.",
     "ORGANIZAR EL DÍA: citas de hoy por hora, luego clientes con intención real esperando contestación, luego seguimientos vencidos con razón comercial, luego lo que pidió recordar.",
     "ACCIONES: usa SOLO ids que aparecen en <crm>. Un mensaje al cliente (send_message) debe ser corto, cordial, sin precios ni promesas que no estén en los datos. Máximo 6. Citas solo de lunes a viernes, 9:00 a 17:00, 'time' en 24 h.",
     "'aclaracion' solo si sin ella no puedes cumplir (por ejemplo, hay dos Luis). Si puedes avanzar con una suposición razonable, avanza y dila.",
@@ -160,8 +178,10 @@ export function buildCommandContext(snap, maxProspects = 60) {
     const t = threads.get(p.id), f = fu.get(p.id), owner = classes.get(p.id);
     const head = [`[${p.id}] ${clip(p.name, 50)} · etapa ${p.stage}`, p.owner ? `responsable ${p.owner}` : "", owner ? `CLASIFICACIÓN DEL DUEÑO: ${LEAD_CLASSES[owner]}` : "",
       f ? `seguimiento ${f.dueInHours < 0 ? `vencido hace ${-f.dueInHours} h` : `en ${f.dueInHours} h`} (${clip(f.task, 60)})` : "",
-      t?.unread ? `SIN CONTESTAR (${t.unread})` : ""].filter(Boolean).join(" · ");
+      t?.unread ? `SIN CONTESTAR (${t.unread})` : "",
+      t && "waHoursLeft" in t ? (t.waHoursLeft != null ? `WhatsApp ABIERTO (quedan ${t.waHoursLeft} h para escribirle)` : "WhatsApp CERRADO (solo plantilla o llamada)") : ""].filter(Boolean).join(" · ");
     lines.push(head);
+    if (owner && NO_FOLLOWUP.has(owner)) lines.push("   NO darle seguimiento (lo marcó el dueño).");
     if (p.notes) lines.push(`   notas: ${clip(p.notes, 200)}`);
     if (p.request) lines.push(`   pidió: ${clip(p.request, 160)}`);
     const recent = Array.isArray(t?.recent) && t.recent.length ? t.recent : t?.lastText ? [{ from: t.lastFrom === "client" ? "cliente" : "nosotros", text: t.lastText, hoursAgo: t.hoursSinceClient }] : [];
@@ -169,6 +189,10 @@ export function buildCommandContext(snap, maxProspects = 60) {
     for (const m of recent.slice(-take)) lines.push(`   ${m.from === "cliente" ? "cliente" : "nosotros"}${m.hoursAgo != null ? ` (hace ${m.hoursAgo} h)` : ""}: «${clip(m.text, 220)}»`);
     if (!recent.length) lines.push("   (sin mensajes)");
   }
+  const names = new Map((snap.prospects ?? []).map((p) => [p.id, p.name]));
+  const activity = [...(snap.activity ?? [])].sort((a, b) => (a.hoursAgo ?? 0) - (b.hoursAgo ?? 0)).slice(0, 40);
+  lines.splice(1, 0, "", "ACTIVIDAD RECIENTE (lo que entró en las últimas 48 h, lo más nuevo primero):",
+    ...(activity.length ? activity.map((a) => `- ${a.when ?? `hace ${a.hoursAgo} h`} · ${a.channel} · [${a.prospectId}] ${clip(names.get(a.prospectId) ?? "Contacto", 40)}: «${clip(a.text, 120)}»`) : ["(no entró nada: ni mensajes ni llamadas)"]));
   if ((snap.prospects ?? []).length > people.length) lines.push(`(…y ${(snap.prospects ?? []).length - people.length} contactos menos activos)`);
   if (notes.length) { lines.push("", "LO QUE ME PIDIERON RECORDAR:"); for (const m of notes.slice(0, 30)) lines.push(`- ${clip(m.text, 200)}${m.createdAt ? ` (anotado ${String(m.createdAt).slice(0, 10)})` : ""}`); }
   return lines.join("\n");
@@ -199,7 +223,9 @@ export function toCommandResults(raw, snap) {
   const toMin = (t) => { const m = String(t ?? "").match(/^(\d{1,2}):(\d{2})$/); if (!m) return null; const v = Number(m[1]) * 60 + Number(m[2]); return v >= 0 && v < 1440 ? v : null; };
   const show12 = (min) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, "0")} ${min < 720 ? "AM" : "PM"}`;
   const day = (o) => (o === 0 ? "hoy" : o === 1 ? "mañana" : `en ${o} días`);
-  const steps = [], dropped = [];
+  const steps = [], dropped = [], closedWa = [];
+  const threads = new Map((snap.threads ?? []).map((t) => [t.prospectId, t]));
+  const waClosed = (id) => { const t = threads.get(id); return Boolean(t && "waHoursLeft" in t && t.waHoursLeft == null); };
   for (const a of Array.isArray(data.acciones) ? data.acciones.slice(0, 6) : []) {
     const pid = a?.prospectId && people.has(a.prospectId) ? a.prospectId : null;
     const ap = a?.appointmentId ? appts.get(a.appointmentId) : null;
@@ -207,6 +233,7 @@ export function toCommandResults(raw, snap) {
     const min = toMin(a?.time);
     const text = clip(a?.text, 600);
     if (pid && blocked(pid) && (a.type === "send_message" || a.type === "create_followup")) { dropped.push("bloqueado"); continue; }
+    if (pid && a.type === "send_message" && waClosed(pid)) { closedWa.push(name(pid)); continue; }
     switch (a?.type) {
       case "send_message": if (pid && text) steps.push({ action: { type: "send_message", prospectId: pid, text }, label: `Escribirle a ${name(pid)}: «${clip(text, 120)}»`, contactsClient: true }); else dropped.push(a?.type); break;
       case "set_stage": if (pid && STAGES.includes(a.stage)) steps.push({ action: { type: "set_stage", prospectId: pid, stage: a.stage }, label: `Pasar a ${name(pid)} a ${a.stage}`, contactsClient: false }); else dropped.push(a?.type); break;
@@ -232,6 +259,7 @@ export function toCommandResults(raw, snap) {
   const lines = (Array.isArray(data.puntos) ? data.puntos : []).map((l) => clip(l, 240)).filter(Boolean).slice(0, 8);
   for (const l of leads) if (!lines.some((x) => x.includes(l.name))) lines.push(`${l.name}: ${l.label}${l.byOwner ? " (lo indicaste tú)" : ` (confianza ${l.confianza})`}${l.evidencia ? ` — «${l.evidencia}»` : ""}${l.siguiente ? ` → ${l.siguiente}` : ""}`);
   const title = clip(data.aclaracion ? `${data.respuesta} ${data.aclaracion}`.trim() : data.respuesta, 700);
+  if (closedWa.length) lines.push(`No te propongo escribirle a ${[...new Set(closedWa)].join(", ")}: pasaron más de 24 horas desde su último mensaje y WhatsApp solo deja usar la plantilla aprobada. Puedes llamarle o enviar la plantilla desde su ficha.`);
   const results = [{ kind: "answer", title, lines: lines.slice(0, 12) }];
   if (steps.length) results.push({ kind: "plan", title: "Esto es lo que te propongo", steps, warnings: dropped.length ? ["Quité una sugerencia que no se pudo verificar en el CRM o que va contra una clasificación tuya."] : [] });
   const remember = (Array.isArray(data.recordar) ? data.recordar : []).map((r) => {

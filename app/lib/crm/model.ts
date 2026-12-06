@@ -7,14 +7,20 @@ export type Contact = {
   assignee: string; followUpAt: string | null; lastSeenAt: string;
   notes: string; request: string; nextAction: string; unread: number;
   channel: Channel; messages: Message[];
+  /** El dueño lo marcó para no darle seguimiento (prueba, error, spam…): no sale como atrasado. */
+  doNotFollow?: string | null;
 };
 export type Sector = "optica" | "dealer";
 export function phoneKey(value: string) { return value.replace(/\D/g, "").slice(-10); }
 export function isClosed(contact: Contact) { return contact.stage === "Vendido" || contact.stage === "Perdido"; }
+/** No se le da seguimiento: caso cerrado o marcado por el dueño (prueba, error, spam…). */
+export function noFollowUp(contact: Pick<Contact, "stage"> & { doNotFollow?: string | null }) { return contact.stage === "Vendido" || contact.stage === "Perdido" || Boolean(contact.doNotFollow); }
+export function isOverdue(contact: Contact, now = Date.now()) { return !noFollowUp(contact) && Boolean(contact.followUpAt) && new Date(contact.followUpAt!).getTime() <= now; }
 export function needsAttention(contact: Contact, now = Date.now()) {
-  return contact.unread > 0 || (!isClosed(contact) && Boolean(contact.followUpAt) && new Date(contact.followUpAt!).getTime() <= now);
+  return contact.unread > 0 || isOverdue(contact, now);
 }
-export function nextAction(contact: Pick<Contact, "stage" | "unread" | "followUpAt">) {
+export function nextAction(contact: Pick<Contact, "stage" | "unread" | "followUpAt"> & { doNotFollow?: string | null }) {
+  if (contact.doNotFollow && contact.unread === 0) return `No darle seguimiento (${contact.doNotFollow.toLowerCase()}).`;
   if (contact.unread > 0) return "Revisar la conversación y decidir cómo responder.";
   if (contact.stage === "Cita agendada") return "Confirmar la cita y revisar los preparativos.";
   if (contact.stage === "Cotización enviada") return "Dar seguimiento a la cotización.";

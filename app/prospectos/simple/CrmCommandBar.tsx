@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { dayLabel, interpretCommand, timeToMinutes } from "../../lib/crm-commands.js";
 import { describeCheck, localDateString, localParts, localToUtc } from "../../lib/crm/agenda.mjs";
-import { Contact, STAGES, isClosed, phoneKey } from "../../lib/crm/model";
+import { Contact, STAGES, noFollowUp, phoneKey } from "../../lib/crm/model";
 import { runCommandSteps, type CommandStep } from "./command-actions";
 import { sendCrmWhatsApp } from "./whatsapp-reply";
 import AxiraVoice, { type VoiceAccess, type VoiceOutcome, type VoiceReview } from "../../components/AxiraVoice";
@@ -79,7 +79,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
       lang: "es", todayDow: p.dow, nowMinutes: p.min,
       prospects: [...contacts.map((c) => ({ id: c.id, name: displayName(c), stage: c.stage, owner: c.assignee || null })), ...extraPeople],
       appointments: upcoming,
-      followups: contacts.filter((c) => c.followUpAt && !isClosed(c)).map((c) => ({ id: c.id, prospectId: c.id, dueInHours: Math.round((new Date(c.followUpAt!).getTime() - now) / 3600_000), task: c.nextAction, done: false })),
+      followups: contacts.filter((c) => c.followUpAt && !noFollowUp(c)).map((c) => ({ id: c.id, prospectId: c.id, dueInHours: Math.round((new Date(c.followUpAt!).getTime() - now) / 3600_000), task: c.nextAction, done: false })),
       threads: contacts.map((c) => {
         const last = c.messages[0];
         const lastIn = c.messages.find((m) => m.incoming);
@@ -184,13 +184,27 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   // Historial de la conversación con Axira (barra y voz comparten el mismo): así entiende «ese», «no, los otros», las correcciones…
   const chat = useRef<ChatTurn[]>([]);
   const remember = (role: ChatTurn["role"], text: string) => { if (text) chat.current = [...chat.current, { role, text: text.slice(0, 1500) }].slice(-16); };
+  // Regla de WhatsApp: se le puede escribir si el cliente escribió en las últimas 24 h.
+  const waWindow = (k?: Contact) => {
+    if (!k?.phone) return {};
+    const lastIn = k.messages.find((m) => m.incoming && m.channel === "WhatsApp");
+    const h = lastIn ? (Date.now() - new Date(lastIn.at).getTime()) / 3600_000 : Infinity;
+    return { waHoursLeft: h < 24 ? Math.max(0, Math.floor(24 - h)) : null };
+  };
+  // Lo que entró en las últimas 48 h: para contestar «¿llegó algo?» sin adivinar.
+  const whenFmt = new Intl.DateTimeFormat("es-PR", { timeZone: "America/Puerto_Rico", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const recentActivity = () => contacts.flatMap((k) => k.messages.filter((m) => m.incoming && Date.now() - new Date(m.at).getTime() < 48 * 3600_000)
+    .map((m) => ({ prospectId: k.id, channel: m.channel, text: m.text, hoursAgo: Math.round((Date.now() - new Date(m.at).getTime()) / 3600_000), when: whenFmt.format(new Date(m.at)) })))
+    .sort((a, b) => a.hoursAgo - b.hoursAgo).slice(0, 40);
   const snapshot = (): CommandSnapshot => {
     const c = context(); const p = localParts(new Date());
     return { today: localDateString(new Date()), todayDow: p.dow, nowMinutes: p.min,
       prospects: c.prospects.map((x) => { const k = byId.get(x.id); return { id: x.id, name: x.name, stage: x.stage, owner: x.owner ?? null, notes: k?.notes ?? "", request: k?.request ?? "" }; }),
       appointments: upcoming.map((a) => ({ id: a.id, prospectId: a.prospectId, dayOffset: a.dayOffset, time: a.time, kind: a.kind, confirmed: a.confirmed })),
       followups: (c.followups ?? []).map((f) => ({ prospectId: f.prospectId, dueInHours: f.dueInHours, task: f.task })),
+      activity: recentActivity(),
       threads: (c.threads ?? []).map((t) => ({ prospectId: t.prospectId, lastFrom: t.lastFrom, lastText: t.lastText, unread: t.unread, hoursSinceClient: t.hoursSinceClient ?? null,
+        ...waWindow(byId.get(t.prospectId)),
         // La conversación real (lo último 8, del más viejo al más nuevo): con esto la IA distingue un curioso de un comprador.
         recent: (byId.get(t.prospectId)?.messages ?? []).slice(0, 8).reverse().map((m) => ({ from: m.incoming ? "cliente" as const : "nosotros" as const, text: m.text, hoursAgo: Math.round((Date.now() - new Date(m.at).getTime()) / 3600_000) })) })) };
   };
@@ -249,7 +263,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const alertSource = () => ({
     appointments: upcoming.filter((a) => a.dayOffset === 0).map((a) => ({ id: a.id, name: [...contacts.map((c) => ({ id: c.id, name: displayName(c) })), ...extraPeople].find((p) => p.id === a.prospectId)?.name ?? "un cliente", startsAt: a.startsAt, kind: a.kind })),
     unread: contacts.filter((c) => c.unread > 0).map((c) => ({ id: c.id, name: displayName(c), count: c.unread, lastAt: c.messages.find((m) => m.incoming)?.at ?? "" })),
-    followups: contacts.filter((c) => c.followUpAt && !isClosed(c) && c.stage !== "Cita agendada").map((c) => ({ id: c.id, name: displayName(c), dueAt: c.followUpAt!, task: c.nextAction || "dar seguimiento" })),
+    followups: contacts.filter((c) => c.followUpAt && !noFollowUp(c) && c.stage !== "Cita agendada").map((c) => ({ id: c.id, name: displayName(c), dueAt: c.followUpAt!, task: c.nextAction || "dar seguimiento" })),
   });
   const alerts = <AxiraAlerts live={!demo} source={alertSource} />;
   if (!showBar) return <>{voice}<AxiraAlerts live={!demo} source={alertSource} hidden /></>;

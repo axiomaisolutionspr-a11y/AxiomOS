@@ -7,6 +7,7 @@ import type { AccessState } from "../../lib/feature-access.mjs";
 import { crmLook } from "../_fx/crm-look";
 import { loadChannelStates } from "../../lib/axira-channels.mjs";
 import { cleanCallerName, cleanCompany, cleanNextAction } from "../../lib/insight-clean.mjs";
+import { noFollowupMap } from "../../lib/axira-command-ai.mjs";
 import { Channel, Contact, STAGES, cleanNotes, nextAction, phoneKey, summaryFromNotes } from "../../lib/crm/model";
 export const dynamic = "force-dynamic";
 export default async function SimpleCRMPage() {
@@ -33,6 +34,9 @@ export default async function SimpleCRMPage() {
         company: String(r.company || ""), reason: String(r.reason || ""), status: String(r.status || "agendada") }));
     } catch { appointments = []; }
     voiceAccess = await loadVoiceAccess(sql);
+    // Contactos que el dueño marcó como prueba, error o spam (en la barra, por voz o con el botón): sin seguimiento.
+    let noFollow = new Map<string, string>();
+    try { noFollow = noFollowupMap(await sql`SELECT text FROM axira_asiste.owner_memory WHERE status = 'activa' AND text LIKE '[clasificacion:%' ORDER BY created_at DESC LIMIT 500`); } catch { /* sin memoria: nadie marcado */ }
     contacts = prospects.map(p => {
       const reviewed = p.last_reviewed_at ? new Date(p.last_reviewed_at).getTime() : 0;
       const key = phoneKey(p.caller_phone || String(p.prospect_key || "").replace(/^phone:/,""));
@@ -47,8 +51,8 @@ export default async function SimpleCRMPage() {
         stage:STAGES.includes(p.crm_stage) ? p.crm_stage : "Nuevo",assignee:p.assigned_to || "",followUpAt:p.follow_up_at ? new Date(p.follow_up_at).toISOString() : null,
         lastSeenAt:new Date(p.last_seen_at).toISOString(),notes:cleanNotes(notes),request:messages.find(m=>m.incoming)?.text.slice(0,220) || summaryFromNotes(notes),
         nextAction:"",unread:messages.filter(m=>m.incoming && new Date(m.at).getTime()>reviewed).length,
-        channel:messages[0]?.channel || "Web",messages:messages.slice(0,30)};
-      contact.nextAction = cleanNextAction(cs[0]?.next_action) || nextAction(contact);
+        channel:messages[0]?.channel || "Web",messages:messages.slice(0,30),doNotFollow:noFollow.get(String(p.id)) ?? null};
+      contact.nextAction = contact.doNotFollow ? nextAction(contact) : cleanNextAction(cs[0]?.next_action) || nextAction(contact);
       return contact;
     });
   } catch {
