@@ -1,0 +1,18 @@
+{
+  "id": "/prospectos/simple?axira=solo",
+  "name": "Axira · AxiomAI",
+  "short_name": "Axira",
+  "description": "Tu asistente Axira: toca y háblale, sin abrir el CRM.",
+  "lang": "es",
+  "start_url": "/prospectos/simple?axira=solo",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040a1a",
+  "theme_color": "#040a1a",
+  "icons": [
+    { "src": "/app-icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

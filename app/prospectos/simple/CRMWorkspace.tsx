@@ -88,6 +88,8 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
   const scenario=SECTORS[sector];
   const selected=contacts.find(c=>c.id===selectedId);
   const [now,setNow]=useState(()=>Date.now());
+  const [solo,setSolo]=useState(false);
+  useEffect(()=>{const t=setTimeout(()=>{if(new URLSearchParams(window.location.search).get("axira")==="solo"){setSolo(true);const l=document.querySelector<HTMLLinkElement>('link[rel="manifest"]');if(l)l.href="/axira.webmanifest";}},0);return ()=>clearTimeout(t);},[]);
   useEffect(()=>{const timer=setInterval(()=>{setNow(Date.now());if(mode==="live"&&!editing&&!calling&&!composing&&!saving&&document.visibilityState==="visible")router.refresh();},20000);return ()=>clearInterval(timer);},[mode,editing,calling,composing,saving,router]);
   useEffect(()=>{
     if(!calling||mode!=="live"||callAuthorized)return;
@@ -194,6 +196,10 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
   const latestWA=contacts.flatMap(c=>c.messages).filter(m=>m.incoming&&m.channel==="WhatsApp"&&/^wa-\d+$/.test(m.id)).reduce((max,m)=>BigInt(m.id.slice(3))>BigInt(max)?m.id.slice(3):max,"0");
   const pendingWA=contacts.reduce((sum,c)=>sum+(c.channel==="WhatsApp"?c.unread:0),0);
   const title=view==="inicio"?"¿A quién atendemos hoy?":view==="clientes"?"Tus clientes":"Tus recordatorios";
+  // Axira sola (?axira=solo): solo la esfera, sin el resto del CRM. Se instala como app aparte ("Axira").
+  if(solo) return <main className="crm-workspace fx axv-solo-page" data-fx-mode={look.mode} data-fx-theme={look.theme} style={look.style}>
+    <CrmCommandBar mode={mode} contacts={contacts} appointments={appointments} setDemoRows={fn=>setDemoRows(fn)} showBar={false} voiceAccess={voiceAccess} solo />
+  </main>;
   return <main className="crm-workspace fx min-h-screen" data-fx-mode={look.mode} data-fx-theme={look.theme} style={look.style}>
     <FuturoFx />
     <header className="simple-header"><div className="simple-brand"><HoloLogo label="AxiomAI Solutions" /><span>AxiomAI<strong>Tu negocio, en orden.</strong></span></div><span className="simple-mode">{mode==="demo"?"Demo · datos ficticios":"CRM · AxiomAI"}</span></header>
