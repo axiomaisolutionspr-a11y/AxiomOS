@@ -7,8 +7,9 @@ import { OPENNESS, VISEMES, textToVisemes, timeAtChar, timelineDuration, visemeA
 export type FaceSet = { base: string; dir: string; w: number; h: number; region: [number, number, number, number]; visemes?: boolean; focus?: string };
 /** Primera Axira (con boca animada a partir de un video). Se guarda para poder volver a ella. */
 export const AXIRA_FACE_V1: FaceSet = { base: "/axira/face/base.jpg", dir: "/axira/face/", w: 480, h: 576, region: [117, 138, 156, 212] };
-/** Axira actual (d1_sutil_s2, creada el 6-dic-2026). Foto fija hasta que tenga sus propias formas de boca. */
-export const AXIRA_FACE: FaceSet = { base: "/axira/face/axira-v2.jpg", dir: "/axira/face/", w: 480, h: 576, region: [117, 138, 156, 212], visemes: false, focus: "50% 52%" };
+/** Axira actual (d1_sutil_s2, creada el 6-dic-2026). Sus formas de boca salen de la misma foto:
+ *  scripts/axira-mouth-frames.py public/axira/face/axira-v2.jpg public/axira/face/v2/ */
+export const AXIRA_FACE: FaceSet = { base: "/axira/face/axira-v2.jpg", dir: "/axira/face/v2/", w: 480, h: 576, region: [150, 330, 184, 144], focus: "50% 52%" };
 
 export type AxiraFaceHandle = {
   /** A new sentence started playing in the speech engine. */
