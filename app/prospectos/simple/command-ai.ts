@@ -24,7 +24,11 @@ export type CommandSnapshot = {
   appointments: { id: string; prospectId: string; dayOffset: number; time: string; kind: string; confirmed: boolean }[];
   followups: { prospectId: string; dueInHours: number; task: string }[];
   threads: { prospectId: string; lastFrom: string | null; lastText?: string; unread: number; hoursSinceClient?: number | null;
+    /** Horas que quedan para escribirle por WhatsApp (null = ventana cerrada). Sin la llave = no tiene WhatsApp. */
+    waHoursLeft?: number | null;
     recent?: { from: "cliente" | "nosotros"; text: string; hoursAgo: number | null }[] }[];
+  /** Lo que entró en las últimas 48 h (mensajes y llamadas). */
+  activity?: { prospectId: string; channel: string; text: string; hoursAgo: number; when?: string }[];
 };
 export type ChatTurn = { role: "user" | "axira"; text: string };
 export type MemoryItem = { id: string; text: string; createdAt: string; remindAt: string | null };
@@ -77,7 +81,9 @@ function sanitize(s: CommandSnapshot): CommandSnapshot {
     appointments: (s?.appointments ?? []).slice(0, 80).map((a) => ({ id: str(a.id, 60), prospectId: str(a.prospectId, 60), dayOffset: Number(a.dayOffset) || 0, time: str(a.time, 12), kind: str(a.kind, 80), confirmed: Boolean(a.confirmed) })),
     followups: (s?.followups ?? []).slice(0, 300).map((f) => ({ prospectId: str(f.prospectId, 60), dueInHours: Number(f.dueInHours) || 0, task: str(f.task, 160) })),
     threads: (s?.threads ?? []).slice(0, 600).map((t) => ({ prospectId: str(t.prospectId, 60), lastFrom: t.lastFrom ? str(t.lastFrom, 10) : null, lastText: str(t.lastText, 300), unread: Number(t.unread) || 0, hoursSinceClient: t.hoursSinceClient == null ? null : Number(t.hoursSinceClient),
+      ...(t && "waHoursLeft" in t ? { waHoursLeft: t.waHoursLeft == null ? null : Number(t.waHoursLeft) } : {}),
       recent: (t.recent ?? []).slice(-8).map((m) => ({ from: m.from === "cliente" ? "cliente" as const : "nosotros" as const, text: str(m.text, 400), hoursAgo: m.hoursAgo == null ? null : Number(m.hoursAgo) })) })),
+    activity: (s?.activity ?? []).slice(0, 60).map((a) => ({ prospectId: str(a.prospectId, 60), channel: str(a.channel, 20), text: str(a.text, 200), hoursAgo: Number(a.hoursAgo) || 0, when: a.when ? str(a.when, 40) : undefined })),
   };
 }
 

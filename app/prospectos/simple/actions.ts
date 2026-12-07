@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { revalidatePath } from "next/cache";
 import { STAGES } from "../../lib/crm/model";
+import { historyLine } from "../../lib/crm/history.mjs";
 export async function saveSimpleContact(data: FormData): Promise<{ok:boolean; error?:string}> {
   const pin = process.env.AXIOMOS_CRM_ACCESS_PIN;
   const cookie = (await cookies()).get("axiomos_crm_session")?.value;
@@ -35,27 +36,63 @@ export async function saveSimpleContact(data: FormData): Promise<{ok:boolean; er
   } catch (error) { console.error("CRM_SAVE_FAILED", { error: error instanceof Error ? error.message : String(error) }); return {ok:false,error:"No se pudo guardar. Tus cambios siguen en pantalla; intenta otra vez."}; }
 }
 
-/** Updates only the review marker. It cannot overwrite stage, owner or follow-up. */
-export async function markContactReviewed(id: string): Promise<{ok:boolean; error?:string}> {
-  const pin = process.env.AXIOMOS_CRM_ACCESS_PIN;
-  const cookie = (await cookies()).get("axiomos_crm_session")?.value;
-  if (!pin || !cookie) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
-  const expected = createHash("sha256").update(`axiomos-crm:${pin}`).digest("hex");
-  if (cookie.length !== expected.length || !timingSafeEqual(Buffer.from(cookie), Buffer.from(expected))) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
+/** «Ya lo revisé»: quita el aviso de mensaje nuevo y cierra el seguimiento que ya venció (no toca etapa, responsable ni seguimientos futuros). */
+export async function markContactReviewed(id: string): Promise<{ok:boolean; error?:string; clearedFollowUp?:boolean}> {
+  if (!(await sessionOk())) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
   if (!/^\d+$/.test(id)) return {ok:false,error:"El contacto no es válido."};
   if (!process.env.DATABASE_URL) return {ok:false,error:"No se pudo conectar con el CRM."};
   try {
     const sql = neon(process.env.DATABASE_URL);
-    const rows = await sql`UPDATE prospects SET last_reviewed_at=NOW(), updated_at=NOW() WHERE id=${id} RETURNING id, last_reviewed_at`;
+    // Quita el aviso de mensaje nuevo. Si el seguimiento ya venció, se da por hecho y queda anotado;
+    // los seguimientos futuros no se tocan.
+    const line = historyLine("Revisado por el equipo. Seguimiento atrasado marcado como hecho.");
+    const rows = await sql`
+      WITH old AS (SELECT (follow_up_at IS NOT NULL AND follow_up_at <= NOW() AND COALESCE(crm_stage,'') NOT IN ('Vendido','Perdido')) AS late FROM prospects WHERE id=${id})
+      UPDATE prospects SET last_reviewed_at=NOW(), updated_at=NOW(),
+        crm_notes=CASE WHEN (SELECT late FROM old) THEN CONCAT_WS(E'\n\n', crm_notes, ${line}::text) ELSE crm_notes END,
+        follow_up_at=CASE WHEN (SELECT late FROM old) THEN NULL ELSE follow_up_at END
+      WHERE id=${id} RETURNING id, (SELECT late FROM old) AS late`;
     if (!rows.length) return {ok:false,error:"No se encontró este contacto."};
     revalidatePath("/prospectos/simple");
-    return {ok:true};
+    return {ok:true, clearedFollowUp: Boolean(rows[0].late)};
   } catch (error) {
     console.error("CRM_MARK_REVIEWED_FAILED", { error: error instanceof Error ? error.message : String(error) });
     return {ok:false,error:"No se pudo marcar como revisado. Intenta otra vez."};
   }
 }
 
+/**
+ * Marca (o desmarca) un contacto como prueba/error: no sale como atrasado, no entra en los
+ * seguimientos automáticos y Axira no lo recomienda. No borra nada del contacto.
+ */
+export async function setNoFollowUp(id: string, on: boolean): Promise<{ok:boolean; error?:string}> {
+  if (!(await sessionOk())) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
+  if (!/^\d+$/.test(id)) return {ok:false,error:"El contacto no es válido."};
+  if (!process.env.DATABASE_URL) return {ok:false,error:"No se pudo conectar con el CRM."};
+  const tenant = process.env.AXIOMOS_TENANT_ID || "axiomai";
+  try {
+    const sql = neon(process.env.DATABASE_URL);
+    const rows = await sql`SELECT COALESCE(NULLIF(caller_name,''),'Contacto') AS name FROM prospects WHERE id=${id} LIMIT 1`;
+    if (!rows.length) return {ok:false,error:"No se encontró este contacto."};
+    const tag = `[clasificacion:${id}] `;
+    if (on) await sql`INSERT INTO axira_asiste.owner_memory (tenant_id, text, created_by) VALUES (${tenant}, ${`${tag}prueba (${String(rows[0].name).slice(0,40)}), indicado por el dueño`}, ${"Propietario (PIN del CRM)"})`;
+    else await sql`UPDATE axira_asiste.owner_memory SET status='borrada', updated_at=now() WHERE tenant_id=${tenant} AND status='activa' AND left(text, ${tag.length}) = ${tag}`;
+    await sql`UPDATE prospects SET crm_notes=CONCAT_WS(E'\n\n', crm_notes, ${historyLine(on ? "Marcado como prueba/error: sin seguimiento." : "Vuelve a recibir seguimiento.")}::text), updated_at=NOW() WHERE id=${id}`;
+    revalidatePath("/prospectos/simple");
+    return {ok:true};
+  } catch (error) {
+    console.error("CRM_NO_FOLLOWUP_FAILED", { error: error instanceof Error ? error.message : String(error) });
+    return {ok:false,error:"No se pudo guardar. Intenta otra vez."};
+  }
+}
+
+async function sessionOk() {
+  const pin = process.env.AXIOMOS_CRM_ACCESS_PIN;
+  const cookie = (await cookies()).get("axiomos_crm_session")?.value;
+  if (!pin || !cookie) return false;
+  const expected = createHash("sha256").update(`axiomos-crm:${pin}`).digest("hex");
+  return cookie.length === expected.length && timingSafeEqual(Buffer.from(cookie), Buffer.from(expected));
+}
 
 export async function deleteSimpleContact(
   id: string,
