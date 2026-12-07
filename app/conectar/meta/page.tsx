@@ -1,29 +1,51 @@
-"use client";
+import type { Metadata } from "next";
+import { COPY, connectResult, pickLang } from "../../lib/meta-connect.mjs";
+import ConnectButton from "./ConnectButton";
+import "./meta-connect.css";
 
-import { useState } from "react";
+export const metadata: Metadata = { title: "Connect your Facebook Page · AxiomAI Brain" };
 
-export default function MetaConnectionPage() {
-  const [connecting, setConnecting] = useState(false);
-  function connectMeta() { setConnecting(true); window.location.href = "/api/meta/oauth?return_to=/conectar/meta"; }
+type Params = { [key: string]: string | string[] | undefined };
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+// Conexión de la página de Facebook. En inglés por defecto (así la revisa Meta); ?lang=es para español.
+export default async function MetaConnectionPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const q = await searchParams;
+  const lang = pickLang(one(q.lang));
+  const t = COPY[lang];
+  const result = connectResult({ meta: one(q.meta), reason: one(q.reason), page: one(q.page) }, lang);
+  const other = lang === "en" ? "es" : "en";
   return (
-    <main className="meta-connect-page">
+    <main className="meta-connect-page" lang={lang}>
       <section className="meta-connect-card" aria-labelledby="meta-connect-title">
-        <div className="meta-connect-eyebrow">AxiomAI Brain</div>
-        <h1 id="meta-connect-title">Conecta tus conversaciones de Meta</h1>
-        <p className="meta-connect-lead">Conecta tu página de Facebook y su cuenta profesional de Instagram a AxiomAI Brain para que Axira responda los mensajes.</p>
-        <div className="meta-connect-list">
-          <div><span>1</span><p><strong>Autoriza Meta</strong><br />Inicia sesión con Facebook y elige la Página.</p></div>
-          <div><span>2</span><p><strong>Selecciona los canales</strong><br />Messenger e Instagram quedan vinculados a tu negocio.</p></div>
-          <div><span>3</span><p><strong>Activa Brain</strong><br />AxiomAI procesa las consultas y responde en el canal original.</p></div>
+        <div className="meta-connect-top">
+          <div className="meta-connect-eyebrow">{t.eyebrow}</div>
+          <a className="meta-connect-lang" href={other === "es" ? "/conectar/meta?lang=es" : "/conectar/meta"}>{t.language}</a>
         </div>
-        <button className="meta-connect-button" type="button" onClick={connectMeta} disabled={connecting}>{connecting ? "Abriendo Meta…" : "Conectar Facebook y Messenger"}</button>
-        <p className="meta-connect-note">Solo solicitamos permisos necesarios para administrar mensajes de tu Página. Nunca mostramos ni compartimos tus tokens.</p>
+        <h1 id="meta-connect-title">{t.title}</h1>
+        {result.kind !== "none" && (
+          <div className={`meta-connect-result is-${result.kind}`} role={result.kind === "error" ? "alert" : "status"}>
+            <strong>{result.kind === "connected" ? "✓ " : ""}{result.title}</strong>
+            <p>{result.body}</p>
+          </div>
+        )}
+        <p className="meta-connect-lead">{t.lead}</p>
+        <ol className="meta-connect-list">
+          {t.steps.map(([title, body], i) => (
+            <li key={title}><span>{i + 1}</span><p><strong>{title}</strong><br />{body}</p></li>
+          ))}
+        </ol>
+        {result.kind === "connected" ? (
+          <div className="meta-connect-actions">
+            <a className="meta-connect-button" href="/prospectos/meta-inbox?channel=messenger">{t.inbox}</a>
+            <ConnectButton label={t.again} busy={t.opening} lang={lang} secondary />
+          </div>
+        ) : (
+          <ConnectButton label={t.button} busy={t.opening} lang={lang} />
+        )}
+        <p className="meta-connect-note">{t.note}</p>
+        <p className="meta-connect-links"><a href="/privacy">{t.privacy}</a> · <a href="/data-deletion">{t.deletion}</a></p>
       </section>
-      <style jsx>{`
-        .meta-connect-page{min-height:100vh;display:grid;place-items:center;padding:32px;background:radial-gradient(circle at 15% 10%,#173760 0,#07111f 42%,#040811 100%);color:#eef6ff;font-family:Arial,sans-serif}
-        .meta-connect-card{width:min(680px,100%);padding:clamp(28px,6vw,58px);border:1px solid rgba(118,190,255,.35);border-radius:28px;background:rgba(7,18,35,.9);box-shadow:0 30px 90px rgba(0,0,0,.4)}
-        .meta-connect-eyebrow{color:#70d7ff;font-size:13px;font-weight:700;letter-spacing:.16em;text-transform:uppercase} h1{margin:14px 0 16px;font-size:clamp(32px,6vw,56px);line-height:1.02;letter-spacing:-.04em}.meta-connect-lead{margin:0;color:#bdcde0;font-size:18px;line-height:1.55}.meta-connect-list{display:grid;gap:14px;margin:30px 0}.meta-connect-list>div{display:flex;gap:14px;align-items:flex-start;padding:15px 16px;border-radius:16px;background:rgba(255,255,255,.055)}.meta-connect-list span{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:#226cff;font-weight:700}.meta-connect-list p{margin:0;color:#c9d6e8;line-height:1.4}.meta-connect-list strong{color:#fff}.meta-connect-button{width:100%;border:0;border-radius:14px;padding:16px 20px;background:linear-gradient(90deg,#2374ff,#744dff);color:#fff;font-size:17px;font-weight:700;cursor:pointer}.meta-connect-button:disabled{opacity:.7;cursor:wait}.meta-connect-note{margin:16px 0 0;color:#8fa4bd;font-size:13px;line-height:1.5;text-align:center}
-      `}</style>
     </main>
   );
 }
