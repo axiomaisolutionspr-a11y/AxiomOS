@@ -21,7 +21,7 @@ export default function AxiraLiveWeb() {
   }, []);
 
   // En el CRM Axira vive dentro de Axira Asiste; las páginas de conexión no la necesitan.
-  if (pathname.startsWith("/prospectos") || pathname.startsWith("/conectar")) return null;
+  if (pathname.startsWith("/prospectos") || pathname.startsWith("/conectar") || pathname.startsWith("/seguridad")) return null;
 
   return (
     <>
