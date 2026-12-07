@@ -8,7 +8,7 @@ export type Contact = {
   notes: string; request: string; nextAction: string; unread: number;
   channel: Channel; messages: Message[];
 };
-export type Sector = "optica" | "dealer";
+export type Sector = "optica" | "dealer" | "seguridad";
 export function phoneKey(value: string) { return value.replace(/\D/g, "").slice(-10); }
 export function isClosed(contact: Contact) { return contact.stage === "Vendido" || contact.stage === "Perdido"; }
 export function needsAttention(contact: Contact, now = Date.now()) {

@@ -1,0 +1,9 @@
+{
+  "axiomosUrl": "https://www.axiomaisolutions.org",
+  "siteId": "site-PEGA-AQUI-EL-ID-DEL-CRM",
+  "listenPort": 8787,
+  "cameras": {
+    "entrada": { "deviceId": "cam-PEGA-AQUI-EL-ID", "type": "person_detected" }
+  },
+  "sensors": {}
+}
