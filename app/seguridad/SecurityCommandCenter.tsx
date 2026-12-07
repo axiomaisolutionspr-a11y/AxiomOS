@@ -155,6 +155,7 @@ export default function SecurityCommandCenter() {
           <p className="scc-eyebrow">AxiomAI Security · Command Center · DEMO</p>
           <h1>{DEMO_SITE.name}</h1>
           <p className="scc-sub">Datos ficticios. Sin cámaras, robots ni guardias reales: todo es una simulación.</p>
+          <p className="scc-sub"><a href="/seguridad/instalaciones" style={{ color: "var(--accent)" }}>Cámaras y alarma de tus clientes →</a></p>
         </div>
         <div className="scc-clock" aria-live="off">
           <strong>{hhmmss(now)}</strong>

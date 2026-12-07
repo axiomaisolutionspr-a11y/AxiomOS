@@ -82,6 +82,8 @@ export const SOPS = {
   fire: ["Verificar por cámara", "Llamar al 911 / bomberos", "Avisar al contacto del edificio", "Activar evacuación si se confirma"],
   intrusion_confirmed: ["Verificar por video en vivo", "Llamar al 911 (Policía de PR)", "Enviar unidad o robot a observar sin intervenir", "Avisar al contacto del cliente", "Conservar el video como evidencia"],
   breach: ["Verificar por cámara la puerta o cristal", "Enviar robot o guardia a verificar", "Avisar al contacto del cliente"],
+  alarm_burglary: ["Verificar por cámara la zona del sensor", "Llamar al cliente y pedir su palabra clave", "Si no contesta o no da la palabra: enviar unidad y avisar a la Policía", "Documentar el resultado"],
+  alarm_person: ["Verificar por video si es personal autorizado", "Llamar al cliente para confirmar", "Si no se confirma: tratar como intrusión"],
   default: ["Verificar por cámara", "Decidir: despachar o cerrar como falsa alarma", "Documentar"],
 };
 
