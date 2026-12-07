@@ -32,16 +32,16 @@ function profileText(lang: Lang) {
   const base = demoText(lang);
   if (PROFILE !== "ventas") return { ...base, quickPriceQuestion: lang === "en" ? "How much is AxiomOS Basic?" : "¿Cuánto cuesta AxiomOS Básico?", agenda: VENTAS_TEXT[lang].agenda, inventory: VENTAS_TEXT[lang].inventory,
     quality: VENTAS_TEXT[lang].quality, usage: VENTAS_TEXT[lang].usage,
-    sections: { ...base.sections, agenda: VENTAS_TEXT[lang].agenda.title, inventario: VENTAS_TEXT[lang].inventory.title, filtro: VENTAS_TEXT[lang].quality.section, consumo: VENTAS_TEXT[lang].usage.section } };
+    sections: { ...base.sections, agenda: VENTAS_TEXT[lang].agenda.title, inventario: VENTAS_TEXT[lang].inventory.title, filtro: VENTAS_TEXT[lang].quality.section, consumo: VENTAS_TEXT[lang].usage.section, axira: AX[lang].section } };
   const v = VENTAS_TEXT[lang];
-  return { ...base, ...v, sim: { ...base.sim, ...v.sim }, sections: { ...base.sections, agenda: v.agenda.title, inventario: v.inventory.title, filtro: v.quality.section, consumo: v.usage.section } };
+  return { ...base, ...v, sim: { ...base.sim, ...v.sim }, sections: { ...base.sections, agenda: v.agenda.title, inventario: v.inventory.title, filtro: v.quality.section, consumo: v.usage.section, axira: AX[lang].section } };
 }
 
 type Catalog = { status?: string; items: unknown[]; knowledge: unknown[] };
-const ALL_SECTIONS = ["inicio", "conversaciones", "filtro", "prospectos", "agenda", "inventario", "seguimientos", "llamadas", "campanas", "panel", "consumo", "brain", "actividad"] as const;
+const ALL_SECTIONS = ["inicio", "conversaciones", "filtro", "prospectos", "agenda", "inventario", "seguimientos", "llamadas", "campanas", "panel", "consumo", "brain", "axira", "actividad"] as const;
 type Section = typeof ALL_SECTIONS[number];
 const sectionsFor = (p: Profile): readonly Section[] => p === "ventas" ? ALL_SECTIONS : ALL_SECTIONS.filter((s) => s !== "agenda" && s !== "inventario" && s !== "filtro" && s !== "consumo");
-const tourFor = (p: Profile): Section[] => sectionsFor(p).filter((s) => s !== "inicio" && s !== "actividad");
+const tourFor = (p: Profile): Section[] => sectionsFor(p).filter((s) => s !== "inicio" && s !== "actividad" && s !== "axira");
 
 type Extra = { from: "agent" | "axira" | "client" | "system"; text: string };
 type Thread = DemoConversation & { transferred?: boolean; extra: Extra[]; replies: number };
@@ -65,6 +65,8 @@ function initialState() {
     usageAlerts: [] as string[],
     overageMode: "seguir" as "seguir" | "pausar",
     campaigns: [] as Array<{ name: string; recipients: number }>,
+    // Axira por canal: contesta sola (on) y seguimiento automático (follow). Llamadas se controla en la central telefónica.
+    channels: { whatsapp: { on: true, follow: false }, messenger: { on: true, follow: false }, instagram: { on: true, follow: false }, web: { on: true, follow: false } } as Record<string, { on: boolean; follow: boolean }>,
     log: [] as string[],
   };
 }
@@ -146,6 +148,7 @@ export default function DemoTour({ lang, catalog, profile = "axiomai" }: { lang:
     {section === "campanas" && <Campaigns t={t} state={state} setState={setState} log={log} />}
     {section === "panel" && <Dashboard t={t} state={state} unread={unread} overdue={overdue} />}
     {section === "consumo" && <UsagePanel t={t} state={state} setState={setState} log={log} />}
+    {section === "axira" && <AxiraPanel lang={lang} t={t} state={state} setState={setState} log={log} openContact={openContact} />}
     {section === "brain" && <BrainDemo t={t} lang={lang} catalog={catalog} state={state} overdue={overdue} log={log} />}
     {section === "actividad" && <Activity t={t} state={state} />}
 
@@ -213,6 +216,7 @@ function Conversations({ t, lang, catalog, state, setState, selected, opened, se
   const lastReal = [...all].reverse().find((m) => m.from !== "system");
   const waiting = lastReal?.from === "client";
   const priceReply = suggestion(catalog, lang, t.quickPriceQuestion, t).text;
+  const paused = state.channels[p.channel]?.on === false; // Axira en pausa en este canal: el vendedor contesta
 
   const push = (id: string, item: Extra, patch: Partial<Thread> = {}) => setState((st) => ({
     ...st, threads: st.threads.map((th) => th.prospectId === id ? { ...th, ...patch, unread: 0, extra: [...th.extra, item] } : th),
@@ -310,10 +314,11 @@ function Conversations({ t, lang, catalog, state, setState, selected, opened, se
       </ul>
 
       {waiting && !thread.transferred && !typing && <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">
+        {paused && <p className="mb-2 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">{AX[lang].pausedNote(t.channels[p.channel])}</p>}
         <p className="text-xs font-bold text-blue-700">{t.axiraSuggests} · {sug.source}</p>
         <p className="mt-1 text-blue-900">{sug.text}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white" onClick={() => sug.handoff ? transfer() : reply("axira", sug.text)}>{sug.handoff ? t.transfer : t.approveSend}</button>
+          <button type="button" className="rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white" onClick={() => sug.handoff ? transfer() : reply(paused ? "agent" : "axira", sug.text)}>{sug.handoff ? t.transfer : paused ? AX[lang].sendMine : t.approveSend}</button>
           {!sug.handoff && <button type="button" className="rounded-lg px-3 py-2" onClick={() => setDraft(sug.text)}>{t.edit}</button>}
         </div>
       </div>}
@@ -1236,4 +1241,169 @@ function CommandBar({ t, lang, state, setState, log, go }: { t: T; lang: Lang; s
       </li>)}
     </ol>}
   </section></>;
+}
+
+// ───────────── Axira por canal, seguimiento automático, bajas y "Avísame hablando" (igual que el CRM real) ─────────────
+const AX = {
+  es: {
+    section: "Axira por canal",
+    title: "Axira por canal",
+    intro: "Decide en qué canales Axira contesta sola y en cuáles le das seguimiento automático. Si la pausas, los mensajes llegan igual y tú contestas.",
+    replies: "Contesta sola", follow: "Seguimiento automático", on: "ENCENDIDO", off: "APAGADO",
+    calls: "Llamadas", callsNote: "Axira contesta las llamadas; se controla en la central telefónica.", active: "Activa",
+    sms: "Texto (SMS)", soon: "Próximamente",
+    followNote: "Si el cliente no contesta en 4 horas, Axira le escribe UN recordatorio (de 8 a. m. a 8 p. m., dentro de las 24 horas de WhatsApp). Nunca a quien pidió la baja.",
+    pausedNote: (c: string) => `Axira está en pausa en ${c}: el mensaje lo envías tú.`,
+    sendMine: "Enviar como mío",
+    optTitle: "Bajas (no recibir mensajes)", optIntro: "Quien dice «no me interesa», «baja» o «stop» queda aquí: Axira no le escribe ni le manda campañas.",
+    optNone: "Nadie ha pedido la baja.", restore: "Volver a permitir",
+    alertTitle: "Avísame hablando", alertIntro: "Con el CRM abierto, Axira te avisa en voz alta: citas que empiezan pronto, clientes esperando, seguimientos vencidos y filtros por cambiar.",
+    alertTry: "Escuchar los avisos ahora", alertNone: "No hay nada que avisar ahora mismo.",
+    logChannel: (c: string, on: boolean) => `Axira ${on ? "encendida" : "en pausa"} en ${c}`,
+    logFollow: (c: string, on: boolean) => `Seguimiento automático ${on ? "encendido" : "apagado"} en ${c}`,
+    logOpt: (n: string) => `${n} puede volver a recibir mensajes`,
+    logAlerts: (on: boolean) => `Avísame hablando ${on ? "encendido" : "apagado"}`,
+    aAppt: (n: string, h: string) => `${n} tiene cita hoy a las ${h}.`,
+    aWaiting: (n: number) => `${n === 1 ? "Un cliente te escribió y espera" : `${n} clientes te escribieron y esperan`} respuesta.`,
+    aOverdue: (n: number) => `${n === 1 ? "Tienes un seguimiento vencido" : `Tienes ${n} seguimientos vencidos`}.`,
+    aRefill: (n: string) => `A ${n} le toca el cambio de filtro.`,
+  },
+  en: {
+    section: "Axira by channel",
+    title: "Axira by channel",
+    intro: "Choose where Axira replies on her own and where she follows up automatically. If you pause her, messages still arrive and you reply.",
+    replies: "Replies on her own", follow: "Automatic follow-up", on: "ON", off: "OFF",
+    calls: "Calls", callsNote: "Axira answers calls; it's managed in the phone system.", active: "Active",
+    sms: "Text (SMS)", soon: "Coming soon",
+    followNote: "If the client doesn't reply in 4 hours, Axira sends ONE reminder (8 a.m.–8 p.m., within WhatsApp's 24-hour window). Never to anyone who opted out.",
+    pausedNote: (c: string) => `Axira is paused on ${c}: you send this message.`,
+    sendMine: "Send as mine",
+    optTitle: "Opt-outs (no messages)", optIntro: "Anyone who says “not interested”, “unsubscribe” or “stop” lands here: Axira won't write or send campaigns.",
+    optNone: "Nobody has opted out.", restore: "Allow again",
+    alertTitle: "Tell me out loud", alertIntro: "With the CRM open, Axira tells you out loud: appointments starting soon, clients waiting, overdue follow-ups and filters due.",
+    alertTry: "Hear the alerts now", alertNone: "Nothing to report right now.",
+    logChannel: (c: string, on: boolean) => `Axira ${on ? "on" : "paused"} on ${c}`,
+    logFollow: (c: string, on: boolean) => `Automatic follow-up ${on ? "on" : "off"} on ${c}`,
+    logOpt: (n: string) => `${n} can receive messages again`,
+    logAlerts: (on: boolean) => `Tell me out loud ${on ? "on" : "off"}`,
+    aAppt: (n: string, h: string) => `${n} has an appointment today at ${h}.`,
+    aWaiting: (n: number) => `${n === 1 ? "A client wrote and is waiting" : `${n} clients wrote and are waiting`} for a reply.`,
+    aOverdue: (n: number) => `${n === 1 ? "You have an overdue follow-up" : `You have ${n} overdue follow-ups`}.`,
+    aRefill: (n: string) => `${n} is due for a filter change.`,
+  },
+};
+
+function demoAlerts(state: St, lang: Lang): string[] {
+  const a = AX[lang];
+  const first = (id: string) => state.prospects.find((p) => p.id === id)?.name.replace(" (demo)", "").split(" ")[0] ?? "";
+  const out: string[] = [];
+  const now = prNow();
+  const soon = state.appointments.filter((x) => x.dayOffset === 0 && timeToMinutes(x.time) !== null && (timeToMinutes(x.time) as number) >= now.minutes)
+    .sort((x, y) => (timeToMinutes(x.time) as number) - (timeToMinutes(y.time) as number))[0];
+  if (soon) out.push(a.aAppt(first(soon.prospectId), soon.time));
+  const waiting = state.threads.filter((th) => th.unread > 0).length;
+  if (waiting) out.push(a.aWaiting(waiting));
+  const overdue = state.followups.filter((f) => !f.done && f.dueInHours < 0).length;
+  if (overdue) out.push(a.aOverdue(overdue));
+  if (state.inventory.some((i) => i.refillMonths)) state.prospects.filter((p) => p.stage === "cliente").slice(0, 1).forEach((p) => out.push(a.aRefill(first(p.id))));
+  return out;
+}
+
+function speakOut(text: string, lang: Lang) {
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+  if (!synth) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const want = lang === "en" ? "en" : "es";
+  const voices = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(want));
+  const v = voices.find((x) => /karina|paloma|es-pr|es-us/i.test(`${x.name} ${x.lang}`)) ?? voices[0];
+  if (v) u.voice = v;
+  u.lang = v?.lang ?? (lang === "en" ? "en-US" : "es-US");
+  synth.speak(u);
+}
+
+function Switch({ on, label, onClick, a }: { on: boolean; label: string; onClick?: () => void; a: typeof AX["es"] }) {
+  const style = { background: on ? "#16a34a" : "#475569" };
+  return <button type="button" disabled={!onClick} aria-pressed={on} onClick={onClick} className="grid w-36 justify-items-center gap-1 text-xs font-semibold text-slate-700 disabled:opacity-60">
+    <span>{label}</span>
+    <span className="relative inline-block h-6 w-11 rounded-full transition" style={style}>
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+    </span>
+    <span>{on ? a.on : a.off}</span>
+  </button>;
+}
+
+function AxiraPanel({ lang, t, state, setState, log, openContact }: { lang: Lang; t: T; state: St; setState: SetSt; log: (l: string) => void; openContact: (id: string) => void }) {
+  const a = AX[lang];
+  const [alertsOn, setAlertsOn] = useState(false);
+  const [last, setLast] = useState("");
+  const said = useRef<Set<string>>(new Set());
+  const stRef = useRef(state);
+  useEffect(() => { stRef.current = state; }, [state]);
+  useEffect(() => {
+    if (!alertsOn) return;
+    const check = () => {
+      const fresh = demoAlerts(stRef.current, lang).filter((x) => !said.current.has(x));
+      if (!fresh.length) return;
+      fresh.forEach((x) => said.current.add(x));
+      const text = fresh.join(" ");
+      setLast(text); speakOut(text, lang);
+    };
+    check(); const id = window.setInterval(check, 60_000);
+    return () => window.clearInterval(id);
+  }, [alertsOn, lang]);
+  const flip = (ch: string, key: "on" | "follow") => {
+    const cur = state.channels[ch];
+    const next = !cur[key];
+    setState((st) => ({ ...st, channels: { ...st.channels, [ch]: { ...st.channels[ch], [key]: next } } }));
+    log(key === "on" ? a.logChannel(t.channels[ch], next) : a.logFollow(t.channels[ch], next));
+  };
+  const optedOut = state.prospects.filter((p) => !p.consent);
+  const card = "rounded-2xl bg-white p-5 shadow-sm";
+  return <div className="grid gap-4">
+    <section className={card}>
+      <h2 className="text-lg font-bold">{a.title}</h2>
+      <p className="mt-1 text-sm text-slate-600">{a.intro}</p>
+      <ul className="mt-4 grid gap-3">
+        {(["whatsapp", "messenger", "instagram"] as const).map((ch) => <li key={ch} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+          <strong className="min-w-28">{t.channels[ch]}</strong>
+          <span className="flex flex-wrap gap-4">
+            <Switch a={a} label={a.replies} on={state.channels[ch].on} onClick={() => flip(ch, "on")} />
+            <Switch a={a} label={a.follow} on={state.channels[ch].follow} onClick={() => flip(ch, "follow")} />
+          </span>
+        </li>)}
+        <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+          <span><strong>{a.calls}</strong><span className="block text-xs text-slate-500">{a.callsNote}</span></span>
+          <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">{a.active}</span>
+        </li>
+        <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+          <strong>{a.sms}</strong><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{a.soon}</span>
+        </li>
+      </ul>
+      <p className="mt-3 text-xs text-slate-500">{a.followNote}</p>
+    </section>
+
+    <section className={card}>
+      <h2 className="text-lg font-bold">🔔 {a.alertTitle}</h2>
+      <p className="mt-1 text-sm text-slate-600">{a.alertIntro}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <Switch a={a} label={a.alertTitle} on={alertsOn} onClick={() => { const n = !alertsOn; setAlertsOn(n); said.current.clear(); log(a.logAlerts(n)); }} />
+        <button type="button" className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white" onClick={() => {
+          const list = demoAlerts(state, lang); const text = list.length ? list.join(" ") : a.alertNone; setLast(text); speakOut(text, lang);
+        }}>🔊 {a.alertTry}</button>
+      </div>
+      {last && <p className="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{last}</p>}
+    </section>
+
+    <section className={card}>
+      <h2 className="text-lg font-bold">{a.optTitle}</h2>
+      <p className="mt-1 text-sm text-slate-600">{a.optIntro}</p>
+      {optedOut.length ? <ul className="mt-3 grid gap-2">{optedOut.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+        <button type="button" className="text-left font-semibold text-blue-700 underline" onClick={() => openContact(p.id)}>{p.name}</button>
+        <button type="button" className="rounded-lg px-3 py-1.5 text-sm" onClick={() => {
+          setState((st) => ({ ...st, prospects: st.prospects.map((x) => x.id === p.id ? { ...x, consent: true } : x) })); log(a.logOpt(p.name));
+        }}>{a.restore}</button>
+      </li>)}</ul> : <p className="mt-3 text-sm text-slate-500">{a.optNone}</p>}
+    </section>
+  </div>;
 }
