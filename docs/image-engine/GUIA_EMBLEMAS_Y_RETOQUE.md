@@ -45,3 +45,11 @@ máscara rembg → color. Coordenadas medidas con rejillas ampliadas de la foto 
 ## Notas legales
 Nombres inventados (BRUBUS, no "Brabus"); la forma del carro sigue siendo reconocible:
 bien para fondos de escenas, no como protagonista de anuncios.
+
+## Completar autos cortados (outpainting) — 6-dic-2026
+- PyTorch 2.9.1 desde PyPI (incluye libs CUDA; funciona en CPU). Modelos: `stable-diffusion-v1-5/stable-diffusion-inpainting`
+  (fp16, CreativeML OpenRAIL-M) + `latent-consistency/lcm-lora-sdv1-5` (6 pasos). Script: `tools/image-engine/outpaint.py`.
+- En CPU de 2 núcleos / 7 GB: máx. ~640×416, ~4–5 min por imagen; activar attention slicing y `vae.enable_tiling()` (sin eso, OOM).
+- Resultados: McLaren (parte trasera), AMG GT (frente), Huracán (frente), Mustang GTD (ala completa). Con GPU: más resolución.
+- Emblemas originales propios: toro (`bull.py`), caballo encabritado (`horse.py`) — nunca copiar logos reales.
+- Alinear emblemas pequeños a una línea de la carrocería medida (p. ej. la línea del bonete, 3.4° en el AMG GT), no al logo viejo.
