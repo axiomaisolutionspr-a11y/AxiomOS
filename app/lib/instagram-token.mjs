@@ -80,3 +80,25 @@ export async function refreshInstagramAccessToken({
 
   return { status: "refreshed", expiresAt };
 }
+
+/**
+ * Guarda el token que el dueño acaba de autorizar con «Connect Instagram». Usa el mismo seed_hash
+ * que la renovación automática, así getInstagramAccessToken lo usa y el cron lo sigue renovando.
+ * Sin INSTAGRAM_ACCESS_TOKEN en Vercel no se guarda (el sistema no sabría usarlo).
+ * @param {any} sql
+ * @param {{ token: string, expiresAt?: string | null, now?: Date }} input
+ * @param {Record<string, string | undefined>} [env]
+ */
+export async function storeInstagramAccessToken(sql, { token, expiresAt = null, now = new Date() }, env = process.env) {
+  const envToken = env.INSTAGRAM_ACCESS_TOKEN;
+  if (!sql || !envToken || typeof token !== "string" || token.length < 20) return { status: "not_stored" };
+  await sql`
+    INSERT INTO public.integration_tokens (name, token, seed_hash, expires_at, refreshed_at)
+    VALUES (${INSTAGRAM_TOKEN_NAME}, ${token}, ${hash(envToken)}, ${expiresAt}, ${now.toISOString()})
+    ON CONFLICT (name) DO UPDATE SET
+      token = EXCLUDED.token,
+      seed_hash = EXCLUDED.seed_hash,
+      expires_at = EXCLUDED.expires_at,
+      refreshed_at = EXCLUDED.refreshed_at`;
+  return { status: "stored" };
+}
