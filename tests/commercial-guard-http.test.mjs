@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import test from "node:test";
+import { existsSync } from "node:fs";
+// Estas pruebas arrancan la app compilada (next start). Sin `next build` no hay nada que probar: se saltan con aviso.
+const NO_BUILD = existsSync(".next/BUILD_ID") ? false : "falta `next build` (la app compilada); córrela después de compilar";
 
-test("compiled Brain routes price questions from all channels without contacting providers", async () => {
+test("compiled Brain routes price questions from all channels without contacting providers", { skip: NO_BUILD }, async () => {
   const port = 31300 + (process.pid % 500);
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start",
     "-p", String(port), "-H", "127.0.0.1"], {

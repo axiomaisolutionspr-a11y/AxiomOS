@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { loadPublishedCatalog } from "../app/lib/axira-catalog-store.js";
 import { answerFromCatalog, validateItemInput, LIMIT_ENFORCEMENT } from "../app/lib/axira-catalog-policy.js";
 
-const NOW = Date.parse("2026-11-20T20:00:00Z");
+// El seed publica con valid_from = now(): se pregunta un minuto después de correrlo, no en una fecha fija.
+const NOW = Date.now() + 60_000;
 const sqlFile = (p) => readFile(new URL(`../database/${p}`, import.meta.url), "utf8");
 
 async function setup() {

@@ -7,8 +7,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
+// Estas pruebas arrancan la app compilada (next start). Sin `next build` no hay nada que probar: se saltan con aviso.
+const NO_BUILD = existsSync(".next/BUILD_ID") ? false : "falta `next build` (la app compilada); córrela después de compilar";
 
-test("production commercial catalog answers only approved, current, authorized channels", { timeout: 90000 }, async () => {
+test("production commercial catalog answers only approved, current, authorized channels", { timeout: 90000, skip: NO_BUILD }, async () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const dataDir = await mkdtemp(join(tmpdir(), "axiomos-commercial-http-"));
   const port = 38358;
