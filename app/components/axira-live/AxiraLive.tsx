@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
 import { END_OF_TURN_MS, shouldBargeIn, userTranscript } from "../../lib/axira-turn-taking.mjs";
+import { WAKE_IDLE_CLOSE_MS, WAKE_REPLY, claimMic, isGoodbye } from "../../lib/axira-wake-word.mjs";
 import AxiraFace, { AXIRA_FACE, type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
 import "./axira-live.css";
 
+/** Llamada con «Hey Axira»: id distinto en cada llamada y lo que se dijo después de la frase. */
+export type AxiraWake = { id: number; question: string };
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
 export type AxiraAsk = (text: string, history: AxiraTurn[], language: "es" | "en") => Promise<{ ok: true; text: string; speech?: string } | { ok: false; error: string }>;
 type State = "idle" | "listening" | "thinking" | "speaking";
@@ -59,8 +62,8 @@ function chunks(text: string) {
   return out;
 }
 
-export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = AXIRA_FACE }: {
-  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; face?: FaceSet;
+export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = AXIRA_FACE, wake = null }: {
+  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; face?: FaceSet; wake?: AxiraWake | null;
 }) {
   const [lang, setLang] = useState<"es" | "en">("es");
   const [state, setState] = useState<State>("idle");
@@ -96,6 +99,9 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const committedRef = useRef("");         // lo que dijiste en reconocimientos anteriores del mismo turno
   const silenceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionRef = useRef(false);        // escuchando de forma continua (no solo un turno)
+  const wakeSeenRef = useRef(0);           // última llamada con «Hey Axira» ya atendida
+  const byWakeRef = useRef(false);         // abierta con la voz: se despide y se cierra sola
+  const closeRef = useRef<() => void>(() => {});
   useEffect(() => { stateRef.current = state; openRef.current = open; turnsRef.current = turns; });
 
   const setLevel = (v: number) => { levelRef.current = Math.max(levelRef.current, v); };
@@ -173,12 +179,27 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     });
   }, [lang, muted, handsFree, canListen, stopSpeaking]);
 
+  // Axira dice algo por su cuenta (p. ej. «Sí, dime» al llamarla): se escribe y se habla.
+  const announce = useCallback((text: string) => {
+    setTurns(prev => [...prev, { role: "assistant", text }]);
+    speak(text);
+  }, [speak]);
+
   const send = useCallback(async (text: string, viaVoice: boolean) => {
     const clean = text.trim().slice(0, 900);
     if (!clean || stateRef.current === "thinking") return;
     viaVoiceRef.current = viaVoice;
     stopListening(); stopSpeaking();
     setInterim(""); setNotice("");
+    if (byWakeRef.current && isGoodbye(clean)) {
+      // «Gracias, eso es todo»: se despide y vuelve a esperar «Hey Axira».
+      const bye = lang === "en" ? "You're welcome." : "Con gusto.";
+      setTurns(prev => [...prev, { role: "user", text: clean }, { role: "assistant", text: bye }]);
+      viaVoiceRef.current = false;
+      speak(bye);
+      setTimeout(() => { if (openRef.current) closeRef.current(); }, 1600);
+      return;
+    }
     const history = turnsRef.current.slice(-10);
     setTurns(prev => [...prev, { role: "user", text: clean }]);
     setState("thinking");
@@ -259,13 +280,41 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   useEffect(() => {
     openRef.current = open;
     if (!open) { stopListening(); stopSpeaking(); return; }
+    if (wake && wake.id === wakeSeenRef.current) return; // esta llamada ya se atendió
+    if (wake) {
+      // Llamada con «Hey Axira»: contesta como en el carro y se queda escuchando.
+      wakeSeenRef.current = wake.id;
+      greetedRef.current = true;
+      byWakeRef.current = true;
+      viaVoiceRef.current = true;
+      if (wake.question) { void send(wake.question, true); return; }
+      const reply = WAKE_REPLY[lang];
+      const timer = setTimeout(() => announce(reply), 0);
+      return () => { clearTimeout(timer); wakeSeenRef.current = 0; };
+    }
+    byWakeRef.current = false;
     if (greetedRef.current) return;
     greetedRef.current = true;
     viaVoiceRef.current = false;
     speak(greeting.es);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, wake?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const close = () => { stopListening(); stopSpeaking(); setInterim(""); setState("idle"); onClose(); };
+  const close = () => { stopListening(); stopSpeaking(); setInterim(""); setState("idle"); byWakeRef.current = false; onClose(); };
+  useEffect(() => { closeRef.current = close; });
+
+  // Mientras está abierta usa el micrófono: «Hey Axira» se aparta y vuelve al cerrarla.
+  useEffect(() => {
+    if (!open) return;
+    claimMic(true);
+    return () => claimMic(false);
+  }, [open]);
+
+  // Abierta con la voz: si no le hablas en un rato, se cierra sola y vuelve a esperar «Hey Axira».
+  useEffect(() => {
+    if (!open || state === "thinking" || state === "speaking" || interim) return;
+    const timer = setTimeout(() => { if (byWakeRef.current) closeRef.current(); }, WAKE_IDLE_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [open, state, interim, turns]);
 
   useEffect(() => () => { stopListening(); stopSpeaking(); }, [stopListening, stopSpeaking]);
 

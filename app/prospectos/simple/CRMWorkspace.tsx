@@ -18,6 +18,8 @@ import AxiraChannels, { type ChannelState } from "./AxiraChannels";
 import AxiraAsiste, { type AsisteTarget } from "./AxiraAsiste";
 import "./asiste.css";
 import AxiraLiveCRM from "./AxiraLiveCRM";
+import HeyAxira from "../../components/axira-live/HeyAxira";
+import type { AxiraWake } from "../../components/axira-live/AxiraLive";
 import CrmCommandBar, { type CrmAppt } from "./CrmCommandBar";
 import type { AccessState } from "../../lib/feature-access.mjs";
 import { unlockSpeech } from "../../components/axira-live/AxiraLive";
@@ -66,6 +68,7 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
   const [view,setView]=useState<View>("clientes");
   const [search,setSearch]=useState("");
   const [liveOpen,setLiveOpen]=useState(false);
+  const [wake,setWake]=useState<AxiraWake|null>(null);
   const [channelFilter,setChannelFilter]=useState("Todos");
   const [stageFilter,setStageFilter]=useState("Todos");
   const [ownerFilter,setOwnerFilter]=useState("Todos");
@@ -208,6 +211,9 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
       {mode==="demo"&&<section className="simple-demo" aria-label="Probar el demo"><label>Ejemplo de negocio<select value={sector} onChange={e=>changeSector(e.target.value as Sector)}><option value="optica">Óptica</option><option value="dealer">Dealer de autos</option></select></label><div><button className="simple-button primary" type="button" disabled={editing||saving} onClick={()=>flow===5?reset():advanceDemo()}><Icon name="spark" size={20}/>{["Probar con un mensaje","Ver qué responde Brain","Ver la respuesta del cliente","Ver el recordatorio","Terminar el ejemplo","Probar otra vez"][flow]}</button><small>Una demostración. No envía mensajes reales.</small></div></section>}
       <div className="simple-status" role="status" aria-live="polite">{status}</div>
       <CrmCommandBar mode={mode} contacts={contacts} appointments={appointments} setDemoRows={fn=>setDemoRows(fn)} showBar={!selected} voiceAccess={voiceAccess} />
+      {/* «Hey Axira»: siempre montado para que siga esperando la frase aunque abras un cliente. */}
+      <HeyAxira paused={liveOpen} showSwitch={!selected} onWake={question=>{setWake({id:Date.now(),question});setLiveOpen(true);}}/>
+      <AxiraLiveCRM open={liveOpen} wake={wake} onClose={()=>setLiveOpen(false)}/>
       {!selected?<>
         <section className="simple-heading"><p>AXIOMAI CRM</p><h1>{title}</h1><span>{view==="inicio"?"Tu centro de acción para responder, priorizar y avanzar oportunidades.":view==="clientes"?"Busca un cliente y abre su conversación.":"Aquí están los próximos contactos que programaste."}</span></section>
         <section className="crm-command fx-card" aria-label="Resumen de ventas">
@@ -220,7 +226,7 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
           </div>
           <div className="crm-pipeline" aria-label="Resumen del embudo"><span>Embudo activo</span><div><i style={{width:`${Math.min(100,contacts.length?((stats.opportunities+stats.won)/contacts.length)*100:0)}%`}}/></div><strong>{stats.won} ventas cerradas</strong></div>
         </section>
-        <section className="asiste-entry fx-card" aria-label="Axira Asiste"><div><span>AXIRA ASISTE</span><h2>Tu copiloto comercial</h2><p>Pregúntale a Axira a quién atender, qué contestar y cómo cerrar ventas. Nada se envía sin tu autorización.</p></div><div className="simple-actions"><button type="button" className="simple-button primary" onClick={()=>setAsiste({scope:"general",tab:"centro"})}><Icon name="spark"/>Centro de Atención</button><button type="button" className="simple-button secondary" onClick={()=>setAsiste({scope:"general",tab:"preguntar"})}>Consultar con Axira</button><button type="button" className="simple-button secondary" onClick={()=>{unlockSpeech();setLiveOpen(true);}}>🎙 Hablar con Axira</button></div></section><AxiraLiveCRM open={liveOpen} onClose={()=>setLiveOpen(false)}/>
+        <section className="asiste-entry fx-card" aria-label="Axira Asiste"><div><span>AXIRA ASISTE</span><h2>Tu copiloto comercial</h2><p>Pregúntale a Axira a quién atender, qué contestar y cómo cerrar ventas. Nada se envía sin tu autorización.</p></div><div className="simple-actions"><button type="button" className="simple-button primary" onClick={()=>setAsiste({scope:"general",tab:"centro"})}><Icon name="spark"/>Centro de Atención</button><button type="button" className="simple-button secondary" onClick={()=>setAsiste({scope:"general",tab:"preguntar"})}>Consultar con Axira</button><button type="button" className="simple-button secondary" onClick={()=>{unlockSpeech();setWake(null);setLiveOpen(true);}}>🎙 Hablar con Axira</button></div></section>
         <AxiraChannels mode={mode} initial={channels} />
         {mode==="live"&&<div className="simple-inbox-link"><a className="simple-button secondary" href="/prospectos/meta-inbox?channel=messenger"><Icon name="chat"/>Bandeja de Messenger</a><a className="simple-button secondary" href="/prospectos/agenda">📅 Agenda de citas</a></div>}
         <nav className="simple-tabs" aria-label="Ver clientes">{([{id:"inicio",label:"Por atender"},{id:"clientes",label:`Todos los clientes (${contacts.length})`},{id:"seguimientos",label:"Recordatorios"}] as const).map(item=><button type="button" key={item.id} aria-pressed={view===item.id} className={view===item.id?"active":""} onClick={()=>{setView(item.id);setSearch("");setStatus("");if(item.id==="clientes"){setFocusFilter("Todos");setChannelFilter("Todos");setStageFilter("Todos");setOwnerFilter("Todos");}}}>{item.label}{item.id==="inicio"&&attention.length>0&&<b>{attention.length}</b>}</button>)}</nav>

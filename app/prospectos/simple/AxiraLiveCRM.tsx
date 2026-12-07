@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback } from "react";
-import AxiraLive, { type AxiraAsk } from "../../components/axira-live/AxiraLive";
+import AxiraLive, { type AxiraAsk, type AxiraWake } from "../../components/axira-live/AxiraLive";
 import { adviceToSpeech } from "../../lib/axira-voice.mjs";
 import { askBusiness } from "./asiste-actions";
 
 // Axira en vivo dentro del CRM: conversa por voz usando Axira Asiste (lee los clientes, no envía nada).
-export default function AxiraLiveCRM({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function AxiraLiveCRM({ open, onClose, wake = null }: { open: boolean; onClose: () => void; wake?: AxiraWake | null }) {
   const ask: AxiraAsk = useCallback(async (text, _history, language) => {
     const question = language === "en" ? `${text}\n\n(Answer in English.)` : text;
     const r = await askBusiness(question);
@@ -19,6 +19,7 @@ export default function AxiraLiveCRM({ open, onClose }: { open: boolean; onClose
     <AxiraLive
       open={open}
       onClose={onClose}
+      wake={wake}
       ask={ask}
       subtitle="Tu copiloto comercial · CRM"
       greeting={{

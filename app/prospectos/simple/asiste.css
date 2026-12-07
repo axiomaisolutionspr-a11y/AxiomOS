@@ -100,3 +100,14 @@
 /* Los avisos ("Borrador guardado", "Corrección guardada"…) quedan visibles aunque estés más abajo en el panel. */
 .asiste-panel>.asiste-notice:not(:empty){position:sticky;top:64px;z-index:2;box-shadow:0 8px 20px rgba(0,0,0,.35)}
 .asiste-editor .asiste-notice:not(:empty){margin:0 0 10px}
+/* «Hey Axira»: interruptor y aviso de micrófono en espera */
+.hey-axira{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px;padding:14px 20px;border-radius:18px;background:linear-gradient(120deg,#0a1d3a,#102f5c);border:1px solid #2a5b9a;color:#fff}
+.hey-axira-copy{display:flex;flex-direction:column;gap:3px}.hey-axira-copy strong{font-size:16px}.hey-axira-copy span{font-size:13px;color:#c3d4ec;max-width:520px}
+.hey-axira[data-status="blocked"] .hey-axira-copy span{color:#fca5a5}
+.fx[data-fx-theme="claro"][data-fx-mode] .hey-axira{background:linear-gradient(135deg,#fff 0%,#eef5ff 100%);color:#0f172a;border-color:#cfe0f7}
+.fx[data-fx-theme="claro"][data-fx-mode] .hey-axira-copy span{color:#334155}
+.hey-axira-pill{position:fixed;left:16px;bottom:16px;z-index:60;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid #22c55e;background:#052e1c;color:#bbf7d0;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgb(0 0 0 / .35)}
+.hey-axira-pill i{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgb(34 197 94 / .7);animation:hey-axira-pulse 1.8s infinite}
+@keyframes hey-axira-pulse{70%{box-shadow:0 0 0 9px rgb(34 197 94 / 0)}100%{box-shadow:0 0 0 0 rgb(34 197 94 / 0)}}
+@media(prefers-reduced-motion:reduce){.hey-axira-pill i{animation:none}}
+@media(max-width:600px){.hey-axira{padding:12px 14px}.hey-axira-pill{left:10px;bottom:10px}}

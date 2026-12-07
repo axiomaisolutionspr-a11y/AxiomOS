@@ -9,6 +9,7 @@ import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js"
 import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
 import { pickVoice as pickSharedVoice } from "../lib/axira-voice.mjs";
 import { shouldBargeIn, userPart } from "../lib/axira-bargein.mjs";
+import { claimMic } from "../lib/axira-wake-word.mjs";
 import "./axira-voice.css";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
@@ -88,6 +89,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const fnRef = useRef({ interpret, execute });
   const listEnd = useRef<HTMLDivElement | null>(null);
   useEffect(() => { fnRef.current = { interpret, execute }; }, [interpret, execute]);
+  // Conversación abierta: «Hey Axira» suelta el micrófono hasta que termine.
+  useEffect(() => { if (!open) return; claimMic(true); return () => claimMic(false); }, [open]);
   useEffect(() => { logRef.current = log; listEnd.current?.scrollIntoView({ block: "end" }); }, [log]);
   useEffect(() => () => { openRef.current = false; recRef.current?.abort(); if (typeof window !== "undefined") window.speechSynthesis?.cancel(); }, []);
 
