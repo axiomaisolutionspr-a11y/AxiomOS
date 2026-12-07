@@ -4,11 +4,11 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { OPENNESS, VISEMES, textToVisemes, timeAtChar, timelineDuration, visemeAt } from "../../lib/axira-visemes.mjs";
 
 /** visemes=false: a still photo (no mouth frames); the voice level still drives the live ring. */
-export type FaceSet = { base: string; dir: string; w: number; h: number; region: [number, number, number, number]; visemes?: boolean };
+export type FaceSet = { base: string; dir: string; w: number; h: number; region: [number, number, number, number]; visemes?: boolean; focus?: string };
 /** Primera Axira (con boca animada a partir de un video). Se guarda para poder volver a ella. */
 export const AXIRA_FACE_V1: FaceSet = { base: "/axira/face/base.jpg", dir: "/axira/face/", w: 480, h: 576, region: [117, 138, 156, 212] };
 /** Axira actual (d1_sutil_s2, creada el 6-dic-2026). Foto fija hasta que tenga sus propias formas de boca. */
-export const AXIRA_FACE: FaceSet = { base: "/axira/face/axira-v2.jpg", dir: "/axira/face/", w: 480, h: 576, region: [117, 138, 156, 212], visemes: false };
+export const AXIRA_FACE: FaceSet = { base: "/axira/face/axira-v2.jpg", dir: "/axira/face/", w: 480, h: 576, region: [117, 138, 156, 212], visemes: false, focus: "50% 52%" };
 
 export type AxiraFaceHandle = {
   /** A new sentence started playing in the speech engine. */
@@ -105,7 +105,7 @@ const AxiraFace = forwardRef<AxiraFaceHandle, { face?: FaceSet; className?: stri
       stop() { const r = run.current; r.active = false; r.ended = true; },
     }), []);
 
-    return <canvas ref={canvasRef} className={className} width={face.w} height={face.h} role="img" aria-label={alt} />;
+    return <canvas ref={canvasRef} className={className} width={face.w} height={face.h} role="img" aria-label={alt} style={face.focus ? { objectPosition: face.focus } : undefined} />;
   },
 );
 
