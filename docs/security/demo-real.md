@@ -79,3 +79,20 @@ Recomendación: probar primero en una rama Neon de prueba, no en producción.
 - **Axira:** que llame al cliente en un P1 (llamada por Telnyx) y que el cliente confirme por SMS.
 - **Rotación de secretos:** un secreto por cliente para el puente, rotable.
 - **Escala:** cola y reintentos para muchos sitios y cámaras.
+
+## Registro de pruebas en Neon (7-dic-2026)
+
+- **Rama de prueba:** `qa-seguridad-demo-real-20261207` (`br-long-glitter-avh4z01i`), creada desde producción (`br-proud-frog-avxt19iu`) con autorización de Rolando.
+- **Migraciones:** `20261207` y `20261208` quedaron aplicadas ahí (13 tablas). Aplicarlas por segunda vez no dio error.
+- **Recorrido probado en Neon real, con las mismas consultas del código:**
+  - crear cliente, zona y equipos;
+  - armar la alarma;
+  - registrar el evento y abrir el incidente P2;
+  - reservar el SMS: la primera vez sí, la segunda no se duplica;
+  - cerrar como falsa alarma con nota.
+- **Rechazos comprobados:**
+  - editar la bitácora (solo se agrega);
+  - modo de alarma inválido;
+  - cerrar un incidente sin nota.
+- **Producción:** sigue sin el esquema `axiomos_security` (0 tablas).
+- **Datos de prueba que quedaron en la rama QA:** el cliente `site-qa-demo-0001`, con su incidente `INC-qa-1`.
