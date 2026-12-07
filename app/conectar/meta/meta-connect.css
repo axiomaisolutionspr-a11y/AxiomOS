@@ -1,0 +1,22 @@
+.meta-connect-page{min-height:100vh;display:grid;place-items:center;padding:32px;background:radial-gradient(circle at 15% 10%,#173760 0,#07111f 42%,#040811 100%);color:#eef6ff;font-family:Arial,sans-serif}
+.meta-connect-card{width:min(720px,100%);padding:clamp(28px,6vw,54px);border:1px solid rgba(118,190,255,.35);border-radius:28px;background:rgba(7,18,35,.9);box-shadow:0 30px 90px rgba(0,0,0,.4)}
+.meta-connect-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.meta-connect-eyebrow{color:#70d7ff;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.meta-connect-lang{color:#9cc8ff;font-size:14px;text-decoration:underline}
+.meta-connect-card h1{margin:14px 0 16px;font-size:clamp(30px,5.5vw,50px);line-height:1.05;letter-spacing:-.03em}
+.meta-connect-lead{margin:0;color:#bdcde0;font-size:18px;line-height:1.55}
+.meta-connect-list{display:grid;gap:12px;margin:26px 0;padding:0;list-style:none}
+.meta-connect-list li{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.055)}
+.meta-connect-list span{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:#226cff;font-weight:700}
+.meta-connect-list p{margin:0;color:#c9d6e8;line-height:1.45}.meta-connect-list strong{color:#fff}
+.meta-connect-result{margin:0 0 20px;padding:16px 18px;border-radius:16px;border:1px solid}
+.meta-connect-result strong{font-size:18px}.meta-connect-result p{margin:6px 0 0;line-height:1.45}
+.meta-connect-result.is-connected{background:rgba(22,163,74,.16);border-color:#22c55e;color:#bbf7d0}
+.meta-connect-result.is-cancelled{background:rgba(148,163,184,.14);border-color:#94a3b8;color:#e2e8f0}
+.meta-connect-result.is-error{background:rgba(220,38,38,.16);border-color:#f87171;color:#fecaca}
+.meta-connect-actions{display:grid;gap:12px}
+.meta-connect-button{display:block;width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:16px 20px;background:linear-gradient(90deg,#2374ff,#744dff);color:#fff;font-size:17px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+.meta-connect-button.is-secondary{background:transparent;border:1px solid #4b6a92;color:#cfe0f7}
+.meta-connect-button:disabled{opacity:.7;cursor:wait}
+.meta-connect-note{margin:16px 0 0;color:#8fa4bd;font-size:13px;line-height:1.5;text-align:center}
+.meta-connect-links{margin:10px 0 0;text-align:center;font-size:13px}.meta-connect-links a{color:#9cc8ff}

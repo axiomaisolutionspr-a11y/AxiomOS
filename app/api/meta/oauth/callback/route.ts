@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { safeReturnTo } from "../../../../lib/meta-connect.mjs";
 import { neon } from "@neondatabase/serverless";
 import { connectPageFromCode, saveMessengerPageToken, subscribeMessengerWebhook } from "../../../../lib/messenger-page-token.mjs";
 
@@ -25,7 +26,7 @@ function finish(request: NextRequest, path: string, params: Record<string, strin
 
 export async function GET(request: NextRequest) {
   const query = new URL(request.url).searchParams;
-  const returnTo = request.cookies.get("axiomai_meta_return_to")?.value || "/conectar/meta";
+  const returnTo = safeReturnTo(request.cookies.get("axiomai_meta_return_to")?.value);
   const state = query.get("state");
   const expected = request.cookies.get("axiomai_meta_oauth_state")?.value;
   const code = query.get("code");
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
     const webhook = await subscribeMessengerWebhook(String(result.token));
     if (webhook.ok) console.info("META_OAUTH_WEBHOOK_SUBSCRIBED", { pageId: result.pageId });
     else console.warn("META_OAUTH_WEBHOOK_SUBSCRIBE_FAILED", { reason: webhook.reason, errorCode: webhook.errorCode ?? null });
-    const response = finish(request, returnTo, { meta: "connected", page: String(result.pageName || "Página") });
+    const response = finish(request, returnTo, { meta: "connected", page: String(result.pageName || "Facebook Page") });
     response.cookies.set("axiomai_meta_connected", "1", { httpOnly: true, secure: true, sameSite: "lax", maxAge: 86400, path: "/" });
     return response;
   } catch (error) {

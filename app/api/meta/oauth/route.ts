@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { safeReturnTo } from "../../../lib/meta-connect.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ function getRedirectUri(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const returnTo = new URL(request.url).searchParams.get("return_to") || "/conectar/meta";
+  const returnTo = safeReturnTo(new URL(request.url).searchParams.get("return_to"));
   const state = crypto.randomUUID();
   const oauthUrl = new URL("https://www.facebook.com/" + GRAPH_VERSION + "/dialog/oauth");
   oauthUrl.searchParams.set("client_id", META_APP_ID);
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
     maxAge: 600,
     path: "/",
   });
-  response.cookies.set("axiomai_meta_return_to", returnTo.startsWith("/") ? returnTo : "/conectar/meta", {
+  response.cookies.set("axiomai_meta_return_to", returnTo, {
     httpOnly: true,
     secure: true,
     sameSite: "lax",
