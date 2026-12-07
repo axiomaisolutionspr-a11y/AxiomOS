@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
+import { END_OF_TURN_MS, shouldBargeIn, userTranscript } from "../../lib/axira-turn-taking.mjs";
 import AxiraFace, { AXIRA_FACE, type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
 import "./axira-live.css";
 
@@ -88,6 +89,13 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const openRef = useRef(open);
   const greetedRef = useRef(false);
   const stateRef = useRef<State>("idle");
+  // Turnos por voz: el micrófono sigue abierto mientras Axira habla para poder interrumpirla.
+  const spokenRef = useRef("");            // lo que Axira dice (o acaba de decir), para no confundir su voz con la tuya
+  const spokeUntilRef = useRef(0);         // hasta cuándo puede llegar eco de su voz al micrófono
+  const segsRef = useRef<Array<{ text: string; echo: boolean; nearSpeech: boolean }>>([]);
+  const committedRef = useRef("");         // lo que dijiste en reconocimientos anteriores del mismo turno
+  const silenceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionRef = useRef(false);        // escuchando de forma continua (no solo un turno)
   useEffect(() => { stateRef.current = state; openRef.current = open; turnsRef.current = turns; });
 
   const setLevel = (v: number) => { levelRef.current = Math.max(levelRef.current, v); };
@@ -121,28 +129,36 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   }, []);
 
   const stopListening = useCallback(() => {
+    sessionRef.current = false;
+    if (silenceRef.current) { clearTimeout(silenceRef.current); silenceRef.current = null; }
+    segsRef.current = []; committedRef.current = "";
     const rec = recRef.current;
     recRef.current = null;
     if (rec) { rec.onend = null; rec.onresult = null; rec.onerror = null; try { rec.abort(); } catch { /* ignore */ } }
   }, []);
 
-  const listenRef = useRef<() => void>(() => {});
+  const listenRef = useRef<(opts?: { keepSpeaking?: boolean }) => void>(() => {});
 
   const speak = useCallback((text: string) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const clean = speakableText(text);
+    const converse = handsFree && viaVoiceRef.current && canListen;
     const done = () => {
       speakingRef.current = false;
+      spokeUntilRef.current = Date.now() + 1500;
       if (!openRef.current) return;
-      setState("idle");
-      if (handsFree && viaVoiceRef.current && canListen) setTimeout(() => { if (openRef.current && stateRef.current === "idle") listenRef.current(); }, 350);
+      // En conversación continua el micrófono ya está abierto: se pasa directo a escuchar, sin perder tus primeras palabras.
+      if (converse) { if (recRef.current) setState("listening"); else listenRef.current(); }
+      else setState("idle");
     };
     if (muted || !synth || !clean) { done(); return; }
     stopSpeaking();
+    spokenRef.current = clean;
     const voice = pickVoice(synth.getVoices(), lang) as SpeechSynthesisVoice | null;
     const parts = chunks(clean);
     speakingRef.current = true;
     setState("speaking");
+    if (converse && !recRef.current) listenRef.current({ keepSpeaking: true });
     parts.forEach((part, i) => {
       const u = new SpeechSynthesisUtterance(part);
       u.lang = voice?.lang || (lang === "en" ? "en-US" : "es-US");
@@ -174,39 +190,68 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     speak(result.speech || result.text);
   }, [ask, lang, speak, stopListening, stopSpeaking]);
 
-  const listen = useCallback(() => {
+  const listen = useCallback((opts: { keepSpeaking?: boolean } = {}) => {
     const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Ctor) { setNotice(t.noMic); return; }
-    stopSpeaking(); stopListening();
-    const rec = new Ctor();
-    rec.lang = lang === "en" ? "en-US" : "es-US";
-    rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    let finalText = "";
-    rec.onresult = (e) => {
-      let live = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript; else live += r[0].transcript;
-      }
-      setInterim((finalText + " " + live).trim());
-      setLevel(0.7);
-    };
-    rec.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") setNotice(t.micDenied);
-      else if (e.error === "no-speech") setNotice("");
-      else if (e.error !== "aborted") setNotice(t.heard);
-    };
-    rec.onend = () => {
-      recRef.current = null;
-      const said = finalText.trim();
+    if (!opts.keepSpeaking) stopSpeaking();
+    stopListening();
+    sessionRef.current = true;
+
+    const heardNow = () => [committedRef.current, userTranscript(segsRef.current)].filter(Boolean).join(" ").trim();
+    const finish = () => {
+      if (silenceRef.current) { clearTimeout(silenceRef.current); silenceRef.current = null; }
+      const said = heardNow();
       if (said) void send(said, true);
-      else { setInterim(""); if (stateRef.current === "listening") setState("idle"); }
     };
-    recRef.current = rec;
+
+    const start = () => {
+      const rec = new Ctor();
+      rec.lang = lang === "en" ? "en-US" : "es-US";
+      // Continuo: una pausa corta a mitad de la frase ya no corta lo que dices; el fin de turno lo decide el silencio.
+      rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+      segsRef.current = [];
+      rec.onresult = (e) => {
+        const now = Date.now();
+        const speaking = speakingRef.current;
+        for (let i = 0; i < e.results.length; i++) {
+          const text = e.results[i][0].transcript;
+          const prev = segsRef.current[i];
+          // Lo que empezó mientras Axira hablaba (o justo después) se compara con lo que ella dijo: si es su voz, se ignora.
+          const nearSpeech = prev ? prev.nearSpeech : (speaking || now < spokeUntilRef.current);
+          const echo = nearSpeech ? !shouldBargeIn(text, spokenRef.current) : false;
+          segsRef.current[i] = { text, echo, nearSpeech };
+        }
+        const said = heardNow();
+        if (!said) return;
+        if (speakingRef.current) { stopSpeaking(); viaVoiceRef.current = true; }
+        setState("listening");
+        setInterim(said);
+        setLevel(0.7);
+        if (silenceRef.current) clearTimeout(silenceRef.current);
+        silenceRef.current = setTimeout(finish, END_OF_TURN_MS);
+      };
+      rec.onerror = (e) => {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") { sessionRef.current = false; setNotice(t.micDenied); }
+        else if (e.error !== "no-speech" && e.error !== "aborted") setNotice(t.heard);
+      };
+      rec.onend = () => {
+        if (recRef.current !== rec) return;
+        recRef.current = null;
+        // El navegador corta el reconocimiento cada cierto tiempo: se guarda lo oído y se vuelve a abrir.
+        committedRef.current = heardNow();
+        segsRef.current = [];
+        if (sessionRef.current && openRef.current && stateRef.current !== "thinking") { try { start(); return; } catch { /* sigue abajo */ } }
+        if (committedRef.current) finish();
+        else if (stateRef.current === "listening") setState("idle");
+      };
+      recRef.current = rec;
+      rec.start();
+    };
+
     setNotice(""); setInterim("");
-    setState("listening");
-    try { rec.start(); } catch { setState("idle"); }
+    if (!opts.keepSpeaking) setState("listening");
+    try { start(); } catch { sessionRef.current = false; if (!opts.keepSpeaking) setState("idle"); }
   }, [lang, send, stopListening, stopSpeaking, t]);
   useEffect(() => { listenRef.current = listen; }, [listen]);
 
@@ -229,8 +274,13 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const status = state === "listening" ? t.listening : state === "thinking" ? t.thinking : state === "speaking" ? t.speaking : t.idle;
   const micAction = () => {
     unlockSpeech();
-    if (state === "listening") { const r = recRef.current; if (r) { try { r.stop(); } catch { /* ignore */ } } return; }
-    if (state === "speaking") { stopSpeaking(); setState("idle"); return; }
+    // Escuchando: envía ya lo que dijiste (sin esperar la pausa). Hablando: la calla y te escucha.
+    if (state === "listening") {
+      const said = [committedRef.current, userTranscript(segsRef.current)].filter(Boolean).join(" ").trim();
+      if (said) void send(said, true); else { stopListening(); setInterim(""); setState("idle"); }
+      return;
+    }
+    if (state === "speaking") { stopSpeaking(); if (recRef.current) setState("listening"); else listen(); return; }
     listen();
   };
 
