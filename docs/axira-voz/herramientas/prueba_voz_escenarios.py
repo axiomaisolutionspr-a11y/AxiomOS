@@ -1,0 +1,30 @@
+from playwright.sync_api import sync_playwright
+import json
+def J(p,x): return p.evaluate(x)
+with sync_playwright() as pw:
+    b=pw.chromium.launch(); p=b.new_page(viewport={"width":420,"height":800})
+    errs=[]; p.on("pageerror", lambda e: errs.append(str(e)))
+    p.add_init_script(path="mock.js"); p.goto("file:///tmp/axh/out/index.html")
+    p.click(".axv-bigorb"); p.wait_for_timeout(2000)
+    print("A greet:", J(p,"__spoken"))
+    print("A say1:", J(p,"__say('a quién le doy seguimiento hoy')")); p.wait_for_timeout(1300)
+    print("A filler:", J(p,"__spoken.slice(-1)"), "| estado:", p.inner_text(".axv-head span[aria-live]"))
+    print("A eco de la frase no corta:", J(p,"__say('dame un momento estoy revisando', false)")); p.wait_for_timeout(300)
+    print("A estado tras eco:", p.inner_text(".axv-head span[aria-live]"))
+    print("A corrección:", J(p,"__say('no, mejor los de mañana', false)")); p.wait_for_timeout(2200)
+    print("A pedidos:", J(p,"__asked")); p.wait_for_timeout(5500)
+    print("A habló:", J(p,"__spoken.slice(-3)"))
+    # B: interrumpir mientras habla
+    J(p,"window.__delay=200"); J(p,"__say('dime todo lo que tengas pendiente para esta semana con todos los clientes del CRM')"); p.wait_for_timeout(1500)
+    print("B estado:", p.inner_text(".axv-head span[aria-live]"))
+    print("B eco no corta:", J(p,"__say('respuesta para dime todo lo que', false)")); p.wait_for_timeout(200)
+    print("B estado tras eco:", p.inner_text(".axv-head span[aria-live]"))
+    print("B habla encima:", J(p,"__say('respuesta para dime cancela la cita de Pedro', false)")); p.wait_for_timeout(1800)
+    print("B pedidos:", J(p,"__asked.slice(-1)"), "| cortada:", "<<CORTADA>>" in J(p,"__spoken"))
+    p.wait_for_timeout(4000)
+    # C: tarda mucho
+    J(p,"window.__delay=16000"); J(p,"__say('busca las citas de mañana')"); p.wait_for_timeout(16500)
+    sp=J(p,"__spoken"); print("C frases:", [x for x in sp if 'CRM' in x or 'Sigo' in x or 'Todavía' in x])
+    p.wait_for_timeout(2500); print("C respuesta:", J(p,"__spoken.slice(-1)"))
+    p.screenshot(path="/tmp/axh/shot.png")
+    print("errores:", errs); b.close()
