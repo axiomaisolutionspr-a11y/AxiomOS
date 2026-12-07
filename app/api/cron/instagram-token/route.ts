@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cronAuthorized } from "../../../lib/send-guard.mjs";
 import { neon } from "@neondatabase/serverless";
 import { refreshInstagramAccessToken } from "../../../lib/instagram-token.mjs";
 
@@ -6,11 +7,10 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // Called daily by Vercel Cron (vercel.json). Refreshes at most once every 7 days,
-// so an outside call cannot do more than an early refresh. If CRON_SECRET is set,
-// Vercel sends it as a Bearer token and anything else is rejected.
+// so an outside call cannot do more than an early refresh. Vercel sends CRON_SECRET as a
+// Bearer token and anything else is rejected (in production, a missing CRON_SECRET rejects all).
 export async function GET(request: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 

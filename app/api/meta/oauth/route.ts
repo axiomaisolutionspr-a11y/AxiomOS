@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { safeReturnPath } from "../../../lib/send-guard.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
     maxAge: 600,
     path: "/",
   });
-  response.cookies.set("axiomai_meta_return_to", returnTo.startsWith("/") ? returnTo : "/conectar/meta", {
+  response.cookies.set("axiomai_meta_return_to", safeReturnPath(returnTo), {
     httpOnly: true,
     secure: true,
     sameSite: "lax",

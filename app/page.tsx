@@ -568,7 +568,6 @@ export default function Home() {
         | {
             ok?: boolean;
             error?: string;
-            prospectId?: string;
           }
         | null;
 
@@ -582,10 +581,7 @@ export default function Home() {
         );
       }
 
-      console.log(
-        "AxiomOS CRM: prospecto guardado.",
-        crmData.prospectId
-      );
+      console.log("AxiomOS CRM: prospecto guardado.");
 
       // =====================================================
       // 2. ENVIAR EMAIL DE LA SOLICITUD

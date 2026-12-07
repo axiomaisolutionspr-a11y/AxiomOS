@@ -5,6 +5,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { revalidatePath } from "next/cache";
 import { bridgeTexml, toE164 } from "../../lib/crm-outreach.mjs";
+import { PREVIEW_BLOCK_MESSAGE, realSendsAllowed } from "../../lib/send-guard.mjs";
 
 function e164(value: string) {
   const clean = value.trim();
@@ -120,6 +121,7 @@ export async function startSimpleCall(
 
   const id = String(data.get("id") || "");
   if (!/^\d+$/.test(id)) return { ok: false, error: "El contacto no es válido." };
+  if (!realSendsAllowed()) return { ok: false, error: PREVIEW_BLOCK_MESSAGE };
 
   const apiKey = process.env.TELNYX_API_KEY;
   const appId = process.env.TELNYX_TEXML_APP_ID;
@@ -224,6 +226,7 @@ export async function startBridgeCall(
 
   const id = String(data.get("id") || "");
   if (!/^\d+$/.test(id)) return { ok: false, error: "El contacto no es válido." };
+  if (!realSendsAllowed()) return { ok: false, error: PREVIEW_BLOCK_MESSAGE };
 
   const apiKey = process.env.TELNYX_API_KEY;
   const appId = process.env.TELNYX_TEXML_APP_ID;

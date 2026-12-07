@@ -12,7 +12,15 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copias de respaldo de la portada: no son rutas ni se publican.
+    "page_BACKUP*.tsx",
+    "app/page_BACKUP*.tsx",
   ]),
+  {
+    // Script CommonJS de pruebas.
+    files: ["**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off", "@next/next/no-assign-module-variable": "off" },
+  },
 ]);
 
 export default eslintConfig;

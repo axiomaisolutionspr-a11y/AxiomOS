@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cronAuthorized } from "../../../lib/send-guard.mjs";
 import { neon } from "@neondatabase/serverless";
 import { runFollowUps } from "../../../lib/axira-followups.mjs";
 import { sendWhatsAppText } from "../../../lib/whatsapp-send";
@@ -6,17 +7,14 @@ import { sendWhatsAppText } from "../../../lib/whatsapp-send";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// Llamado cada hora por Vercel Cron (vercel.json). Si CRON_SECRET existe,
-// Vercel lo manda como Bearer y cualquier otra llamada se rechaza.
+// Llamado cada hora por Vercel Cron (vercel.json). Vercel manda CRON_SECRET como Bearer;
+// cualquier otra llamada se rechaza. En producción, sin CRON_SECRET se rechaza todo.
 // Solo envía mensajes reales en producción; en Preview siempre es simulación,
 // porque Preview comparte la base de datos y no debe escribirle a clientes.
 export async function GET(request: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
-  // Sin CRON_SECRET, una llamada externa solo podría adelantar seguimientos que ya
-  // tocaban: la base impide repetir y las reglas de horario y ventana siguen aplicando.
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) return NextResponse.json({ status: "sin_base" }, { status: 500 });

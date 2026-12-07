@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { safeReturnPath } from "../../../../lib/send-guard.mjs";
 import { neon } from "@neondatabase/serverless";
 import { connectPageFromCode, saveMessengerPageToken, subscribeMessengerWebhook } from "../../../../lib/messenger-page-token.mjs";
 
@@ -25,7 +26,7 @@ function finish(request: NextRequest, path: string, params: Record<string, strin
 
 export async function GET(request: NextRequest) {
   const query = new URL(request.url).searchParams;
-  const returnTo = request.cookies.get("axiomai_meta_return_to")?.value || "/conectar/meta";
+  const returnTo = safeReturnPath(request.cookies.get("axiomai_meta_return_to")?.value);
   const state = query.get("state");
   const expected = request.cookies.get("axiomai_meta_oauth_state")?.value;
   const code = query.get("code");

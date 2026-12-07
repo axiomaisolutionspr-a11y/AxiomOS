@@ -1,3 +1,5 @@
+import { realSendsAllowed } from "./send-guard.mjs";
+
 type SmsAlertData = {
   callerName?: string | null;
   callerCompany?: string | null;
@@ -63,6 +65,12 @@ export async function sendSmsAlert(
       sent: false,
       reason: "SMS_DISABLED",
     };
+  }
+
+  // Preview comparte la base de producción: nunca manda SMS reales salvo excepción explícita.
+  if (!realSendsAllowed()) {
+    console.log("SMS no enviado: versión Preview.");
+    return { sent: false, reason: "PREVIEW_BLOCKED" };
   }
 
   /*

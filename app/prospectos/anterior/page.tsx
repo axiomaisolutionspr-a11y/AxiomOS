@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { revalidatePath } from "next/cache";
+import { PREVIEW_BLOCK_MESSAGE, realSendsAllowed } from "../../lib/send-guard.mjs";
 import WhatsAppAvisos from "../WhatsAppAvisos";
 import CerrarSesionButton from "../CerrarSesionButton";
 
@@ -308,6 +309,7 @@ function telefonoE164(valor: string) {
 
 async function iniciarLlamadaAxiomAI(formData: FormData) {
   "use server";
+  if (!realSendsAllowed()) throw new Error(PREVIEW_BLOCK_MESSAGE);
 
   console.log("=== AXIOMOS OUTBOUND: INICIO ===");
 

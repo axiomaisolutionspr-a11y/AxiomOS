@@ -1,3 +1,4 @@
+import { verifyTelnyxSignature } from "../../lib/send-guard.mjs";
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import { sendSmsAlert } from "../../lib/send-sms-alert";
@@ -157,7 +158,25 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const webhook = await request.json();
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 1024 * 1024) {
+      return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+    }
+    // Firma Ed25519 de Telnyx. Modo observación hasta que TELNYX_PUBLIC_KEY esté configurada
+    // y se confirme en los registros; se exige con AXIOMOS_TELNYX_SIGNATURE_ENFORCE=true.
+    const telnyxSignature = verifyTelnyxSignature({
+      rawBody,
+      signature: request.headers.get("telnyx-signature-ed25519"),
+      timestamp: request.headers.get("telnyx-timestamp"),
+      publicKeyB64: process.env.TELNYX_PUBLIC_KEY,
+    });
+    if (!telnyxSignature.valid) {
+      console.warn("TELNYX_SIGNATURE_SHADOW", { result: telnyxSignature.reason });
+      if (process.env.AXIOMOS_TELNYX_SIGNATURE_ENFORCE === "true") {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    }
+    const webhook = JSON.parse(rawBody);
 
     const eventType = webhook?.event_type ?? null;
 

@@ -1,3 +1,4 @@
+import { whatsappWebhookDecision } from "../../lib/send-guard.mjs";
 import { axiraReplyEnabled } from "../../lib/axira-channels.mjs";
 import {
   NextRequest,
@@ -555,16 +556,21 @@ export async function POST(
     const signatureAssessment = assessMetaWebhookSignature(
       rawBody,request.headers.get("x-hub-signature-256"),process.env.META_APP_SECRET
     );
-    // Safe rollout: observation only until signed production events are confirmed.
-    // If the provider strips Meta's signature, fail-closed would disrupt Axira.
+    // Dualhook no reenvía una firma de Meta válida (verificado en los registros de producción).
+    // Con WHATSAPP_WEBHOOK_TOKEN configurado se exige ese token; sin él se mantiene el modo observación.
+    const webhookDecision = whatsappWebhookDecision({
+      signatureValid: signatureAssessment.valid,
+      tokenFromQuery: request.nextUrl.searchParams.get("token"),
+      tokenFromHeader: request.headers.get("x-axiomos-webhook-token"),
+    });
     if(!signatureAssessment.valid) {
       console.warn("WHATSAPP_SIGNATURE_SHADOW",{
         result:signatureAssessment.reason,
-        enforcement:process.env.AXIOMOS_WHATSAPP_SIGNATURE_ENFORCE==="true"
+        decision:webhookDecision.reason
       });
-      if(process.env.AXIOMOS_WHATSAPP_SIGNATURE_ENFORCE==="true") {
-        return NextResponse.json({error:"Invalid webhook signature"},{status:401});
-      }
+    }
+    if(!webhookDecision.accept) {
+      return NextResponse.json({error:"Unauthorized"},{status:401});
     }
     const body = JSON.parse(rawBody);
 

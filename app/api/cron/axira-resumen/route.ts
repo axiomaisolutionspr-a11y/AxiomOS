@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cronAuthorized } from "../../../lib/send-guard.mjs";
 import { neon } from "@neondatabase/serverless";
 import { dailySummary, prHour, reminderEmail } from "../../../lib/axira-daily.mjs";
 
@@ -13,7 +14,7 @@ const SUMMARY_HOUR = Number(process.env.AXIRA_RESUMEN_HORA ?? 7); // hora de Pue
 // Le escribe solo al correo del dueño (EMAIL_ALERT_TO), nunca a clientes.
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && request.headers.get("authorization") !== `Bearer ${cronSecret}`) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!cronAuthorized(request.headers.get("authorization"))) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   if (!process.env.DATABASE_URL) return NextResponse.json({ status: "sin_base" }, { status: 500 });
   const sql = neon(process.env.DATABASE_URL);
   const live = process.env.VERCEL_ENV === "production" && String(process.env.EMAIL_ENABLED).toLowerCase() === "true";

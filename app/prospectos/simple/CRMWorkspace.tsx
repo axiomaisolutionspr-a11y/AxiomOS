@@ -59,10 +59,10 @@ function revealForm(el: HTMLFormElement | null) {
   });
 }
 
-export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,channels,appointments=[],voiceAccess}:{mode:"live"|"demo";initialContacts:Contact[];look?:CrmLook;channels?:ChannelState[];appointments?:CrmAppt[];voiceAccess?:AccessState}) {
+export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,channels,appointments=[],voiceAccess,demoNow}:{mode:"live"|"demo";demoNow?:number;initialContacts:Contact[];look?:CrmLook;channels?:ChannelState[];appointments?:CrmAppt[];voiceAccess?:AccessState}) {
   const router=useRouter();
   const [sector,setSector]=useState<Sector>("optica");
-  const [demoRows,setDemoRows]=useState<Contact[]>(()=>demoContacts("optica"));
+  const [demoRows,setDemoRows]=useState<Contact[]>(()=>demoContacts("optica",demoNow));
   const [view,setView]=useState<View>("clientes");
   const [search,setSearch]=useState("");
   const [liveOpen,setLiveOpen]=useState(false);

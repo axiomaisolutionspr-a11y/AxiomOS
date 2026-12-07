@@ -536,18 +536,13 @@ export async function POST(request: NextRequest) {
         follow_up_at
     `;
 
+    // Ruta pública: no devolver datos del prospecto existente (id, etapa, seguimiento),
+    // porque permitirían averiguar si un teléfono ya es cliente y en qué etapa está.
+    void rows;
     return NextResponse.json({
       ok: true,
       saved: true,
-      prospectId: rows[0]?.id ?? null,
-      prospectKey,
       submissionId,
-      crmStage:
-        rows[0]?.crm_stage ??
-        automaticStage,
-      followUpAt:
-        rows[0]?.follow_up_at ??
-        automaticFollowUpAt,
       brainPriority:
         normalizedBrainPriority,
       suggestedAction,
@@ -561,10 +556,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "No se pudo registrar el prospecto en AxiomOS.",
+        error: "No se pudo registrar el prospecto en AxiomOS.",
       },
       { status: 500 }
     );
