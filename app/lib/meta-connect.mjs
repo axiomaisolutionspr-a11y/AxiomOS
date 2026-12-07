@@ -4,9 +4,9 @@
 const FALLBACK = "/conectar/meta";
 
 /** Solo rutas de este mismo sitio: «/algo», nunca «//otro-sitio» ni «/\otro-sitio» (redirección abierta). */
-export function safeReturnTo(value) {
+export function safeReturnTo(value, fallback = FALLBACK) {
   const v = String(value || "");
-  if (!v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\") || /[\u0000-\u001f]/.test(v)) return FALLBACK;
+  if (!v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\") || /[\u0000-\u001f]/.test(v)) return fallback;
   return v.slice(0, 300);
 }
 
@@ -100,4 +100,95 @@ export function connectResult(params, lang = "en") {
     return { kind: "error", title: t.errorTitle, body: t.reasons[reason] || t.reasons.default };
   }
   return { kind: "none", title: "", body: "" };
+}
+
+// ---------- «Connect Instagram» (/conectar/instagram) ----------
+export const IG_COPY = {
+  en: {
+    eyebrow: "AxiomAI Brain · Instagram",
+    title: "Connect your Instagram professional account",
+    lead: "Connect the business's Instagram professional account so customer Direct Messages arrive in the AxiomAI CRM inbox, where the business (and its AI assistant, Axira) can read and answer them.",
+    steps: [
+      ["Log in with Instagram", "You will see Instagram's login window. Log in with the business account and approve the permissions."],
+      ["We read the account's username and ID (instagram_business_basic)", "So the CRM shows which account is connected and routes each incoming message to this business."],
+      ["Read and reply to Direct Messages (instagram_business_manage_messages)", "Messages appear in the CRM inbox and replies go back to the customer in Instagram, within Meta's 24-hour window. No promotional or unsolicited messages."],
+    ],
+    button: "Continue with Instagram",
+    opening: "Opening Instagram…",
+    note: "We only request the permissions needed to receive and answer your account's Direct Messages. The access token is kept only on our server and is never shown or shared.",
+    inbox: "Open the Customer Inbox",
+    again: "Connect again",
+    privacy: "Privacy Policy",
+    deletion: "Data deletion",
+    language: "Español",
+    connectedTitle: (u) => `Connected: @${u}`,
+    idLabel: "Instagram user ID",
+    connectedBody: "Your Instagram account is connected and subscribed to messages. Send it a Direct Message from another Instagram account and it will appear in the Customer Inbox.",
+    webhookWarn: "Connected, but Meta did not confirm the message subscription. Contact AxiomAI support.",
+    cancelledTitle: "Connection cancelled",
+    cancelledBody: "You closed the Instagram window before approving. Nothing was changed.",
+    errorTitle: "We couldn't connect the Instagram account",
+    reasons: {
+      wrong_account: "That is not the Instagram account configured for this business. Log in with the business's Instagram account. Nothing was changed.",
+      missing_permissions: "Both permissions are needed to receive and answer messages. Try again and approve them. Nothing was changed.",
+      server_config: "The server is not fully configured yet. Contact AxiomAI support.",
+      state: "The login session expired. Please try again.",
+      network: "We couldn't reach Instagram. Check your connection and try again.",
+      not_stored: "The connection could not be saved. Contact AxiomAI support.",
+      preview: "This is a test copy of the site: connections are only saved on www.axiomaisolutions.org. Nothing was changed.",
+      default: "Instagram did not approve the connection. Please try again.",
+    },
+  },
+  es: {
+    eyebrow: "AxiomAI Brain · Instagram",
+    title: "Conecta tu cuenta profesional de Instagram",
+    lead: "Conecta la cuenta profesional de Instagram del negocio para que los mensajes directos lleguen al buzón del CRM de AxiomAI, donde el negocio (y su asistente Axira) los lee y los contesta.",
+    steps: [
+      ["Inicia sesión con Instagram", "Verás la ventana de Instagram. Entra con la cuenta del negocio y aprueba los permisos."],
+      ["Leemos el usuario y el ID de la cuenta (instagram_business_basic)", "Para que el CRM muestre qué cuenta está conectada y lleve cada mensaje a este negocio."],
+      ["Leer y contestar mensajes directos (instagram_business_manage_messages)", "Los mensajes salen en el buzón del CRM y las respuestas llegan al cliente en Instagram, dentro de la ventana de 24 horas de Meta. Nada de promociones ni mensajes no pedidos."],
+    ],
+    button: "Continuar con Instagram",
+    opening: "Abriendo Instagram…",
+    note: "Solo pedimos los permisos necesarios para recibir y contestar los mensajes directos de tu cuenta. El token de acceso se guarda solo en nuestro servidor y nunca se muestra ni se comparte.",
+    inbox: "Abrir el buzón de clientes",
+    again: "Conectar otra vez",
+    privacy: "Política de privacidad",
+    deletion: "Borrar datos",
+    language: "English",
+    connectedTitle: (u) => `Conectada: @${u}`,
+    idLabel: "ID de usuario de Instagram",
+    connectedBody: "Tu cuenta de Instagram quedó conectada y suscrita a los mensajes. Escríbele un mensaje directo desde otra cuenta y aparecerá en el buzón de clientes.",
+    webhookWarn: "Conectada, pero Meta no confirmó la suscripción a los mensajes. Comunícate con AxiomAI.",
+    cancelledTitle: "Conexión cancelada",
+    cancelledBody: "Cerraste la ventana de Instagram antes de aprobar. No se cambió nada.",
+    errorTitle: "No pudimos conectar la cuenta de Instagram",
+    reasons: {
+      wrong_account: "Esa no es la cuenta de Instagram configurada para este negocio. Entra con la cuenta del negocio. No se cambió nada.",
+      missing_permissions: "Hacen falta los dos permisos para recibir y contestar mensajes. Intenta otra vez y apruébalos. No se cambió nada.",
+      server_config: "El servidor todavía no está configurado. Comunícate con AxiomAI.",
+      state: "La sesión de inicio expiró. Intenta otra vez.",
+      network: "No pudimos comunicarnos con Instagram. Revisa la conexión e intenta otra vez.",
+      not_stored: "No se pudo guardar la conexión. Comunícate con AxiomAI.",
+      preview: "Esta es una copia de prueba del sitio: las conexiones solo se guardan en www.axiomaisolutions.org. No se cambió nada.",
+      default: "Instagram no aprobó la conexión. Intenta otra vez.",
+    },
+  },
+};
+
+const clean = (v, max) => String(v || "").replace(/[^\w.\-]/g, "").slice(0, max);
+
+/** Resultado al volver de Instagram (?ig=connected|cancelled|error&username=&id=&reason=&webhook=). */
+export function instagramResult(params, lang = "en") {
+  const t = IG_COPY[pickLang(lang)];
+  const ig = params?.ig;
+  if (ig === "connected") {
+    const username = clean(params?.username, 40) || "instagram";
+    const id = clean(params?.id, 30).replace(/\D/g, "");
+    const webhookOk = params?.webhook !== "failed";
+    return { kind: "connected", title: t.connectedTitle(username), body: webhookOk ? t.connectedBody : t.webhookWarn, id, idLabel: t.idLabel };
+  }
+  if (ig === "cancelled") return { kind: "cancelled", title: t.cancelledTitle, body: t.cancelledBody, id: "", idLabel: "" };
+  if (ig === "error") return { kind: "error", title: t.errorTitle, body: t.reasons[String(params?.reason || "")] || t.reasons.default, id: "", idLabel: "" };
+  return { kind: "none", title: "", body: "", id: "", idLabel: "" };
 }

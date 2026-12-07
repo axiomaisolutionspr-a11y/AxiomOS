@@ -20,3 +20,4 @@
 .meta-connect-button:disabled{opacity:.7;cursor:wait}
 .meta-connect-note{margin:16px 0 0;color:#8fa4bd;font-size:13px;line-height:1.5;text-align:center}
 .meta-connect-links{margin:10px 0 0;text-align:center;font-size:13px}.meta-connect-links a{color:#9cc8ff}
+.meta-connect-id{font-size:15px}.meta-connect-id code{font-size:15px;background:rgba(0,0,0,.25);padding:2px 8px;border-radius:6px}
