@@ -40,8 +40,8 @@ function displayName(c: Contact) {
 const show12 = (min: number) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, "0")} ${min < 720 ? "AM" : "PM"}`;
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
-export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows, showBar = true, voiceAccess, solo = false }: {
-  mode: "live" | "demo"; contacts: Contact[]; appointments: CrmAppt[]; setDemoRows: (fn: (rows: Contact[]) => Contact[]) => void; showBar?: boolean; voiceAccess?: VoiceAccess; solo?: boolean;
+export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows, showBar = true, voiceAccess, solo = false, wake = null }: {
+  mode: "live" | "demo"; contacts: Contact[]; appointments: CrmAppt[]; setDemoRows: (fn: (rows: Contact[]) => Contact[]) => void; showBar?: boolean; voiceAccess?: VoiceAccess; solo?: boolean; wake?: { id: number; question: string } | null;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -240,7 +240,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const examples = ["¿A quién le damos seguimiento hoy?", "Organízame el día", "¿Qué me recomiendas?", "¿Qué citas tengo mañana?"];
   const today = localDateString(new Date());
   const demo = mode === "demo";
-  const voice = <AxiraVoice lang="es" solo={solo} interpret={interpret} execute={execute}
+  const voice = <AxiraVoice lang="es" solo={solo} wake={wake} interpret={interpret} execute={execute}
     access={demo ? { state: "trial", usable: true, daysLeft: 30, endsAt: null } : voiceAccess} demoAccess={demo}
     onFirstUse={demo ? undefined : startVoiceTrial}
     onRenew={demo ? async () => ({ error: "En el demo no se cobra. En el CRM del cliente este botón abre el pago seguro de Stripe." }) : startVoiceCheckout}

@@ -59,7 +59,8 @@ const T = {
 type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
-export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false }: {
+export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false, wake = null }: {
+  wake?: { id: number; question: string } | null;
   lang?: "es" | "en"; interpret: (text: string) => VoiceReview | Promise<VoiceReview>; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
   examples: string[]; note?: string; floating?: boolean; solo?: boolean;
   access?: VoiceAccess; onFirstUse?: () => Promise<VoiceAccess | null>; onRenew?: () => Promise<{ url?: string; error?: string }>; demoAccess?: boolean;
@@ -282,6 +283,21 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     talkThenListen(c.hello);
     if (acc?.state === "new" && onFirstUse) { const next = await onFirstUse(); if (next) setAcc(next); }
   };
+  // «Hey Axira»: abre la conversación como si se hubiera tocado el botón; si ya dijiste la pregunta, la atiende directo.
+  const wakeRef = useRef({ start, handle });
+  useEffect(() => { wakeRef.current = { start, handle }; });
+  const wakeSeenRef = useRef(0);
+  useEffect(() => {
+    if (!wake || wake.id === wakeSeenRef.current || openRef.current) return;
+    wakeSeenRef.current = wake.id;
+    const t = setTimeout(() => {
+      if (!wake.question || locked) { void wakeRef.current.start(); return; }
+      openRef.current = true; setOpen(true); missesRef.current = 0;
+      setView((v) => (v === "mini" ? "mini" : "panel"));
+      wakeRef.current.handle(wake.question);
+    }, 0);
+    return () => { clearTimeout(t); wakeSeenRef.current = 0; };
+  }, [wake?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { openRef.current = false; stopDuplex(); recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
   const micTap = () => {
     if (!openRef.current) { start(); return; }

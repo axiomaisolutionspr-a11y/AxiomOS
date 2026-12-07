@@ -201,7 +201,9 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
   const title=view==="inicio"?"¿A quién atendemos hoy?":view==="clientes"?"Tus clientes":"Tus recordatorios";
   // Axira sola (?axira=solo): solo la esfera, sin el resto del CRM. Se instala como app aparte ("Axira").
   if(solo) return <main className="crm-workspace fx axv-solo-page" data-fx-mode={look.mode} data-fx-theme={look.theme} style={look.style}>
-    <CrmCommandBar mode={mode} contacts={contacts} appointments={appointments} setDemoRows={fn=>setDemoRows(fn)} showBar={false} voiceAccess={voiceAccess} solo />
+    <CrmCommandBar mode={mode} contacts={contacts} appointments={appointments} setDemoRows={fn=>setDemoRows(fn)} showBar={false} voiceAccess={voiceAccess} solo wake={wake} />
+    {/* «Hey Axira» también en la app de Axira sola: abre la conversación con la voz. */}
+    <div className="axv-solo-hey"><HeyAxira onWake={question=>setWake({id:Date.now(),question})}/></div>
   </main>;
   return <main className="crm-workspace fx min-h-screen" data-fx-mode={look.mode} data-fx-theme={look.theme} style={look.style}>
     <FuturoFx />

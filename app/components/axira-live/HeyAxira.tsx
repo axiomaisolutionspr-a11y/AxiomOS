@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MIC_EVENT, detectWake, loadWakeSetting, retryDelay, saveWakeSetting } from "../../lib/axira-wake-word.mjs";
 import { unlockSpeech } from "./AxiraLive";
+import "./hey-axira.css";
 
 type Rec = {
   lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
