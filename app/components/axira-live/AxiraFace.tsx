@@ -3,8 +3,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { OPENNESS, VISEMES, textToVisemes, timeAtChar, timelineDuration, visemeAt } from "../../lib/axira-visemes.mjs";
 
-export type FaceSet = { base: string; dir: string; w: number; h: number; region: [number, number, number, number] };
-export const AXIRA_FACE: FaceSet = { base: "/axira/face/base.jpg", dir: "/axira/face/", w: 480, h: 576, region: [117, 138, 156, 212] };
+/** visemes=false: a still photo (no mouth frames); the voice level still drives the live ring. */
+export type FaceSet = { base: string; dir: string; w: number; h: number; region: [number, number, number, number]; visemes?: boolean };
+/** Primera Axira (con boca animada a partir de un video). Se guarda para poder volver a ella. */
+export const AXIRA_FACE_V1: FaceSet = { base: "/axira/face/base.jpg", dir: "/axira/face/", w: 480, h: 576, region: [117, 138, 156, 212] };
+/** Axira actual (d1_sutil_s2, creada el 6-dic-2026). Foto fija hasta que tenga sus propias formas de boca. */
+export const AXIRA_FACE: FaceSet = { base: "/axira/face/axira-v2.jpg", dir: "/axira/face/", w: 480, h: 576, region: [117, 138, 156, 212], visemes: false };
 
 export type AxiraFaceHandle = {
   /** A new sentence started playing in the speech engine. */
@@ -34,7 +38,7 @@ const AxiraFace = forwardRef<AxiraFaceHandle, { face?: FaceSet; className?: stri
       try { const s = Number(localStorage.getItem(SPEED_KEY)); if (s > 0.5 && s < 2) run.current.learned = s; } catch { /* ignore */ }
       const load = (key: string, src: string) => { const im = new Image(); im.decoding = "async"; im.src = src; imgs.current[key] = im; };
       load("base", face.base);
-      for (const v of VISEMES) load(v, `${face.dir}${v}.jpg`);
+      if (face.visemes !== false) for (const v of VISEMES) load(v, `${face.dir}${v}.jpg`);
     }, [face]);
 
     useEffect(() => {
@@ -58,7 +62,7 @@ const AxiraFace = forwardRef<AxiraFaceHandle, { face?: FaceSet; className?: stri
         const k = Math.min(1, (now - r.changedAt) / BLEND_MS);
         ctx.globalAlpha = 1;
         ctx.drawImage(base, 0, 0, face.w, face.h);
-        const a = imgs.current[r.from], b = imgs.current[r.to];
+        const a = face.visemes === false ? undefined : imgs.current[r.from], b = face.visemes === false ? undefined : imgs.current[r.to];
         if (a?.complete && a.naturalWidth && k < 1) ctx.drawImage(a, rx, ry, rw, rh);
         if (b?.complete && b.naturalWidth) { ctx.globalAlpha = k < 1 ? k : 1; ctx.drawImage(b, rx, ry, rw, rh); ctx.globalAlpha = 1; }
         levelCb.current?.((OPENNESS as Record<string, number>)[r.to] ?? 0);
