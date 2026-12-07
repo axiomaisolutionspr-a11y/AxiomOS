@@ -7,6 +7,7 @@ import { neon } from "@neondatabase/serverless";
 import { revalidatePath } from "next/cache";
 import { STAGES } from "../../lib/crm/model";
 import { bookSlot, localToUtc, rescheduleSlot } from "../../lib/crm/agenda.mjs";
+import { historyLine } from "../../lib/crm/history.mjs";
 
 export type CommandStep =
   | { type: "set_stage"; contactId: string; stage: string }
@@ -46,14 +47,14 @@ export async function runCommandSteps(steps: CommandStep[]): Promise<{ ok: boole
       switch (step?.type) {
         case "set_stage": {
           if (!isId(step.contactId) || !STAGES.some((s) => s === step.stage)) { results.push({ ok: false, message: "Etapa o contacto no válido." }); break; }
-          const r = await sql`UPDATE prospects SET crm_stage=${step.stage}, updated_at=NOW() WHERE id=${step.contactId} RETURNING id`;
+          const r = await sql`UPDATE prospects SET crm_stage=${step.stage}, crm_notes=CONCAT_WS(E'\n\n', crm_notes, ${historyLine(`Etapa cambiada a ${step.stage}.`, new Date(), "Axira")}::text), updated_at=NOW() WHERE id=${step.contactId} RETURNING id`;
           results.push(r.length ? { ok: true, message: `Etapa cambiada a ${step.stage}.` } : { ok: false, message: "No se encontró el contacto." });
           break;
         }
         case "assign": {
           const owner = clip(step.owner, 180);
           if (!isId(step.contactId) || !owner) { results.push({ ok: false, message: "Falta a quién asignarlo." }); break; }
-          const r = await sql`UPDATE prospects SET assigned_to=${owner}, updated_at=NOW() WHERE id=${step.contactId} RETURNING id`;
+          const r = await sql`UPDATE prospects SET assigned_to=${owner}, crm_notes=CONCAT_WS(E'\n\n', crm_notes, ${historyLine(`Asignado a ${owner}.`, new Date(), "Axira")}::text), updated_at=NOW() WHERE id=${step.contactId} RETURNING id`;
           results.push(r.length ? { ok: true, message: `Asignado a ${owner}.` } : { ok: false, message: "No se encontró el contacto." });
           break;
         }
@@ -69,7 +70,7 @@ export async function runCommandSteps(steps: CommandStep[]): Promise<{ ok: boole
           const task = clip(step.task, 300);
           if (!isId(step.contactId) || !at || at.getTime() < Date.now() - 3600_000 || at.getTime() > Date.now() + 366 * 86_400_000) { results.push({ ok: false, message: "La fecha del recordatorio no es válida." }); break; }
           const r = await sql`UPDATE prospects SET follow_up_at=${at.toISOString()},
-            crm_notes=CASE WHEN ${task}='' THEN crm_notes ELSE CONCAT_WS(E'\n\n', crm_notes, ${`Recordatorio: ${task}`}::text) END,
+            crm_notes=CONCAT_WS(E'\n\n', crm_notes, ${historyLine(`Seguimiento programado para ${new Intl.DateTimeFormat("es-PR", { timeZone: "America/Puerto_Rico", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(at)}${task ? `: ${task}` : "."}`, new Date(), "Axira")}::text),
             updated_at=NOW() WHERE id=${step.contactId} RETURNING id`;
           results.push(r.length ? { ok: true, message: "Recordatorio guardado." } : { ok: false, message: "No se encontró el contacto." });
           break;
@@ -98,7 +99,10 @@ export async function runCommandSteps(steps: CommandStep[]): Promise<{ ok: boole
           if (!c) { results.push({ ok: false, message: "No se encontró el contacto." }); break; }
           const r = await bookSlot(sql, { fecha: step.fecha, hora: step.hora, nombre: c.caller_name || "Cliente", telefono: c.caller_phone || "", empresa: c.caller_company || "", motivo: clip(step.reason, 120) || "Cita", canal: "equipo" });
           touchedAgenda = true;
-          if (r.ok) await sql`UPDATE crm_appointments SET created_by='equipo' WHERE id=${r.id}`;
+          if (r.ok) {
+            await sql`UPDATE crm_appointments SET created_by='equipo' WHERE id=${r.id}`;
+            await sql`UPDATE prospects SET crm_notes=CONCAT_WS(E'\n\n', crm_notes, ${historyLine(`Cita agendada: ${r.texto}.`, new Date(), "Axira")}::text), updated_at=NOW() WHERE id=${step.contactId}`;
+          }
           results.push(r.ok ? { ok: true, message: `Cita agendada: ${r.texto}.` }
             : { ok: false, message: `No se pudo agendar: ${r.error}.${r.alternativas?.length ? ` Libres: ${r.alternativas.map((a: { texto: string }) => a.texto).join("; ")}.` : ""}` });
           break;

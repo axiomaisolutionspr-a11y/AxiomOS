@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import { dailySummary, prHour, reminderEmail } from "../../../lib/axira-daily.mjs";
+import { noFollowupMap } from "../../../lib/axira-command-ai.mjs";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
       const [appointments, followups, waiting, memory] = await Promise.all([
         sql`SELECT starts_at, contact_name, reason, status FROM crm_appointments WHERE status IN ('agendada','confirmada')
           AND (starts_at AT TIME ZONE 'America/Puerto_Rico')::date = (now() AT TIME ZONE 'America/Puerto_Rico')::date ORDER BY starts_at`,
-        sql`SELECT COALESCE(NULLIF(caller_name,''), caller_phone, 'Contacto') AS name, follow_up_at, crm_stage AS stage,
+        sql`SELECT id::text AS id, COALESCE(NULLIF(caller_name,''), caller_phone, 'Contacto') AS name, follow_up_at, crm_stage AS stage,
             (follow_up_at < date_trunc('day', now() AT TIME ZONE 'America/Puerto_Rico') AT TIME ZONE 'America/Puerto_Rico') AS overdue
           FROM prospects WHERE follow_up_at IS NOT NULL AND COALESCE(crm_stage,'') NOT IN ('Vendido','Perdido','Cita agendada')
           AND (follow_up_at AT TIME ZONE 'America/Puerto_Rico')::date <= (now() AT TIME ZONE 'America/Puerto_Rico')::date ORDER BY follow_up_at LIMIT 30`,
@@ -42,9 +43,12 @@ export async function GET(request: NextRequest) {
           WHERE m.created_at > now() - interval '3 days' ORDER BY m.conversation_key, m.created_at DESC`,
         sql`SELECT text FROM axira_asiste.owner_memory WHERE tenant_id = ${TENANT} AND status = 'activa' ORDER BY created_at DESC LIMIT 15`.catch(() => []),
       ]);
+      // Sin los que el dueño marcó como prueba, error o spam.
+      const noFollow = noFollowupMap(await sql`SELECT text FROM axira_asiste.owner_memory WHERE tenant_id = ${TENANT} AND status = 'activa' AND text LIKE '[clasificacion:%' ORDER BY created_at DESC LIMIT 500`.catch(() => []));
+      const followupsKept = (followups as { id: string }[]).filter((f) => !noFollow.has(f.id));
       const dateLabel = new Date().toLocaleDateString("es-PR", { timeZone: "America/Puerto_Rico", weekday: "long", day: "numeric", month: "long" });
       const s = dailySummary({
-        dateLabel, appointments: appointments as never, followups: followups as never, memory: memory as never,
+        dateLabel, appointments: appointments as never, followups: followupsKept as never, memory: memory as never,
         waiting: (waiting as { role: string; name: string; phone: string; last_at: string; message: string }[]).filter((w) => w.role === "user").slice(0, 20),
       });
       out.summary = { total: s.total, subject: s.subject };

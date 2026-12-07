@@ -8,8 +8,10 @@
 // - Solo dentro de la ventana de 24 horas de WhatsApp (mensaje de servicio, sin plantilla).
 // - Solo en horario de 8:00 a.m. a 8:00 p.m. de Puerto Rico.
 // - Se salta clientes que pidieron no recibir mensajes, prospectos "Perdido"
-//   y bajas manuales de WhatsApp.
+//   bajas manuales de WhatsApp y contactos que el dueño marcó como prueba, error o spam.
 // - Un seguimiento como máximo por cada mensaje del cliente (llave única en la base).
+
+import { noFollowupMap } from "./axira-command-ai.mjs";
 
 export const FOLLOW_UP_CHANNEL = "whatsapp";
 export const DEFAULT_DELAY_HOURS = 4;
@@ -96,6 +98,7 @@ export function followUpDecision(conv, ctx = {}) {
   if (isOptOutText(conv.last_user_text)) return { send: false, reason: "cliente_no_quiere" };
   if (ctx.stage === "Perdido") return { send: false, reason: "prospecto_perdido" };
   if (ctx.optedOut) return { send: false, reason: "baja_manual" };
+  if (ctx.doNotFollow) return { send: false, reason: "marcado_sin_seguimiento" };
   if (!recipientFromIdentity(conv.identity)) return { send: false, reason: "sin_destinatario" };
   return { send: true, reason: "listo" };
 }
@@ -137,15 +140,22 @@ async function crmContext(sql, identity) {
   const key = recipient.value.slice(-10);
   let stage = null;
   let optedOut = false;
+  let doNotFollow = false;
   try {
-    const rows = await sql`SELECT crm_stage FROM prospects WHERE prospect_key = ${`phone:${key}`} LIMIT 1`;
+    const rows = await sql`SELECT id::text AS id, crm_stage FROM prospects WHERE prospect_key = ${`phone:${key}`} LIMIT 1`;
     stage = rows[0]?.crm_stage ?? null;
-  } catch { /* sin CRM: no bloquea por etapa */ }
+    if (rows[0]?.id) {
+      // El dueño lo marcó como prueba, error, spam o sin interés: no se le escribe solo.
+      const tag = `[clasificacion:${rows[0].id}] `;
+      const mem = await sql`SELECT text FROM axira_asiste.owner_memory WHERE status = 'activa' AND left(text, ${tag.length}) = ${tag} ORDER BY created_at DESC LIMIT 1`;
+      doNotFollow = noFollowupMap(mem).size > 0;
+    }
+  } catch { /* sin CRM o sin memoria: no bloquea */ }
   try {
     const rows = await sql`SELECT 1 FROM axiomos_commercial.whatsapp_manual_opt_outs WHERE phone_key = ${key} LIMIT 1`;
     optedOut = rows.length > 0;
   } catch { /* sin tabla de bajas */ }
-  return { stage, optedOut };
+  return { stage, optedOut, doNotFollow };
 }
 
 /**
