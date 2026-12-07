@@ -249,7 +249,7 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
       {mode==="live"&&<details className="simple-history"><summary>Avisos de WhatsApp</summary><WhatsAppAvisos pendientes={pendingWA} ultimoMensajeId={latestWA} autoRefresh={false}/></details>}
       {asiste&&<AxiraAsiste key={asiste.scope==="cliente"?`c-${asiste.contact.id}-${(asiste.selectedIds||[]).join(",")}-${asiste.task||""}`:`g-${asiste.tab}`} target={asiste} mode={mode} onClose={()=>setAsiste(null)}
         onOpenContact={id=>{const c=contacts.find(x=>x.id===id);setSelectedId(id);setEditing(false);setCalling(false);setComposing(false);setAsiste(c?{scope:"cliente",contact:displayContact(c)}:null);}}
-        onScheduleFollowUp={()=>{setAsiste(null);openForm("reminder");}}/>}
+        onScheduleFollowUp={()=>openForm("reminder")}/>}
       <footer className="simple-footer"><span>{mode==="demo"?"Ejemplo con personas ficticias.":"Últimos 200 contactos · se actualiza automáticamente."}</span><details><summary>Otras opciones</summary><a href={mode==="demo"?"/prospectos/simple":"/prospectos/demo"}>{mode==="demo"?"Abrir nuestro CRM":"Probar la demostración"}</a><a href="/prospectos/anterior">Abrir el CRM anterior</a>{mode==="live"&&<CerrarSesionButton/>}{mode==="live"&&<button type="button" disabled={editing||saving} onClick={()=>router.refresh()}>Actualizar ahora</button>}</details></footer>
     </div>
   </main>;

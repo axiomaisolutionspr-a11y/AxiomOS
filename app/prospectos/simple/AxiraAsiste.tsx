@@ -5,6 +5,7 @@ import {
   addAsisteKnowledge, askAxira, askBusiness, discardAsisteDraft, getAsisteHistory, getAsisteMemory, getAttentionCenter,
   previewAsisteSend, reviewAsisteItem, saveAsisteCorrection, saveAsisteDraft, sendAsisteDraft, type AskResult,
 } from "./asiste-actions";
+import { chatKey, clearChat, demoAdvice, loadChat, saveChat } from "../../lib/axira-asiste/chat-memory.mjs";
 
 export type AsisteTarget =
   | { scope: "cliente"; contact: Contact; selectedIds?: string[]; task?: "consulta" | "revision" }
@@ -30,7 +31,11 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
   const [question, setQuestion] = useState("");
   const [askMode, setAskMode] = useState<"consulta" | "redaccion">("consulta");
   const [selected, setSelected] = useState<string[]>(isClient ? target.selectedIds ?? [] : []);
-  const [answers, setAnswers] = useState<Answer[]>([]);
+  const storeKey = chatKey(target);
+  const storage = typeof window === "undefined" ? null : window.sessionStorage;
+  // La conversación sigue ahí al cerrar, minimizar o volver a este cliente (solo en esta pestaña).
+  const [answers, setAnswers] = useState<Answer[]>(() => loadChat(storage, storeKey) as Answer[]);
+  const [minimized, setMinimized] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState<Array<{ id: string; question: string; resumen: string; at: string }>>([]);
@@ -58,27 +63,34 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
     if (isClient && target.task === "revision" && target.selectedIds?.length && !demo) void ask("Revisa esta respuesta de la empresa: ¿fue correcta y qué conviene enviar ahora?", "revision");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => { saveChat(storage, storeKey, answers); }, [storage, storeKey, answers]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
+    // Escape minimiza solo si estás escribiendo en el panel; el resto del CRM sigue funcionando normal.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && panelRef.current?.contains(document.activeElement)) setMinimized(true); };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  }, []);
+  function newConversation() { clearChat(storage, storeKey); setAnswers([]); setNotice(""); setEditing(null); setPreview(null); }
+  function revealLast() { requestAnimationFrame(() => { const all = panelRef.current?.querySelectorAll(".asiste-answer"); all?.[all.length - 1]?.scrollIntoView({ behavior: "smooth", block: "start" }); }); }
 
   async function ask(text: string, task: "consulta" | "revision" = "consulta", modeOverride?: "consulta" | "redaccion", opts: { reveal?: boolean } = {}) {
     const q = text.trim();
     if (!q || busy) return null;
-    if (demo) { setNotice("En el demo Axira Asiste no consulta la inteligencia artificial. Ábrelo en el CRM real."); return null; }
+    if (demo) {
+      setAnswers(a => [...a, { question: q, advice: demoAdvice(q, contact?.name) as Advice, refs: {}, consultationId: `demo-${Date.now()}`, cached: false, injection: false }]);
+      setQuestion(""); setNotice("Demo: respuesta de ejemplo. En el CRM real Axira analiza tus datos."); revealLast(); return null;
+    }
     setBusy(true); setNotice("");
     try {
       const r = isClient && prospectId
         ? await askAxira({ prospectId, question: q, mode: modeOverride ?? askMode, selectedIds: selected, task })
         : await askBusiness(q);
       if (!r.ok) { setNotice(r.error); return null; }
-      setAnswers(a => [{ question: q, advice: r.advice, refs: r.refs, consultationId: r.consultationId, cached: r.cached, injection: r.injection }, ...a]);
+      setAnswers(a => [...a, { question: q, advice: r.advice, refs: r.refs, consultationId: r.consultationId, cached: r.cached, injection: r.injection }]);
       if (r.warning) setNotice(r.warning);
       setQuestion("");
       setUsage(u => (u && !r.cached ? { ...u, used: u.used + 1 } : u));
-      // En el celular la respuesta quedaba debajo de las sugerencias y no se veía.
-      if (opts.reveal !== false) requestAnimationFrame(() => panelRef.current?.querySelector(".asiste-answer")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      // Como un chat: la respuesta nueva queda abajo y se lleva la vista hasta ella.
+      if (opts.reveal !== false) revealLast();
       return r;
     } catch { setNotice("No se pudo completar la consulta. Intenta otra vez."); return null; }
     finally { setBusy(false); }
@@ -144,13 +156,21 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
   const toggle = (id: string) => setSelected(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id].slice(-20)));
   const msgById = (id?: string) => messages.find(m => m.id === id);
 
-  return <div className="asiste-backdrop" data-fx-off onClick={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-    <aside className="asiste-panel" role="dialog" aria-modal="true" aria-labelledby="asiste-title" tabIndex={-1} ref={panelRef}>
+  const title = isClient ? `Axira · ${contact!.name}` : "Axira · Negocio";
+  // Panel al lado (no bloquea el CRM). Minimizado queda como un botón flotante y no pierde nada.
+  return <div className={`asiste-dock${minimized ? " is-min" : ""}`} data-fx-off>
+    {minimized && <button type="button" className="asiste-pill" onClick={() => { setMinimized(false); requestAnimationFrame(() => panelRef.current?.querySelector<HTMLTextAreaElement>("#asiste-q")?.focus()); }}
+      aria-label={`Abrir ${title}`}><span className={busy ? "asiste-dot busy" : "asiste-dot"} aria-hidden="true" />{busy ? "Axira está pensando…" : title}{!busy && answers.length > 0 && <small> · {answers.length}</small>}</button>}
+    <aside className="asiste-panel" role="complementary" aria-labelledby="asiste-title" tabIndex={-1} ref={panelRef} hidden={minimized}>
       <header className="asiste-head">
         <div><span className="asiste-kicker">AXIRA ASISTE · USO INTERNO</span>
           <h2 id="asiste-title">{isClient ? `Consultar con Axira · ${contact!.name}` : "Axira — Centro de Atención Comercial"}</h2>
           <p className="asiste-private">Lo que hablas aquí es privado del equipo. Nada se le envía al cliente sin que lo autorices.</p></div>
-        <button type="button" className="asiste-close" onClick={onClose} disabled={busy} aria-label="Cerrar Axira Asiste">×</button>
+        <div className="asiste-head-actions">
+          {answers.length > 0 && <button type="button" className="asiste-close" onClick={newConversation} disabled={busy} title="Nueva conversación" aria-label="Nueva conversación">＋</button>}
+          <button type="button" className="asiste-close" onClick={() => setMinimized(true)} title="Minimizar: sigue trabajando y vuelve cuando quieras" aria-label="Minimizar Axira Asiste">–</button>
+          <button type="button" className="asiste-close" onClick={onClose} disabled={busy} title="Cerrar (la conversación se guarda en esta pestaña)" aria-label="Cerrar Axira Asiste">×</button>
+        </div>
       </header>
 
       {!isClient && <nav className="asiste-tabs" aria-label="Secciones de Axira Asiste">
@@ -184,21 +204,6 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
           {selected.length > 0 && <button type="button" className="simple-button secondary" onClick={() => setSelected([])}>Quitar selección</button>}
         </details>}
 
-        <form className="asiste-ask" onSubmit={e => { e.preventDefault(); void ask(question); }}>
-          <label htmlFor="asiste-q">{isClient ? "¿Qué quieres saber o que Axira prepare?" : "Pregúntale a Axira sobre tu negocio"}</label>
-          <textarea id="asiste-q" rows={3} maxLength={1500} value={question} onChange={e => setQuestion(e.target.value)} placeholder={isClient ? "Ej.: No me convence cómo contestaste. ¿Qué le podemos decir ahora?" : "Ej.: ¿A quién debemos darle seguimiento hoy?"}
-            onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void ask(question); } }} />
-          {isClient && <div className="asiste-modes" role="radiogroup" aria-label="Modo">
-            <label><input type="radio" name="asiste-mode" checked={askMode === "consulta"} onChange={() => setAskMode("consulta")} /> Consulta <small>(analiza y recomienda)</small></label>
-            <label><input type="radio" name="asiste-mode" checked={askMode === "redaccion"} onChange={() => setAskMode("redaccion")} /> Redacción <small>(prepara respuestas)</small></label>
-          </div>}
-          <div className="simple-actions">
-            <button type="submit" className="simple-button primary" disabled={busy || !question.trim()}>{busy ? "Axira está analizando…" : "Consultar con Axira"}</button>
-            {isClient && selected.some(id => !msgById(id)?.incoming) && <button type="button" className="simple-button secondary" disabled={busy} onClick={() => void ask("Revisa esta respuesta de la empresa: ¿fue correcta y qué conviene enviar ahora?", "revision")}>Revisar respuesta de Axira</button>}
-          </div>
-        </form>
-        <div className="asiste-chips">{(isClient ? CLIENT_SUGGESTIONS : GENERAL_SUGGESTIONS).map(s => <button key={s} type="button" disabled={busy} onClick={() => void ask(s)}>{s}</button>)}</div>
-
         {answers.map((a, i) => <article className="asiste-answer" key={`${a.consultationId}-${i}`}>
           <header><span className={`asiste-prio prio-${a.advice.prioridad}`}>Prioridad {PRIORITY[a.advice.prioridad]}</span><q>{a.question}</q>{a.cached && <small>(respuesta reciente, sin costo)</small>}</header>
           {a.injection && <p className="asiste-warn">⚠️ Un mensaje del cliente parece intentar darle órdenes a la IA. Axira lo trató como dato, no como instrucción.</p>}
@@ -225,6 +230,22 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
             onEdit={() => setEditing({ key: `${i}-${j}`, text: b.texto, consultationId: a.consultationId })} />)}
         </article>)}
 
+        {answers.length === 0 ? <div className="asiste-chips">{(isClient ? CLIENT_SUGGESTIONS : GENERAL_SUGGESTIONS).map(s => <button key={s} type="button" disabled={busy} onClick={() => void ask(s)}>{s}</button>)}</div>
+          : <details className="asiste-more"><summary>Sugerencias</summary><div className="asiste-chips">{(isClient ? CLIENT_SUGGESTIONS : GENERAL_SUGGESTIONS).map(s => <button key={s} type="button" disabled={busy} onClick={() => void ask(s)}>{s}</button>)}</div></details>}
+        <form className="asiste-ask asiste-composer" onSubmit={e => { e.preventDefault(); void ask(question); }}>
+          <label htmlFor="asiste-q">{isClient ? "¿Qué quieres saber o que Axira prepare?" : "Pregúntale a Axira sobre tu negocio"}</label>
+          <textarea id="asiste-q" rows={3} maxLength={1500} value={question} onChange={e => setQuestion(e.target.value)} placeholder={isClient ? "Ej.: No me convence cómo contestaste. ¿Qué le podemos decir ahora?" : "Ej.: ¿A quién debemos darle seguimiento hoy?"}
+            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(question); } }} />
+          <small className="asiste-hint">Enter envía · Shift+Enter nueva línea · puedes minimizar y seguir trabajando mientras Axira piensa.</small>
+          {isClient && <div className="asiste-modes" role="radiogroup" aria-label="Modo">
+            <label><input type="radio" name="asiste-mode" checked={askMode === "consulta"} onChange={() => setAskMode("consulta")} /> Consulta <small>(analiza y recomienda)</small></label>
+            <label><input type="radio" name="asiste-mode" checked={askMode === "redaccion"} onChange={() => setAskMode("redaccion")} /> Redacción <small>(prepara respuestas)</small></label>
+          </div>}
+          <div className="simple-actions">
+            <button type="submit" className="simple-button primary" disabled={busy || !question.trim()}>{busy ? "Axira está analizando…" : "Consultar con Axira"}</button>
+            {isClient && selected.some(id => !msgById(id)?.incoming) && <button type="button" className="simple-button secondary" disabled={busy} onClick={() => void ask("Revisa esta respuesta de la empresa: ¿fue correcta y qué conviene enviar ahora?", "revision")}>Revisar respuesta de Axira</button>}
+          </div>
+        </form>
         {history.length > 0 && <details className="asiste-history"><summary>Consultas anteriores ({history.length})</summary>
           <ul>{history.map(h => <li key={h.id}><small>{new Date(h.at).toLocaleString("es-PR", { timeZone: "America/Puerto_Rico", dateStyle: "short", timeStyle: "short" })}</small> <strong>{h.question}</strong><p>{h.resumen}</p></li>)}</ul></details>}
       </section>}
@@ -240,7 +261,7 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
         <div className="simple-actions">
           <button type="button" className="simple-button primary" disabled={busy || !editing.text.trim()} onClick={() => void openPreview()}>Revisar y enviar…</button>
           <button type="button" className="simple-button secondary" disabled={busy || !editing.text.trim()} onClick={async () => { setBusy(true); const id = await saveDraft(); setBusy(false); if (id) setNotice("Borrador guardado. No se envió nada."); }}>Guardar borrador</button>
-          <button type="button" className="simple-button secondary" disabled={busy} onClick={() => { onScheduleFollowUp(); }}>Programar seguimiento</button>
+          <button type="button" className="simple-button secondary" disabled={busy} onClick={() => { setMinimized(true); onScheduleFollowUp(); }}>Programar seguimiento</button>
           <button type="button" className="simple-button danger-outline" disabled={busy} onClick={() => void discard()}>Descartar</button>
         </div>
       </div>}
