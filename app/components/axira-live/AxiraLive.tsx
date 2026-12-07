@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
-import AxiraFace, { AXIRA_FACE, type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
+import AxiraFace, { type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
+import AxiraFace4, { AXIRA_FACE4_DIR, type AxiraFace4Handle, type FaceClip } from "./AxiraFace4";
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -46,6 +47,37 @@ export function unlockSpeech() {
   } catch { /* ignore */ }
 }
 
+/** Saludo grabado con la voz aprobada de Axira 2.0 (v7). Se empieza a reproducir en el mismo toque que abre el
+ *  panel (los teléfonos solo dejan sonar audio que empieza con un toque). */
+export const GREETING_V7 = {
+  audio: `${AXIRA_FACE4_DIR}saludo.mp3`, clip: `${AXIRA_FACE4_DIR}saludo.json`,
+  text: "Hola, soy Axira, la asistente de AxiomAI. ¿Sabías que puedo contestar tus llamadas a cualquier hora?",
+};
+let primed: HTMLAudioElement | null = null;
+export function primeGreeting() {
+  try {
+    const a = new Audio(GREETING_V7.audio);
+    a.preload = "auto";
+    a.play().catch(() => { /* sin permiso: se saluda con la voz del navegador */ });
+    primed = a;
+  } catch { primed = null; }
+}
+
+/** Voz del servidor (la misma en todos los teléfonos y navegadores). Apagada mientras /api/axira/voz diga 404. */
+let ttsOff = false;
+async function serverVoice(text: string, lang: "es" | "en"): Promise<HTMLAudioElement | null> {
+  if (ttsOff) return null;
+  try {
+    const r = await fetch("/api/axira/voz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, lang }) });
+    if (r.status === 404 || r.status === 501) { ttsOff = true; return null; }
+    if (!r.ok) return null;
+    const url = URL.createObjectURL(await r.blob());
+    const a = new Audio(url);
+    a.addEventListener("ended", () => URL.revokeObjectURL(url), { once: true });
+    return a;
+  } catch { return null; }
+}
+
 function chunks(text: string) {
   const sentences = text.match(/[^.!?…]+[.!?…]*\s*/g) || [text];
   const out: string[] = [];
@@ -58,12 +90,15 @@ function chunks(text: string) {
   return out;
 }
 
-export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = AXIRA_FACE }: {
-  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string; face?: FaceSet;
+export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = "v4" }: {
+  open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string;
+  /** "v4": Axira 2.0 (v7) con cara deformable y saludo con su voz real. Un FaceSet usa la cara anterior. */
+  face?: "v4" | FaceSet;
 }) {
+  const v4 = face === "v4";
   const [lang, setLang] = useState<"es" | "en">("es");
   const [state, setState] = useState<State>("idle");
-  const [turns, setTurns] = useState<AxiraTurn[]>(() => [{ role: "assistant", text: greeting.es }]);
+  const [turns, setTurns] = useState<AxiraTurn[]>(() => [{ role: "assistant", text: face === "v4" ? GREETING_V7.text : greeting.es }]);
   const [interim, setInterim] = useState("");
   const [notice, setNotice] = useState("");
   const [muted, setMuted] = useState(false);
@@ -77,7 +112,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const t = COPY[lang];
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const faceRef = useRef<AxiraFaceHandle | null>(null);
+  const faceRef = useRef<(AxiraFaceHandle & Partial<AxiraFace4Handle>) | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const mouthRef = useRef(0);
   const logRef = useRef<HTMLDivElement | null>(null);
   const recRef = useRef<Recognition | null>(null);
@@ -117,6 +153,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const stopSpeaking = useCallback(() => {
     speakingRef.current = false;
     faceRef.current?.stop();
+    const au = audioRef.current; audioRef.current = null;
+    if (au) { try { au.pause(); } catch { /* ignore */ } }
     try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
   }, []);
 
@@ -128,17 +166,9 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
 
   const listenRef = useRef<() => void>(() => {});
 
-  const speak = useCallback((text: string) => {
+  const browserSpeak = useCallback((clean: string, done: () => void) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    const clean = speakableText(text);
-    const done = () => {
-      speakingRef.current = false;
-      if (!openRef.current) return;
-      setState("idle");
-      if (handsFree && viaVoiceRef.current && canListen) setTimeout(() => { if (openRef.current && stateRef.current === "idle") listenRef.current(); }, 350);
-    };
-    if (muted || !synth || !clean) { done(); return; }
-    stopSpeaking();
+    if (!synth) { done(); return; }
     const voice = pickVoice(synth.getVoices(), lang) as SpeechSynthesisVoice | null;
     const parts = chunks(clean);
     speakingRef.current = true;
@@ -155,7 +185,39 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       u.onend = finish; u.onerror = finish;
       try { synth.speak(u); } catch { finish(); }
     });
-  }, [lang, muted, handsFree, canListen, stopSpeaking]);
+  }, [lang, setState]);
+
+  const speakToken = useRef<object | null>(null);
+  const speak = useCallback((text: string) => {
+    const clean = speakableText(text);
+    const done = () => {
+      speakingRef.current = false;
+      if (!openRef.current) return;
+      setState("idle");
+      if (handsFree && viaVoiceRef.current && canListen) setTimeout(() => { if (openRef.current && stateRef.current === "idle") listenRef.current(); }, 350);
+    };
+    if (muted || !clean) { done(); return; }
+    stopSpeaking();
+    if (v4) {
+      // Voz del servidor si está activada; si no, la del navegador.
+      speakingRef.current = true;
+      setState("speaking");
+      const token = {};
+      speakToken.current = token;
+      void serverVoice(clean, lang).then(au => {
+        if (speakToken.current !== token || !speakingRef.current) return;
+        if (!au) { browserSpeak(clean, done); return; }
+        audioRef.current = au;
+        faceRef.current?.follow?.(au, clean, lang);
+        const fin = () => { if (audioRef.current === au) { audioRef.current = null; faceRef.current?.stop(); done(); } };
+        au.onended = fin; au.onerror = fin;
+        au.play().catch(() => { audioRef.current = null; browserSpeak(clean, done); });
+      });
+      return;
+    }
+    browserSpeak(clean, done);
+  }, [lang, muted, handsFree, canListen, stopSpeaking, v4, browserSpeak]);
+
 
   const send = useCallback(async (text: string, viaVoice: boolean) => {
     const clean = text.trim().slice(0, 900);
@@ -210,6 +272,23 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   }, [lang, send, stopListening, stopSpeaking, t]);
   useEffect(() => { listenRef.current = listen; }, [listen]);
 
+  const greet = useCallback(() => {
+    const au = primed; primed = null;
+    if (v4 && au && !muted) {
+      // Saludo real de Axira 2.0: su voz aprobada y su boca cuadro por cuadro del mismo video.
+      audioRef.current = au;
+      speakingRef.current = true;
+      setState("speaking");
+      const fin = () => { if (audioRef.current !== au) return; audioRef.current = null; speakingRef.current = false; faceRef.current?.stop(); if (openRef.current) setState("idle"); };
+      au.addEventListener("ended", fin, { once: true });
+      au.addEventListener("error", () => { if (audioRef.current === au) { audioRef.current = null; speak(GREETING_V7.text); } }, { once: true });
+      fetch(GREETING_V7.clip).then(r => r.json() as Promise<FaceClip>).then(clip => { if (audioRef.current === au) faceRef.current?.playClip?.(au, clip); }).catch(() => { /* sin boca grabada: sigue el texto */ });
+      if (au.paused && !au.ended) au.play().catch(() => { audioRef.current = null; speakingRef.current = false; speak(GREETING_V7.text); });
+      return;
+    }
+    speak(v4 ? GREETING_V7.text : greeting.es);
+  }, [v4, muted, speak, greeting.es]);
+
   // Greet once when opened; the click that opened the panel unlocks audio on phones.
   useEffect(() => {
     openRef.current = open;
@@ -217,7 +296,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     if (greetedRef.current) return;
     greetedRef.current = true;
     viaVoiceRef.current = false;
-    speak(greeting.es);
+    greet();
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => { stopListening(); stopSpeaking(); setInterim(""); setState("idle"); onClose(); };
@@ -237,7 +316,9 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   return (
     <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
       <div className="axl-stage" ref={stageRef}>
-        <AxiraFace ref={faceRef} face={face} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
+        {v4
+          ? <AxiraFace4 ref={faceRef as React.Ref<AxiraFace4Handle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
+          : <AxiraFace ref={faceRef} face={face as FaceSet} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />}
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />
         <span className="axl-scan" aria-hidden="true" />
