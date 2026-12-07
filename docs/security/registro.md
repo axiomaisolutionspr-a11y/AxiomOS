@@ -35,3 +35,18 @@
 - [ ] Fase 2: endpoint de ingesta con firma HMAC + Frigate/MQTT en Docker.
 - [ ] Fase 3: ROS 2 Jazzy + Gazebo en Docker, sin GPU.
 - [ ] Consulta legal: audio en PR, retención de video, UL 827/1981 si se ofrece monitoreo como central.
+
+## 7-dic-2026: demo del CRM con el sector "Compañía de seguridad"
+
+- **Estructura que ya existía:** `/prospectos/demo` (CRMWorkspace en modo demo). Toma sus ejemplos de `SECTORS` en `app/lib/crm/demo-data.ts`, que traía Óptica y Dealer.
+- **Lo agregado:** el sector `seguridad`.
+  - Prospecto que pide guardias de noche y cámaras para un almacén en Caguas.
+  - Brain pregunta pies cuadrados, horario y equipo existente.
+  - El próximo paso es una visita de evaluación.
+  - 4 contactos ficticios: condominio, alarma sin monitoreo, farmacia con cámaras y patrullaje de un centro comercial.
+- **Enlace:** desde el demo con "Compañía de seguridad" seleccionada se abre el Command Center en `/seguridad`.
+- **Prueba (Playwright, local):**
+  - Óptica y Dealer siguen con sus 4 contactos.
+  - Seguridad muestra 4 contactos y el flujo de 5 pasos se completa con la conversación correcta.
+  - El enlace navega a `/seguridad`.
+- **Aviso que ya existía (no lo causó este cambio):** error de hydration en el demo. Los recordatorios de los contactos iniciales (Óptica) se calculan con `Date.now()` en el servidor y otra vez en el navegador; si cambia el minuto entre uno y otro, el texto no coincide.

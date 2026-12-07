@@ -34,3 +34,5 @@ body:has(.crm-workspace) .axiom-robotics-portal{display:none!important}
 .fx[data-fx-theme="claro"][data-fx-mode] .crm-pipeline>div{background:#dbe7f7}
 .fx[data-fx-theme="claro"][data-fx-mode] .crm-pipeline strong{color:#0f172a}
 .simple-notes-card{border:1px solid #d5e0f1;border-radius:18px;padding:20px 24px;background:#fff;margin-bottom:22px}.simple-notes-card>span{font-size:12px;letter-spacing:1.5px;color:#3d6fae;font-weight:700}.simple-notes-card .simple-notes{font-size:16px;line-height:1.55;color:var(--ink);max-height:260px;overflow:auto;margin:10px 0 14px}
+
+.simple-demo-link{font-size:14px;font-weight:600;color:var(--blue);text-decoration:none}.simple-demo-link:hover{text-decoration:underline}
