@@ -25,7 +25,8 @@ export function safeEqual(a, b) {
  */
 export function cronAuthorized(authorizationHeader, env = process.env) {
   const cronSecret = env.CRON_SECRET;
-  if (!cronSecret) return env.VERCEL_ENV !== "production";
+  // Sin secreto solo se permite fuera de Vercel (local): Preview comparte la base de producción.
+  if (!cronSecret) return !env.VERCEL_ENV;
   return safeEqual(String(authorizationHeader || ""), `Bearer ${cronSecret}`);
 }
 

@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 // Called daily by Vercel Cron (vercel.json). Refreshes at most once every 7 days,
 // so an outside call cannot do more than an early refresh. Vercel sends CRON_SECRET as a
-// Bearer token and anything else is rejected (in production, a missing CRON_SECRET rejects all).
+// Bearer token and anything else is rejected (without CRON_SECRET only local runs are allowed: Preview shares the production DB).
 export async function GET(request: NextRequest) {
   if (!cronAuthorized(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });

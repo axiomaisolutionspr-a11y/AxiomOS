@@ -18,12 +18,14 @@ test("comparación de secretos", () => {
   assert.equal(safeEqual(undefined, "abc"), false);
 });
 
-test("crons: con secreto exige Bearer exacto; sin secreto, producción rechaza y Preview permite", () => {
+test("crons: con secreto exige Bearer exacto; sin secreto solo se permite en local (Preview comparte la base)", () => {
   assert.equal(cronAuthorized("Bearer s3cret", { CRON_SECRET: "s3cret", VERCEL_ENV: "production" }), true);
   assert.equal(cronAuthorized("Bearer otro", { CRON_SECRET: "s3cret", VERCEL_ENV: "production" }), false);
   assert.equal(cronAuthorized(null, { CRON_SECRET: "s3cret" }), false);
   assert.equal(cronAuthorized(null, { VERCEL_ENV: "production" }), false);
-  assert.equal(cronAuthorized(null, { VERCEL_ENV: "preview" }), true);
+  assert.equal(cronAuthorized(null, { VERCEL_ENV: "preview" }), false);
+  assert.equal(cronAuthorized(null, { VERCEL_ENV: "development" }), false);
+  assert.equal(cronAuthorized(null, {}), true); // local
 });
 
 test("redirección después de OAuth: solo rutas internas", () => {
