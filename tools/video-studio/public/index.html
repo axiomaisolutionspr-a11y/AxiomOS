@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AxiomAI Video Studio</title>
+<style>
+  :root { --bg:#0b1020; --panel:#121933; --panel2:#18213f; --line:#26305a; --text:#e8ecff; --mute:#93a0c8; --brand:#2f6bff; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:14px; padding:14px 22px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.2px; }
+  .badges { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; }
+  .badge { font-size:12px; padding:3px 9px; border-radius:99px; border:1px solid var(--line); color:var(--mute); }
+  .badge.on { border-color:#1f6f3d; color:#7ee2a1; } .badge.off { color:#9aa3bf; }
+  main { display:grid; grid-template-columns: minmax(340px, 1fr) minmax(320px, 420px); gap:18px; padding:18px 22px 60px; max-width:1400px; margin:0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section.card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 12px; color:#c9d2ff; text-transform:uppercase; letter-spacing:.8px; }
+  label { display:block; font-size:13px; color:var(--mute); margin:10px 0 4px; }
+  textarea, input[type=text], input[type=number], select { width:100%; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 10px; font:inherit; }
+  textarea { resize:vertical; }
+  .row { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:10px; color:var(--text); font-size:14px; }
+  button { background:var(--brand); color:#fff; border:0; border-radius:10px; padding:10px 14px; font:600 14px system-ui; cursor:pointer; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); font-weight:500; padding:6px 10px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .scene { background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .scene.sel { border-color:var(--brand); }
+  .scene-head { display:flex; align-items:center; gap:8px; }
+  .scene-head b { font-size:14px; } .scene-head .sp { flex:1; }
+  .hint { font-size:12px; color:var(--mute); }
+  .pending { font-size:12px; color:#fbbf24; }
+  .issues li { margin:4px 0; font-size:13px; } .lv-error { color:#fca5a5 } .lv-aviso { color:#fcd34d } .lv-idea { color:#a5b4fc }
+  .score { font-size:28px; font-weight:700; }
+  .stage { position:relative; margin:0 auto; background:#000; border-radius:10px; overflow:hidden; }
+  .stage .bg { position:absolute; inset:0; background-size:cover; background-position:center; }
+  .stage .bg video { width:100%; height:100%; object-fit:cover; }
+  .stage .txt { position:absolute; left:8%; right:8%; text-align:center; font-weight:800; color:#fff; text-shadow:0 2px 8px #0009; }
+  .stage .cap { position:absolute; left:8%; right:8%; text-align:center; font-weight:800; text-transform:uppercase; color:#fff; -webkit-text-stroke:1px #000; }
+  .stage .safe { position:absolute; border:1px dashed #ff4d4d88; pointer-events:none; }
+  .stage .who { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff9; font-size:13px; background:linear-gradient(transparent 40%, #0006); }
+  progress { width:100%; height:12px; }
+  video.result { width:100%; border-radius:10px; background:#000; margin-top:10px; }
+  .err { color:#fca5a5; white-space:pre-wrap; font-size:13px; }
+  .jobs li { font-size:13px; margin:4px 0; }
+  .media-pill { display:inline-block; font-size:12px; background:#0f1530; border:1px solid var(--line); border-radius:8px; padding:2px 8px; margin-top:6px; }
+  footer { text-align:center; color:var(--mute); font-size:12px; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AxiomAI Video Studio</h1>
+  <span class="hint">QA · motor propio</span>
+  <div class="badges" id="badges"></div>
+</header>
+<main>
+  <div>
+    <section class="card" id="step1">
+      <h2>1 · Idea o libreto</h2>
+      <textarea id="text" rows="6" placeholder="Escribe la idea del video o pega el libreto completo. Ej.: Anuncio para Taller Ramos en Bayamón: frenos, aceite y diagnóstico computarizado el mismo día. Llamar al 787-555-0142."></textarea>
+      <div class="row">
+        <div><label>Idioma</label><select id="lang"><option value="es">Español</option><option value="en">English</option></select></div>
+        <div><label>Destino</label><select id="destination"></select></div>
+        <div><label>Formato</label><select id="format"></select></div>
+      </div>
+      <div class="row">
+        <div><label>Personaje que habla</label><select id="character"><option value="">Ninguno (solo narración)</option></select></div>
+        <div><label>Voz</label><select id="voice"></select></div>
+      </div>
+      <div class="row">
+        <div><label>Color principal</label><input type="text" id="primary" value="#2F6BFF"></div>
+        <div><label>Color oscuro</label><input type="text" id="secondary" value="#070B1A"></div>
+        <div><label>Color de acento</label><input type="text" id="accent" value="#FFD166"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="captions" checked> Subtítulos</label>
+      <label class="check"><input type="checkbox" id="textOverlay" checked> Texto en pantalla (títulos, viñetas)</label>
+      <label class="check"><input type="checkbox" id="poweredBy" checked> Sello "Powered by AxiomAI" al final</label>
+      <div class="row">
+        <div><label>Logo (PNG, se usa sin alterarlo)</label><input type="file" id="logo" accept="image/png,image/webp,image/jpeg"><div id="logoInfo"></div></div>
+        <div><label>Música (opcional, con derechos)</label><input type="file" id="music" accept="audio/*"><div id="musicInfo"></div></div>
+      </div>
+      <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+        <button id="make">Crear escenas</button>
+        <span class="hint" id="writerInfo"></span>
+      </div>
+    </section>
+
+    <section class="card" id="step2" hidden>
+      <h2>2 · Escenas <span class="hint" id="sceneCount"></span></h2>
+      <div id="scenes"></div>
+      <button class="ghost" id="addScene">+ Añadir escena</button>
+    </section>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2>Vista previa de la escena</h2>
+      <div id="stage" class="stage"></div>
+      <p class="hint" id="stageHint">Aproximación rápida de la composición. El video final se genera con el motor.</p>
+      <audio id="player" controls style="width:100%; margin-top:8px" hidden></audio>
+    </section>
+    <section class="card">
+      <h2>Calidad</h2>
+      <div><span class="score" id="score">—</span> <span class="hint">/ 100</span></div>
+      <ul class="issues" id="issues"></ul>
+    </section>
+    <section class="card">
+      <h2>3 · Generar y descargar</h2>
+      <button id="render" disabled>Generar video</button>
+      <div id="job" style="margin-top:12px"></div>
+    </section>
+    <section class="card">
+      <h2>Videos recientes</h2>
+      <ul class="jobs" id="jobs"></ul>
+    </section>
+  </div>
+</main>
+<footer>Powered by AxiomAI · AxiomAI Video Engine</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const api = async (url, opt = {}) => { const r = await fetch(url, opt); const d = await r.json(); if (!r.ok) throw new Error(d.error || r.statusText); return d; };
+const post = (url, body) => api(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+let CAP = null, spec = null, sel = 0, logo = null, music = null;
+
+const DEST_FORMAT = { "tiktok-ad": "9:16", tiktok: "9:16", reels: "9:16", shorts: "9:16", whatsapp: "9:16", youtube: "16:9", web: "16:9" };
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+async function boot() {
+  CAP = await api("/api/capabilities");
+  const b = [
+    ["Voz natural (Kokoro)", CAP.voice], ["Voz clonada", CAP.voiceClone], ["Boca neuronal", CAP.neuralLips],
+    ["Escritor con IA", CAP.writerAI, "pendiente: falta clave de API"], ["Fondos generados por IA", CAP.gpuWorker, "pendiente: servidor GPU"],
+  ];
+  $("#badges").innerHTML = b.map(([t, on, why]) => `<span class="badge ${on ? "on" : "off"}" title="${on ? "Disponible" : esc(why || "No instalado")}">${on ? "✓" : "…"} ${t}${on ? "" : " (" + esc(why || "no instalado") + ")"}</span>`).join("");
+  $("#destination").innerHTML = `<option value="">Libre</option>` + Object.entries(CAP.destinations).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+  $("#destination").value = "reels";
+  $("#format").innerHTML = CAP.formats.map((f) => `<option>${f}</option>`).join("");
+  $("#format").value = "9:16";
+  $("#character").innerHTML += CAP.characters.map((c) => `<option value="${c.id}">${esc(c.name)}${c.neural && CAP.neuralLips ? " · boca neuronal" : ""}${c.clone && CAP.voiceClone ? " · voz propia" : ""}</option>`).join("");
+  $("#writerInfo").textContent = CAP.writerAI ? "Escritor con IA activo." : "Escritor básico (divide tu texto en escenas de ~10 s). El escritor con IA está pendiente de configurar.";
+  fillVoices(); refreshJobs();
+}
+function fillVoices() {
+  const lang = $("#lang").value, ch = CAP.characters.find((c) => c.id === $("#character").value);
+  const vs = CAP.voices[lang];
+  $("#voice").innerHTML = (ch ? `<option value="">Voz del personaje${ch.clone && CAP.voiceClone ? " (clonada)" : ""}</option>` : "") + vs.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("");
+}
+$("#lang").onchange = fillVoices; $("#character").onchange = fillVoices;
+$("#destination").onchange = () => { const f = DEST_FORMAT[$("#destination").value]; if (f) $("#format").value = f; if (spec) { spec.destination = $("#destination").value || null; spec.format = $("#format").value; changed(); } };
+$("#format").onchange = () => { if (spec) { spec.format = $("#format").value; changed(); } };
+
+async function upload(file) {
+  const r = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+  const d = await r.json(); if (!r.ok) throw new Error(d.error); return d;
+}
+$("#logo").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { logo = await upload(f); $("#logoInfo").innerHTML = `<span class="media-pill">✓ ${esc(f.name)}</span>`; if (spec) { spec.brand.logo = logo.src; changed(); } } catch (x) { alert(x.message); } };
+$("#music").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { music = await upload(f); $("#musicInfo").innerHTML = `<span class="media-pill">✓ ${esc(f.name)}</span>`; if (spec) { spec.music = { src: music.src, volume: 0.18, duck: true }; changed(); } } catch (x) { alert(x.message); } };
+
+function options() {
+  return {
+    format: $("#format").value, lang: $("#lang").value, destination: $("#destination").value || null,
+    brand: { primary: $("#primary").value, secondary: $("#secondary").value, accent: $("#accent").value, logo: logo?.src, poweredBy: $("#poweredBy").checked },
+    music: music ? { src: music.src, volume: 0.18, duck: true } : null,
+    captions: $("#captions").checked, textOverlay: $("#textOverlay").checked, character: $("#character").value || null,
+  };
+}
+$("#make").onclick = async () => {
+  const text = $("#text").value.trim(); if (!text) return alert("Escribe una idea o pega un libreto.");
+  $("#make").disabled = true; $("#make").textContent = "Creando…";
+  try {
+    const d = await post("/api/storyboard", { text, lang: $("#lang").value, format: $("#format").value, options: options() });
+    spec = d.spec; spec.title = spec.title || text.slice(0, 60);
+    const v = $("#voice").value; if (v) spec.voice = { voice: v };
+    sel = 0; $("#step2").hidden = false; renderScenes(); changed();
+  } catch (x) { alert(x.message); } finally { $("#make").disabled = false; $("#make").textContent = "Crear escenas"; }
+};
+
+// ── scene model helpers (edit the engine spec directly) ──
+const textLayer = (sc) => sc.layers.find((l) => l.type === "text");
+const talkLayer = (sc) => sc.layers.find((l) => l.type === "talking" || l.type === "presenter");
+function setText(sc, style, value) {
+  sc.layers = sc.layers.filter((l) => l.type !== "text");
+  if (style === "none" || !value.trim()) return;
+  if (style === "bullets") sc.layers.push({ type: "text", style, items: value.split("\n").map((s) => s.trim()).filter(Boolean), start: 0.5 });
+  else sc.layers.push({ type: "text", style, text: value.trim(), anim: style === "title" ? "slide-up" : "pop", position: style === "cta" ? undefined : "top", start: style === "cta" ? 0.6 : undefined });
+}
+function renderScenes() {
+  $("#sceneCount").textContent = `(${spec.scenes.length})`;
+  const chars = CAP.characters;
+  $("#scenes").innerHTML = spec.scenes.map((sc, i) => {
+    const t = textLayer(sc), style = t ? t.style : "none", tval = t ? (t.items ? t.items.join("\n") : t.text) : "";
+    const bg = sc.background || { type: "gradient" }, tk = talkLayer(sc);
+    const media = bg.type === "image" || bg.type === "video" ? `<span class="media-pill">${bg.type === "image" ? "Imagen" : "Video"}: ${esc(bg.src)}</span>` : "";
+    return `<div class="scene ${i === sel ? "sel" : ""}" data-i="${i}">
+      <div class="scene-head"><b>Escena ${i + 1}</b><span class="hint" id="len${i}"></span><span class="sp"></span>
+        <button class="ghost" data-act="play" title="Escuchar la voz">▶ Voz</button>
+        <button class="ghost" data-act="up" ${i ? "" : "disabled"}>↑</button><button class="ghost" data-act="down" ${i < spec.scenes.length - 1 ? "" : "disabled"}>↓</button>
+        <button class="ghost" data-act="dup">Duplicar</button><button class="ghost" data-act="del" ${spec.scenes.length > 1 ? "" : "disabled"}>Borrar</button></div>
+      <label>Narración (lo que se dice)</label><textarea rows="2" data-f="voiceover">${esc(sc.voiceover)}</textarea>
+      <div class="row">
+        <div><label>Texto en pantalla</label><select data-f="style">
+          ${[["none", "Sin texto"], ["title", "Título"], ["bullets", "Viñetas (una por línea)"], ["callout", "Destacado (precio, oferta)"], ["cta", "Llamada a la acción"]].map(([k, n]) => `<option value="${k}" ${k === style ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div><label>Fondo</label><select data-f="bgtype">
+          ${[["gradient", "Degradado de marca"], ["color", "Color sólido"], ["image", "Imagen propia"], ["video", "Video propio"]].map(([k, n]) => `<option value="${k}" ${k === bg.type ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div><label>Duración mínima (s)</label><input type="number" min="0" max="10" step="0.5" data-f="duration" value="${sc.duration || ""}" placeholder="según la voz"></div>
+      </div>
+      <textarea rows="${style === "bullets" ? 3 : 1}" data-f="text" ${style === "none" ? "hidden" : ""} placeholder="Texto">${esc(tval)}</textarea>
+      ${bg.type === "image" || bg.type === "video" ? `<label>Archivo de fondo</label><input type="file" data-f="bgfile" accept="${bg.type}/*">${media}` : ""}
+      ${bg.type === "color" ? `<label>Color</label><input type="text" data-f="bgcolor" value="${esc(bg.color || spec.brand.secondary || "#070B1A")}">` : ""}
+      <label>Persona que habla en esta escena</label><select data-f="talk"><option value="">Nadie</option>
+        ${chars.map((c) => `<option value="${c.id}" ${tk && (tk.face || tk.avatar || "").includes(c.id) ? "selected" : ""}>${esc(c.name)} (pantalla completa)</option>`).join("")}</select>
+    </div>`;
+  }).join("");
+  for (const el of document.querySelectorAll(".scene")) {
+    const i = +el.dataset.i, sc = spec.scenes[i];
+    el.onclick = (e) => { if (sel !== i && !e.target.closest("button,input,select,textarea")) { sel = i; renderScenes(); drawStage(); } };
+    el.querySelectorAll("[data-f]").forEach((inp) => {
+      inp.onfocus = () => { if (sel !== i) { sel = i; document.querySelectorAll(".scene").forEach((s) => s.classList.toggle("sel", +s.dataset.i === i)); drawStage(); } };
+      inp.onchange = inp.oninput = async (e) => {
+        const f = inp.dataset.f;
+        if (f === "voiceover") sc.voiceover = inp.value;
+        if (f === "duration") sc.duration = inp.value ? +inp.value : undefined;
+        if (f === "style" || f === "text") { const st = el.querySelector('[data-f=style]').value; setText(sc, st, el.querySelector('[data-f=text]').value || (st === "none" ? "" : "Texto")); if (f === "style") renderScenes(); }
+        if (f === "bgtype") { const v = inp.value; sc.background = v === "gradient" ? { type: "gradient" } : v === "color" ? { type: "color", color: spec.brand.secondary || "#070B1A" } : { type: v, src: "", dim: 0.35 }; renderScenes(); }
+        if (f === "bgcolor") sc.background.color = inp.value;
+        if (f === "bgfile" && e.type === "change") { try { const up = await upload(inp.files[0]); sc.background = { type: up.kind === "video" ? "video" : "image", src: up.src, dim: 0.35, url: up.url }; renderScenes(); } catch (x) { alert(x.message); } }
+        if (f === "talk") { sc.layers = sc.layers.filter((l) => l.type !== "talking" && l.type !== "presenter"); if (inp.value) sc.layers.push({ type: "talking", face: inp.value, position: "full" }); }
+        changed();
+      };
+    });
+    el.querySelectorAll("[data-act]").forEach((b) => b.onclick = async () => {
+      const a = b.dataset.act, S = spec.scenes;
+      if (a === "up") { [S[i - 1], S[i]] = [S[i], S[i - 1]]; sel = i - 1; }
+      if (a === "down") { [S[i + 1], S[i]] = [S[i], S[i + 1]]; sel = i + 1; }
+      if (a === "dup") { S.splice(i + 1, 0, structuredClone(S[i])); sel = i + 1; }
+      if (a === "del") { S.splice(i, 1); sel = Math.max(0, i - 1); }
+      if (a === "play") return playVoice(sc, b);
+      S.forEach((s, k) => { s.transition = k === 0 ? "none" : (s.transition && s.transition !== "none" ? s.transition : "fade"); });
+      renderScenes(); changed();
+    });
+  }
+}
+$("#addScene").onclick = () => { spec.scenes.push({ voiceover: "", background: { type: "gradient" }, layers: [], transition: "fade" }); sel = spec.scenes.length - 1; renderScenes(); changed(); };
+
+async function playVoice(sc, btn) {
+  if (!sc.voiceover?.trim()) return alert("Esta escena no tiene narración.");
+  btn.disabled = true; btn.textContent = "…";
+  try {
+    const tk = talkLayer(sc);
+    const d = await post("/api/voice", { text: sc.voiceover, lang: spec.lang || "es", voice: spec.voice?.voice, character: tk ? (tk.face || "") : ($("#character").value || null) });
+    const p = $("#player"); p.hidden = false; p.src = d.url; p.play();
+  } catch (x) { alert(x.message); } finally { btn.disabled = false; btn.textContent = "▶ Voz"; }
+}
+
+// ── composition preview (approximation of the engine's 9:16 / 16:9 grid) ──
+function drawStage() {
+  if (!spec) return;
+  const [W, H] = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] }[spec.format] || [1080, 1920];
+  const box = $("#stage"), maxW = box.parentElement.clientWidth - 4, maxH = 560, k = Math.min(maxW / W, maxH / H);
+  box.style.width = W * k + "px"; box.style.height = H * k + "px";
+  const sc = spec.scenes[sel] || spec.scenes[0], b = spec.brand || {}, bg = sc.background || {};
+  const grad = `linear-gradient(160deg, ${b.secondary || "#070B1A"}, ${b.primary || "#2F6BFF"})`;
+  let bgHtml = `<div class="bg" style="background:${bg.type === "color" ? bg.color : grad}"></div>`;
+  if (bg.type === "image" && bg.src) bgHtml = `<div class="bg" style="background-image:url('/media/${encodeURIComponent(bg.src)}'); filter:brightness(${1 - (bg.dim || 0)})"></div>`;
+  if (bg.type === "video" && bg.src) bgHtml = `<div class="bg"><video src="/media/${encodeURIComponent(bg.src)}" muted autoplay loop playsinline style="filter:brightness(${1 - (bg.dim || 0)})"></video></div>`;
+  const vert = H > W, t = textLayer(sc), tk = talkLayer(sc), fs = (px) => px * k + "px";
+  let html = bgHtml;
+  if (tk) { const ch = CAP.characters.find((c) => (tk.face || tk.avatar || "").includes(c.id)); html += `<div class="who">🗣 ${esc(ch ? ch.name : "Persona")} hablando (pantalla completa)</div>`; }
+  if (t) {
+    const y = t.style === "cta" ? (tk && vert ? 0.225 : vert ? 0.47 : 0.68) : t.style === "bullets" ? 0.29 : t.position === "top" ? (vert ? 0.25 : 0.22) : 0.5;
+    const body = t.items ? t.items.map((s) => "• " + esc(s)).join("<br>") : esc(t.text);
+    const size = t.style === "title" ? 78 : t.style === "bullets" ? 54 : t.style === "callout" ? 72 : 60;
+    const pill = t.style === "cta" || t.style === "callout" ? `background:${b.primary || "#2F6BFF"}; padding:${fs(16)} ${fs(28)}; border-radius:${fs(18)}; display:inline-block` : "";
+    html += `<div class="txt" style="top:${y * 100}%; transform:translateY(-50%); font-size:${fs(size)}; text-align:${t.style === "bullets" ? "left" : "center"}"><span style="${pill}">${body}</span></div>`;
+  }
+  if (spec.captions?.enabled && sc.voiceover) {
+    const words = sc.voiceover.split(/\s+/).slice(0, vert ? 3 : 4);
+    const y = tk && vert ? 0.635 : vert ? 0.58 : (H - 120) / H;
+    html += `<div class="cap" style="top:${y * 100}%; transform:translateY(-50%); font-size:${fs(70)}">${words.map((w, j) => j === 0 ? `<span style="color:${b.accent || "#FFD166"}">${esc(w)}</span>` : esc(w)).join(" ")}</div>`;
+  }
+  if (vert) html += `<div class="safe" style="left:${120 * k}px; right:${160 * k}px; top:${288 * k}px; bottom:${672 * k}px" title="Zona segura de TikTok/Reels"></div>`;
+  box.innerHTML = html;
+  $("#stageHint").textContent = `Escena ${sel + 1} · ${spec.format}${vert ? " · línea roja: zona que no tapan los botones de TikTok/Reels" : ""}`;
+}
+
+let checkT = null;
+function changed() {
+  drawStage(); $("#render").disabled = !spec || !spec.scenes.length;
+  clearTimeout(checkT);
+  checkT = setTimeout(async () => {
+    const q = await post("/api/check", spec);
+    $("#score").textContent = q.score; $("#score").style.color = q.score >= 80 ? "#7ee2a1" : q.score >= 60 ? "#fcd34d" : "#fca5a5";
+    $("#issues").innerHTML = q.issues.length ? q.issues.map((x) => `<li class="lv-${x.level}">${x.level === "error" ? "⛔" : x.level === "aviso" ? "⚠️" : "💡"} ${esc(x.msg)}</li>`).join("") : "<li>Sin observaciones.</li>";
+    spec.scenes.forEach((sc, i) => { const el = $("#len" + i); if (el) el.textContent = sc.voiceover ? `≈${Math.max(sc.duration || 0, sc.voiceover.split(/\s+/).length / 2.6 + 0.6).toFixed(1)} s` : ""; });
+  }, 350);
+}
+window.onresize = drawStage;
+
+// ── render job with progress, errors and retry ──
+$("#render").onclick = async () => {
+  const s = structuredClone(spec);
+  s.scenes.forEach((sc) => { if (sc.background) delete sc.background.url; });
+  $("#render").disabled = true;
+  try { const { id } = await post("/api/render", s); watch(id); } catch (x) { $("#job").innerHTML = `<div class="err">${esc(x.message)}</div>`; $("#render").disabled = false; }
+};
+async function watch(id) {
+  const j = await api(`/api/jobs/${id}`);
+  const pct = Math.round((j.progress || 0) * 100);
+  if (j.status === "listo") {
+    $("#job").innerHTML = `<b>Listo.</b> ${j.info?.duration ? j.info.duration + " s" : ""}<video class="result" controls src="${j.video}"></video>
+      <p><a href="${j.video}" download="${esc((spec?.title || "video").slice(0, 40))}.mp4"><button>Descargar MP4</button></a></p>`;
+    $("#render").disabled = false; refreshJobs(); return;
+  }
+  if (j.status === "error" || j.status === "interrumpido") {
+    $("#job").innerHTML = `<div class="err">No se pudo generar: ${esc(j.error)}</div><button class="ghost" id="retry">Reintentar</button>`;
+    $("#retry").onclick = async () => { await post(`/api/jobs/${id}/retry`, {}); watch(id); };
+    $("#render").disabled = false; refreshJobs(); return;
+  }
+  $("#job").innerHTML = `<div>${j.status === "en cola" ? "En cola…" : "Generando…"} ${pct}%</div><progress max="100" value="${pct}"></progress><div class="hint">${esc(j.stage || "")}</div>
+    <div class="hint">Con persona hablando (boca neuronal) puede tardar varios minutos por escena en este servidor.</div>`;
+  setTimeout(() => watch(id), 2000);
+}
+async function refreshJobs() {
+  const js = await api("/api/jobs");
+  $("#jobs").innerHTML = js.length ? js.map((j) => `<li>${new Date(j.created).toLocaleString()} · ${esc(j.title || "video")} · <b>${esc(j.status)}</b>${j.status === "listo" ? ` · <a href="${j.video}" target="_blank" style="color:#9db4ff">ver</a>` : ""}</li>`).join("") : "<li class='hint'>Todavía no hay videos.</li>";
+}
+boot();
+</script>
+</body>
+</html>

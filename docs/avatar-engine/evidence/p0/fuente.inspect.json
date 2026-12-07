@@ -1,0 +1,32 @@
+{
+ "file": "assets/characters/rolando/fuente.mp4",
+ "format": "mov,mp4,m4a,3gp,3g2,mj2",
+ "duration_s": 12.0,
+ "streams": [
+  {
+   "index": 0,
+   "codec_type": "video",
+   "codec_name": "h264",
+   "time_base": "1/11488",
+   "start_time": "0.000000",
+   "duration": "12.000000",
+   "r_frame_rate": "359/12",
+   "avg_frame_rate": "359/12",
+   "sample_rate": null,
+   "channels": null,
+   "width": 1080,
+   "height": 1920,
+   "nb_frames": "359"
+  }
+ ],
+ "problems": [],
+ "warnings": [
+  "no hay audio"
+ ],
+ "fps_nominal": 29.916666666666668,
+ "fps_average": 29.916666666666668,
+ "frame_interval_ms_median": 33.43,
+ "frame_interval_irregular_pct": 0.0,
+ "fps_measured": 29.917,
+ "packets_out_of_order_in_decode": 169
+}

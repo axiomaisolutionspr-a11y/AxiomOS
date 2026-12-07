@@ -1,0 +1,77 @@
+{
+ "id": "axira",
+ "name": "Axira",
+ "w": 480,
+ "h": 576,
+ "base": "base.jpg",
+ "mouthRegion": [
+  154,
+  196,
+  136,
+  115
+ ],
+ "visemes": {
+  "rest": "rest.jpg",
+  "mbp": "mbp.jpg",
+  "half": "half.jpg",
+  "s": "s.jpg",
+  "e": "e.jpg",
+  "i": "s.jpg",
+  "a": "a.jpg",
+  "o": "o.jpg",
+  "u": "u.jpg"
+ },
+ "build": {
+  "rest": {
+   "frame": 184,
+   "inliers": 164,
+   "anchor_error": 0.0
+  },
+  "mbp": {
+   "frame": 185,
+   "inliers": 82,
+   "anchor_error": 3.41
+  },
+  "half": {
+   "frame": 186,
+   "inliers": 56,
+   "anchor_error": 6.44
+  },
+  "s": {
+   "frame": 188,
+   "inliers": 54,
+   "anchor_error": 8.23
+  },
+  "e": {
+   "frame": 190,
+   "inliers": 41,
+   "anchor_error": 11.39
+  },
+  "i": {
+   "frame": 193,
+   "inliers": 25,
+   "anchor_error": 13.7
+  },
+  "a": {
+   "frame": 174,
+   "inliers": 50,
+   "anchor_error": 8.15
+  },
+  "o": {
+   "frame": 179,
+   "inliers": 55,
+   "anchor_error": 7.11
+  },
+  "u": {
+   "frame": 181,
+   "inliers": 66,
+   "anchor_error": 4.35
+  }
+ },
+ "params": {
+  "intensity": 0.9,
+  "maxOpen": 0.7,
+  "headMotion": 0.5
+ },
+ "license": "Imagen propiedad de AxiomAI Solutions LLC (video Axira_y_santa_scene_2.mp4 autorizado por el propietario). Builder: OpenCV (Apache 2.0)."
+}

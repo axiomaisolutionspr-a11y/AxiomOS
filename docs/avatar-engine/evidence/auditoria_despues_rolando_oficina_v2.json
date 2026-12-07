@@ -1,0 +1,77 @@
+{
+ "video": "rolando_oficina_v2.mp4",
+ "frames": 351,
+ "vad": "silero-vad",
+ "speech_segments_s": [
+  [
+   0.2,
+   2.4
+  ],
+  [
+   3.6,
+   6.2
+  ],
+  [
+   7.2,
+   10.1
+  ],
+  [
+   11.4,
+   12.7
+  ],
+  [
+   12.9,
+   13.8
+  ]
+ ],
+ "av_duration_diff_ms": -15,
+ "silence_artic": 0.057,
+ "speech_artic": 0.211,
+ "silence_vs_speech": 0.27,
+ "silence_open_std": 0.0064,
+ "silence_open_mean": 0.0084,
+ "speech_open_mean": 0.0509,
+ "opening_range": 0.114,
+ "pauses": [
+  {
+   "desde_s": 2.4,
+   "hasta_s": 3.6,
+   "artic": 0.052,
+   "open_std": 0.0023,
+   "open_mean": 0.0084
+  },
+  {
+   "desde_s": 6.2,
+   "hasta_s": 7.2,
+   "artic": 0.079,
+   "open_std": 0.0012,
+   "open_mean": 0.0103
+  },
+  {
+   "desde_s": 10.1,
+   "hasta_s": 11.4,
+   "artic": 0.04,
+   "open_std": 0.0009,
+   "open_mean": 0.0041
+  }
+ ],
+ "blur_ratio": 2.215,
+ "seam_score": 0.058,
+ "head_std_deg": [
+  0.47,
+  1.58,
+  0.8
+ ],
+ "head_mean_deg": [
+  -5.3,
+  -8.8,
+  2.2
+ ],
+ "head_speed_deg_s": 6.87,
+ "blinks_per_min": 12.8,
+ "gaze_std": 0.0793,
+ "expr_std": 0.0198,
+ "shoulder_motion": 0.1153,
+ "long_pause_artic": 0.057,
+ "long_pause_open_std": 0.0014666666666666665
+}

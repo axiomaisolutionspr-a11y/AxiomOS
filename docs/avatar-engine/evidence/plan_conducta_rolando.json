@@ -1,0 +1,28 @@
+{
+ "frames": 351,
+ "states": {
+  "LISTENING": 98,
+  "PAUSE": 4,
+  "SPEAKING": 249
+ },
+ "nods_s": [
+  0.28,
+  3.68,
+  7.28,
+  11.48,
+  12.96
+ ],
+ "emphasis_s": [
+  0.84,
+  4.2,
+  8.2,
+  12.08
+ ],
+ "blinks_s": [
+  2.48,
+  6.92,
+  10.28,
+  13.8
+ ],
+ "library_blink_events": 8
+}

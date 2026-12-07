@@ -1,0 +1,567 @@
+[
+ {
+  "id": "saludo_normal",
+  "lang": "es",
+  "text": "¡Buenos días! Mi nombre es Axira, asistente virtual de AxiomAI Solutions. ¿En qué le puedo ayudar hoy?",
+  "rate": 165
+ },
+ {
+  "id": "saludo_rapida",
+  "lang": "es",
+  "text": "¡Buenos días! Mi nombre es Axira, asistente virtual de AxiomAI Solutions. ¿En qué le puedo ayudar hoy?",
+  "rate": 215
+ },
+ {
+  "id": "saludo_lenta",
+  "lang": "es",
+  "text": "¡Buenos días! Mi nombre es Axira, asistente virtual de AxiomAI Solutions. ¿En qué le puedo ayudar hoy?",
+  "rate": 130
+ },
+ {
+  "id": "saludo_pausas",
+  "lang": "es",
+  "text": "¡Buenos días! Mi nombre es Axira, asistente virtual de AxiomAI Solutions. ¿En qué le puedo ayudar hoy?",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "saludo_ruido",
+  "lang": "es",
+  "text": "¡Buenos días! Mi nombre es Axira, asistente virtual de AxiomAI Solutions. ¿En qué le puedo ayudar hoy?",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "precio_normal",
+  "lang": "es",
+  "text": "El plan básico cuesta nueve dólares con noventa y nueve centavos los primeros tres meses y luego diecisiete dólares con noventa y cinco centavos mensuales, más IVU.",
+  "rate": 165
+ },
+ {
+  "id": "precio_rapida",
+  "lang": "es",
+  "text": "El plan básico cuesta nueve dólares con noventa y nueve centavos los primeros tres meses y luego diecisiete dólares con noventa y cinco centavos mensuales, más IVU.",
+  "rate": 215
+ },
+ {
+  "id": "precio_lenta",
+  "lang": "es",
+  "text": "El plan básico cuesta nueve dólares con noventa y nueve centavos los primeros tres meses y luego diecisiete dólares con noventa y cinco centavos mensuales, más IVU.",
+  "rate": 130
+ },
+ {
+  "id": "precio_pausas",
+  "lang": "es",
+  "text": "El plan básico cuesta nueve dólares con noventa y nueve centavos los primeros tres meses y luego diecisiete dólares con noventa y cinco centavos mensuales, más IVU.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "precio_ruido",
+  "lang": "es",
+  "text": "El plan básico cuesta nueve dólares con noventa y nueve centavos los primeros tres meses y luego diecisiete dólares con noventa y cinco centavos mensuales, más IVU.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "telefono_normal",
+  "lang": "es",
+  "text": "Para hablar con una persona, llame al siete ocho siete, cuatro cinco cero, tres seis siete nueve, de lunes a viernes.",
+  "rate": 165
+ },
+ {
+  "id": "telefono_rapida",
+  "lang": "es",
+  "text": "Para hablar con una persona, llame al siete ocho siete, cuatro cinco cero, tres seis siete nueve, de lunes a viernes.",
+  "rate": 215
+ },
+ {
+  "id": "telefono_lenta",
+  "lang": "es",
+  "text": "Para hablar con una persona, llame al siete ocho siete, cuatro cinco cero, tres seis siete nueve, de lunes a viernes.",
+  "rate": 130
+ },
+ {
+  "id": "telefono_pausas",
+  "lang": "es",
+  "text": "Para hablar con una persona, llame al siete ocho siete, cuatro cinco cero, tres seis siete nueve, de lunes a viernes.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "telefono_ruido",
+  "lang": "es",
+  "text": "Para hablar con una persona, llame al siete ocho siete, cuatro cinco cero, tres seis siete nueve, de lunes a viernes.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "pieza_normal",
+  "lang": "es",
+  "text": "Sí, tenemos la pieza pe ene, cuatro cinco dos uno a disponible en la tienda de Bayamón por mil doscientos cincuenta dólares.",
+  "rate": 165
+ },
+ {
+  "id": "pieza_rapida",
+  "lang": "es",
+  "text": "Sí, tenemos la pieza pe ene, cuatro cinco dos uno a disponible en la tienda de Bayamón por mil doscientos cincuenta dólares.",
+  "rate": 215
+ },
+ {
+  "id": "pieza_lenta",
+  "lang": "es",
+  "text": "Sí, tenemos la pieza pe ene, cuatro cinco dos uno a disponible en la tienda de Bayamón por mil doscientos cincuenta dólares.",
+  "rate": 130
+ },
+ {
+  "id": "pieza_pausas",
+  "lang": "es",
+  "text": "Sí, tenemos la pieza pe ene, cuatro cinco dos uno a disponible en la tienda de Bayamón por mil doscientos cincuenta dólares.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "pieza_ruido",
+  "lang": "es",
+  "text": "Sí, tenemos la pieza pe ene, cuatro cinco dos uno a disponible en la tienda de Bayamón por mil doscientos cincuenta dólares.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "direccion_normal",
+  "lang": "es",
+  "text": "Estamos en la Calle Comercio veintitrés, Cayey, Puerto Rico cero cero siete tres seis. Abrimos a las ocho de la mañana.",
+  "rate": 165
+ },
+ {
+  "id": "direccion_rapida",
+  "lang": "es",
+  "text": "Estamos en la Calle Comercio veintitrés, Cayey, Puerto Rico cero cero siete tres seis. Abrimos a las ocho de la mañana.",
+  "rate": 215
+ },
+ {
+  "id": "direccion_lenta",
+  "lang": "es",
+  "text": "Estamos en la Calle Comercio veintitrés, Cayey, Puerto Rico cero cero siete tres seis. Abrimos a las ocho de la mañana.",
+  "rate": 130
+ },
+ {
+  "id": "direccion_pausas",
+  "lang": "es",
+  "text": "Estamos en la Calle Comercio veintitrés, Cayey, Puerto Rico cero cero siete tres seis. Abrimos a las ocho de la mañana.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "direccion_ruido",
+  "lang": "es",
+  "text": "Estamos en la Calle Comercio veintitrés, Cayey, Puerto Rico cero cero siete tres seis. Abrimos a las ocho de la mañana.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "cliente_normal",
+  "lang": "es",
+  "text": "Perfecto, señora Rodríguez. Le confirmo la cita para el martes a las tres y media de la tarde.",
+  "rate": 165
+ },
+ {
+  "id": "cliente_rapida",
+  "lang": "es",
+  "text": "Perfecto, señora Rodríguez. Le confirmo la cita para el martes a las tres y media de la tarde.",
+  "rate": 215
+ },
+ {
+  "id": "cliente_lenta",
+  "lang": "es",
+  "text": "Perfecto, señora Rodríguez. Le confirmo la cita para el martes a las tres y media de la tarde.",
+  "rate": 130
+ },
+ {
+  "id": "cliente_pausas",
+  "lang": "es",
+  "text": "Perfecto, señora Rodríguez. Le confirmo la cita para el martes a las tres y media de la tarde.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "cliente_ruido",
+  "lang": "es",
+  "text": "Perfecto, señora Rodríguez. Le confirmo la cita para el martes a las tres y media de la tarde.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "bilabiales_normal",
+  "lang": "es",
+  "text": "Mi mamá me preparó una buena comida. Pepe pidió papas para preparar un plato.",
+  "rate": 165
+ },
+ {
+  "id": "bilabiales_rapida",
+  "lang": "es",
+  "text": "Mi mamá me preparó una buena comida. Pepe pidió papas para preparar un plato.",
+  "rate": 215
+ },
+ {
+  "id": "bilabiales_lenta",
+  "lang": "es",
+  "text": "Mi mamá me preparó una buena comida. Pepe pidió papas para preparar un plato.",
+  "rate": 130
+ },
+ {
+  "id": "bilabiales_pausas",
+  "lang": "es",
+  "text": "Mi mamá me preparó una buena comida. Pepe pidió papas para preparar un plato.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "bilabiales_ruido",
+  "lang": "es",
+  "text": "Mi mamá me preparó una buena comida. Pepe pidió papas para preparar un plato.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "pregunta_normal",
+  "lang": "es",
+  "text": "¿Prefiere que le envíe la cotización por WhatsApp o por correo electrónico?",
+  "rate": 165
+ },
+ {
+  "id": "pregunta_rapida",
+  "lang": "es",
+  "text": "¿Prefiere que le envíe la cotización por WhatsApp o por correo electrónico?",
+  "rate": 215
+ },
+ {
+  "id": "pregunta_lenta",
+  "lang": "es",
+  "text": "¿Prefiere que le envíe la cotización por WhatsApp o por correo electrónico?",
+  "rate": 130
+ },
+ {
+  "id": "pregunta_pausas",
+  "lang": "es",
+  "text": "¿Prefiere que le envíe la cotización por WhatsApp o por correo electrónico?",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "pregunta_ruido",
+  "lang": "es",
+  "text": "¿Prefiere que le envíe la cotización por WhatsApp o por correo electrónico?",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "greet_en_normal",
+  "lang": "en",
+  "text": "Good morning! My name is Axira, the virtual assistant for AxiomAI Solutions. How may I help you today?",
+  "rate": 165
+ },
+ {
+  "id": "greet_en_rapida",
+  "lang": "en",
+  "text": "Good morning! My name is Axira, the virtual assistant for AxiomAI Solutions. How may I help you today?",
+  "rate": 215
+ },
+ {
+  "id": "greet_en_lenta",
+  "lang": "en",
+  "text": "Good morning! My name is Axira, the virtual assistant for AxiomAI Solutions. How may I help you today?",
+  "rate": 130
+ },
+ {
+  "id": "greet_en_pausas",
+  "lang": "en",
+  "text": "Good morning! My name is Axira, the virtual assistant for AxiomAI Solutions. How may I help you today?",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "greet_en_ruido",
+  "lang": "en",
+  "text": "Good morning! My name is Axira, the virtual assistant for AxiomAI Solutions. How may I help you today?",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "price_en_normal",
+  "lang": "en",
+  "text": "The Pro plan is twenty-nine dollars and ninety-nine cents per month, and you can call us at seven eight seven, four five zero, three six seven nine anytime.",
+  "rate": 165
+ },
+ {
+  "id": "price_en_rapida",
+  "lang": "en",
+  "text": "The Pro plan is twenty-nine dollars and ninety-nine cents per month, and you can call us at seven eight seven, four five zero, three six seven nine anytime.",
+  "rate": 215
+ },
+ {
+  "id": "price_en_lenta",
+  "lang": "en",
+  "text": "The Pro plan is twenty-nine dollars and ninety-nine cents per month, and you can call us at seven eight seven, four five zero, three six seven nine anytime.",
+  "rate": 130
+ },
+ {
+  "id": "price_en_pausas",
+  "lang": "en",
+  "text": "The Pro plan is twenty-nine dollars and ninety-nine cents per month, and you can call us at seven eight seven, four five zero, three six seven nine anytime.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "price_en_ruido",
+  "lang": "en",
+  "text": "The Pro plan is twenty-nine dollars and ninety-nine cents per month, and you can call us at seven eight seven, four five zero, three six seven nine anytime.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "part_en_normal",
+  "lang": "en",
+  "text": "Yes, part number pee en, four five two one ay is in stock at our Bayamón store. Would you like me to reserve it?",
+  "rate": 165
+ },
+ {
+  "id": "part_en_rapida",
+  "lang": "en",
+  "text": "Yes, part number pee en, four five two one ay is in stock at our Bayamón store. Would you like me to reserve it?",
+  "rate": 215
+ },
+ {
+  "id": "part_en_lenta",
+  "lang": "en",
+  "text": "Yes, part number pee en, four five two one ay is in stock at our Bayamón store. Would you like me to reserve it?",
+  "rate": 130
+ },
+ {
+  "id": "part_en_pausas",
+  "lang": "en",
+  "text": "Yes, part number pee en, four five two one ay is in stock at our Bayamón store. Would you like me to reserve it?",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "part_en_ruido",
+  "lang": "en",
+  "text": "Yes, part number pee en, four five two one ay is in stock at our Bayamón store. Would you like me to reserve it?",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "switch_es_normal",
+  "lang": "es",
+  "text": "Claro que sí, también puedo atenderle en inglés si lo prefiere.",
+  "rate": 165
+ },
+ {
+  "id": "switch_es_rapida",
+  "lang": "es",
+  "text": "Claro que sí, también puedo atenderle en inglés si lo prefiere.",
+  "rate": 215
+ },
+ {
+  "id": "switch_es_lenta",
+  "lang": "es",
+  "text": "Claro que sí, también puedo atenderle en inglés si lo prefiere.",
+  "rate": 130
+ },
+ {
+  "id": "switch_es_pausas",
+  "lang": "es",
+  "text": "Claro que sí, también puedo atenderle en inglés si lo prefiere.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "switch_es_ruido",
+  "lang": "es",
+  "text": "Claro que sí, también puedo atenderle en inglés si lo prefiere.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "switch_en_normal",
+  "lang": "en",
+  "text": "Of course. Let me check that order for you, it will only take a moment.",
+  "rate": 165
+ },
+ {
+  "id": "switch_en_rapida",
+  "lang": "en",
+  "text": "Of course. Let me check that order for you, it will only take a moment.",
+  "rate": 215
+ },
+ {
+  "id": "switch_en_lenta",
+  "lang": "en",
+  "text": "Of course. Let me check that order for you, it will only take a moment.",
+  "rate": 130
+ },
+ {
+  "id": "switch_en_pausas",
+  "lang": "en",
+  "text": "Of course. Let me check that order for you, it will only take a moment.",
+  "rate": 170,
+  "pauses": [
+   {
+    "after_word": 2,
+    "ms": 650
+   },
+   {
+    "after_word": 6,
+    "ms": 420
+   }
+  ]
+ },
+ {
+  "id": "switch_en_ruido",
+  "lang": "en",
+  "text": "Of course. Let me check that order for you, it will only take a moment.",
+  "rate": 165,
+  "noise_db": -24
+ },
+ {
+  "id": "largo_60s",
+  "lang": "es",
+  "text": "Gracias por comunicarse con AxiomAI Solutions. Le explico cómo funciona nuestro sistema. Axira contesta las llamadas y los mensajes de WhatsApp, Messenger e Instagram las veinticuatro horas. Cuando un cliente pregunta por un precio, Axira consulta el catálogo y responde con la información correcta. Si el cliente quiere hablar con una persona, Axira transfiere la llamada de inmediato. Además, el sistema le da seguimiento automático a los clientes que no contestaron, siempre dentro del horario permitido. El plan básico cuesta nueve dólares con noventa y nueve centavos los primeros tres meses, y luego diecisiete dólares con noventa y cinco centavos al mes. Si tiene preguntas, puede llamarnos al siete ocho siete, cuatro cinco cero, tres seis siete nueve. Con mucho gusto le preparamos una demostración para su negocio, sin compromiso. ¿Le gustaría que le separe una cita para esta semana?",
+  "rate": 150,
+  "pauses": [
+   {
+    "after_word": 20,
+    "ms": 800
+   },
+   {
+    "after_word": 55,
+    "ms": 500
+   }
+  ]
+ },
+ {
+  "id": "largo_120s",
+  "lang": "es",
+  "text": "Gracias por comunicarse con AxiomAI Solutions. Le explico cómo funciona nuestro sistema. Axira contesta las llamadas y los mensajes de WhatsApp, Messenger e Instagram las veinticuatro horas. Cuando un cliente pregunta por un precio, Axira consulta el catálogo y responde con la información correcta. Si el cliente quiere hablar con una persona, Axira transfiere la llamada de inmediato. Además, el sistema le da seguimiento automático a los clientes que no contestaron, siempre dentro del horario permitido. El plan básico cuesta nueve dólares con noventa y nueve centavos los primeros tres meses, y luego diecisiete dólares con noventa y cinco centavos al mes. Si tiene preguntas, puede llamarnos al siete ocho siete, cuatro cinco cero, tres seis siete nueve. Con mucho gusto le preparamos una demostración para su negocio, sin compromiso. ¿Le gustaría que le separe una cita para esta semana? Gracias por comunicarse con AxiomAI Solutions. Le explico cómo funciona nuestro sistema. Axira contesta las llamadas y los mensajes de WhatsApp, Messenger e Instagram las veinticuatro horas. Cuando un cliente pregunta por un precio, Axira consulta el catálogo y responde con la información correcta. Si el cliente quiere hablar con una persona, Axira transfiere la llamada de inmediato. Además, el sistema le da seguimiento automático a los clientes que no contestaron, siempre dentro del horario permitido. El plan básico cuesta nueve dólares con noventa y nueve centavos los primeros tres meses, y luego diecisiete dólares con noventa y cinco centavos al mes. Si tiene preguntas, puede llamarnos al siete ocho siete, cuatro cinco cero, tres seis siete nueve. Con mucho gusto le preparamos una demostración para su negocio, sin compromiso. ¿Le gustaría que le separe una cita para esta semana?",
+  "rate": 140,
+  "pauses": [
+   {
+    "after_word": 40,
+    "ms": 1200
+   },
+   {
+    "after_word": 140,
+    "ms": 700
+   }
+  ]
+ }
+]

@@ -1,0 +1,207 @@
+{
+ "video": "wan_shift-0.24.mp4",
+ "frames": 120,
+ "vad": "silero-vad",
+ "speech_segments_s": [
+  [
+   0.0,
+   2.5
+  ],
+  [
+   2.8,
+   4.5
+  ]
+ ],
+ "av_duration_diff_ms": -261,
+ "silence_artic": 0.711,
+ "speech_artic": 0.246,
+ "silence_vs_speech": 2.889,
+ "silence_open_std": 0.0607,
+ "silence_open_mean": 0.1023,
+ "speech_open_mean": 0.0765,
+ "opening_range": 0.131,
+ "pauses": [
+  {
+   "desde_s": 2.5,
+   "hasta_s": 2.8,
+   "artic": 0.067,
+   "open_std": 0.001,
+   "open_mean": 0.0781
+  },
+  {
+   "desde_s": 4.5,
+   "hasta_s": 4.8,
+   "artic": 0.339,
+   "open_std": 0.0234,
+   "open_mean": 0.0248
+  }
+ ],
+ "long_pause_artic": null,
+ "long_pause_open_std": null,
+ "blur_ratio": 1.749,
+ "seam_score": 0.179,
+ "head_std_deg": [
+  3.02,
+  3.63,
+  2.9
+ ],
+ "head_mean_deg": [
+  1.9,
+  -1.8,
+  -2.8
+ ],
+ "head_speed_deg_s": 20.91,
+ "blinks_per_min": 37.5,
+ "blink_detector": "rel",
+ "blinks_per_min_abs": 37.5,
+ "blinks_per_min_rel": 37.5,
+ "gaze_std": 0.1601,
+ "expr_std": 0.1562,
+ "shoulder_motion": 0.3995,
+ "mouth_lag_corr": 0.154,
+ "mouth_lag_error": "medición poco confiable: correlación boca/voz 0.154 < 0.25",
+ "torso": {
+  "frames": 120,
+  "fps": 25.0,
+  "missing_pct": 0.0,
+  "torso_flow_sw_s": 0.0002,
+  "torso_flow_still_pct": 100.0,
+  "background_motion_px": 0.0012,
+  "shoulder_width_px": 414.8,
+  "torso_speed_sw_s": 0.0426,
+  "torso_range_sw": 0.0214,
+  "shoulder_roll_std_deg": 1.169,
+  "head_follow_corr": 0.054,
+  "arms_visible_pct": 100.0,
+  "wrists_visible_pct": 100.0,
+  "camera_shift_px": 0.1
+ },
+ "gate": [
+  {
+   "check": "long_pause_artic",
+   "status": "NO_EVALUADO",
+   "value": null,
+   "rule": "<= 0.09",
+   "required": true,
+   "why": "boca quieta en pausas de 1 s o más (humano 0.077)",
+   "reason": "el audio no tiene pausas de 1 s o más"
+  },
+  {
+   "check": "long_pause_open_std",
+   "status": "NO_EVALUADO",
+   "value": null,
+   "rule": "<= 0.04",
+   "required": true,
+   "why": "no simula palabras en pausas largas (humano 0.040)",
+   "reason": "el audio no tiene pausas de 1 s o más"
+  },
+  {
+   "check": "blur_ratio",
+   "status": "PASS",
+   "value": 1.749,
+   "rule": ">= 1.26",
+   "required": true,
+   "why": "sin mancha borrosa alrededor de la boca (humano 2.0) (relativo a la fuente)"
+  },
+  {
+   "check": "seam_score",
+   "status": "PASS",
+   "value": 0.179,
+   "rule": "<= 0.181",
+   "required": true,
+   "why": "sin borde visible de la zona de la boca (humano 0.05) (relativo a la fuente)"
+  },
+  {
+   "check": "av_abs_ms",
+   "status": "FAIL",
+   "value": 261.0,
+   "rule": "<= 40",
+   "required": true,
+   "why": "audio y video duran lo mismo (±1 cuadro) — NO es la sincronía de la boca"
+  },
+  {
+   "check": "mouth_lag_abs_ms",
+   "status": "NO_EVALUADO",
+   "value": null,
+   "rule": "<= 80",
+   "required": true,
+   "why": "boca a tiempo con la voz (desfase medido por correlación boca/voz; provisional)",
+   "reason": "medición poco confiable: correlación boca/voz 0.154 < 0.25"
+  },
+  {
+   "check": "blinks_per_min",
+   "status": "PASS",
+   "value": 37.5,
+   "rule": ">= 5",
+   "required": true,
+   "why": "parpadea (humano 6–14/min en estas grabaciones)"
+  },
+  {
+   "check": "blinks_per_min",
+   "status": "FAIL",
+   "value": 37.5,
+   "rule": "<= 30",
+   "required": true,
+   "why": "no parpadea de más"
+  },
+  {
+   "check": "head_motion_deg",
+   "status": "PASS",
+   "value": 9.55,
+   "rule": ">= 1.5",
+   "required": true,
+   "why": "la cabeza no está congelada (suma de desviaciones yaw+pitch+roll)"
+  },
+  {
+   "check": "yaw_abs_deg",
+   "status": "PASS",
+   "value": 1.9,
+   "rule": "<= 20",
+   "required": true,
+   "why": "de frente o tres cuartos suaves, no de lado"
+  },
+  {
+   "check": "torso_flow_sw_s",
+   "status": "FAIL",
+   "value": 0.0002,
+   "rule": ">= 0.005",
+   "required": true,
+   "why": "el torso se mueve (respiración/postura), relativo al fondo; provisional"
+  },
+  {
+   "check": "torso_flow_still_pct",
+   "status": "FAIL",
+   "value": 100.0,
+   "rule": "<= 60",
+   "required": true,
+   "why": "el torso no está congelado la mayor parte del tiempo; provisional"
+  }
+ ],
+ "gate_verdict": {
+  "mode": "comercial",
+  "gate_pass": false,
+  "fails": [
+   "av_abs_ms",
+   "blinks_per_min",
+   "torso_flow_sw_s",
+   "torso_flow_still_pct"
+  ],
+  "no_evaluado": [
+   "long_pause_artic",
+   "long_pause_open_std",
+   "mouth_lag_abs_ms"
+  ],
+  "approved_by_person": [],
+  "blocking": [
+   "av_abs_ms",
+   "blinks_per_min",
+   "torso_flow_sw_s",
+   "torso_flow_still_pct",
+   "long_pause_artic",
+   "long_pause_open_std",
+   "mouth_lag_abs_ms"
+  ],
+  "status": "FALLA"
+ },
+ "gate_pass": false
+}

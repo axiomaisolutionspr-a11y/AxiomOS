@@ -1,0 +1,26 @@
+{
+  "title": "Bienvenida con presentador — horizontal",
+  "format": "16:9",
+  "lang": "es",
+  "brand": { "primary": "#2F6BFF", "secondary": "#0B1020", "accent": "#FFD166", "logo": "/images/axiomai-hero-logo.webp" },
+  "music": { "src": "/audio/axiomai-ambient.mp3", "volume": 0.15, "duck": true },
+  "scenes": [
+    {
+      "voiceover": "Hola, soy Axira. Te explico en treinta segundos cómo automatizar la atención de tu negocio.",
+      "background": { "type": "image", "src": "/images/axiomai-automation-bg.jpg", "dim": 0.35 },
+      "layers": [
+        { "type": "presenter", "avatar": "public/avatars/axira", "position": "right" },
+        { "type": "text", "style": "lower-third", "text": "Axira", "sub": "Asistente virtual · AxiomAI" }
+      ]
+    },
+    {
+      "voiceover": "Respondo preguntas, doy precios y agendo citas, sin que tu equipo pierda tiempo.",
+      "background": { "type": "gradient", "colors": ["#0B1020", "#16306E"] },
+      "layers": [
+        { "type": "text", "style": "bullets", "items": ["Responde preguntas", "Da precios al instante", "Agenda citas"] },
+        { "type": "presenter", "avatar": "public/avatars/axira", "position": "circle-br" }
+      ],
+      "transition": "slideleft"
+    }
+  ]
+}

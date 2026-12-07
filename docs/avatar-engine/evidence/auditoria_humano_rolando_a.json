@@ -1,0 +1,103 @@
+{
+ "video": "82691.mp4",
+ "frames": 557,
+ "vad": "silero-vad",
+ "speech_segments_s": [
+  [
+   0.2,
+   4.3
+  ],
+  [
+   4.5,
+   6.6
+  ],
+  [
+   7.0,
+   9.5
+  ],
+  [
+   10.0,
+   11.9
+  ],
+  [
+   12.6,
+   14.6
+  ],
+  [
+   14.9,
+   16.8
+  ],
+  [
+   17.4,
+   19.0
+  ],
+  [
+   20.9,
+   22.2
+  ]
+ ],
+ "av_duration_diff_ms": -16,
+ "silence_artic": 0.114,
+ "speech_artic": 0.164,
+ "silence_vs_speech": 0.695,
+ "silence_open_std": 0.0479,
+ "silence_open_mean": 0.0556,
+ "speech_open_mean": 0.0758,
+ "opening_range": 0.1757,
+ "pauses": [
+  {
+   "desde_s": 6.6,
+   "hasta_s": 7.0,
+   "artic": 0.122,
+   "open_std": 0.0078,
+   "open_mean": 0.1456
+  },
+  {
+   "desde_s": 9.5,
+   "hasta_s": 10.0,
+   "artic": 0.347,
+   "open_std": 0.0589,
+   "open_mean": 0.074
+  },
+  {
+   "desde_s": 11.9,
+   "hasta_s": 12.6,
+   "artic": 0.092,
+   "open_std": 0.0313,
+   "open_mean": 0.0689
+  },
+  {
+   "desde_s": 16.8,
+   "hasta_s": 17.4,
+   "artic": 0.143,
+   "open_std": 0.0471,
+   "open_mean": 0.0634
+  },
+  {
+   "desde_s": 19.0,
+   "hasta_s": 20.9,
+   "artic": 0.077,
+   "open_std": 0.0395,
+   "open_mean": 0.0395
+  }
+ ],
+ "blur_ratio": 2.02,
+ "seam_score": 0.058,
+ "head_std_deg": [
+  0.87,
+  3.43,
+  0.32
+ ],
+ "head_mean_deg": [
+  -4.3,
+  -10.4,
+  2.9
+ ],
+ "head_speed_deg_s": 6.25,
+ "blinks_per_min": 13.5,
+ "gaze_std": 0.1183,
+ "expr_std": 0.0831,
+ "shoulder_motion": 0.1386,
+ "long_pause_artic": 0.077,
+ "long_pause_open_std": 0.0395
+}

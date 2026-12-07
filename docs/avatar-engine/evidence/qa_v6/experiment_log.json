@@ -1,0 +1,14 @@
+{
+  "frames": 415,
+  "fps": 25.0,
+  "voice_stream": "copy",
+  "region": [
+    115,
+    755,
+    605,
+    1120
+  ],
+  "max_vertical_displacement_px": 5,
+  "status": "EXPERIMENTAL",
+  "limitations": "Localized 2D shirt deformation only. Not true torso pose, hands, gestures, or breathing physiology."
+}

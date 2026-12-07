@@ -1,0 +1,153 @@
+{
+ "title": "¿Tu carro hace ruidos raros?",
+ "format": "9:16",
+ "lang": "es",
+ "brand": {
+  "primary": "#E63946",
+  "secondary": "#111111",
+  "accent": "#FFD166",
+  "poweredBy": true
+ },
+ "music": {
+  "src": "/audio/axiomai-ambient.mp3",
+  "volume": 0.2,
+  "duck": true
+ },
+ "captions": {
+  "enabled": true,
+  "style": "karaoke",
+  "position": "bottom"
+ },
+ "scenes": [
+  {
+   "voiceover": "¿Tu carro hace ruidos raros cuando frenas?",
+   "background": {
+    "type": "gradient",
+    "colors": [
+     "#111111",
+     "#E63946"
+    ]
+   },
+   "layers": [
+    {
+     "type": "text",
+     "style": "title",
+     "text": "¿Tu carro hace ruidos raros?",
+     "anim": "pop",
+     "position": "top"
+    }
+   ],
+   "transition": "none"
+  },
+  {
+   "voiceover": "En Taller Ramos te lo resolvemos el mismo día.",
+   "background": {
+    "type": "gradient",
+    "colors": [
+     "#E63946",
+     "#111111"
+    ]
+   },
+   "layers": [
+    {
+     "type": "text",
+     "style": "title",
+     "text": "Taller Ramos",
+     "anim": "slide-up",
+     "position": "top"
+    }
+   ],
+   "transition": "slideup"
+  },
+  {
+   "voiceover": "Hacemos frenos, cambio de aceite, alineación y diagnóstico computarizado.",
+   "background": {
+    "type": "gradient",
+    "colors": [
+     "#111111",
+     "#7c252c"
+    ]
+   },
+   "layers": [
+    {
+     "type": "text",
+     "style": "bullets",
+     "items": [
+      "Frenos",
+      "Cambio de aceite",
+      "Alineación",
+      "Diagnóstico computarizado"
+     ],
+     "start": 0.5
+    }
+   ],
+   "transition": "slideleft"
+  },
+  {
+   "voiceover": "Más de veinte años sirviendo a Bayamón con mecánicos certificados.",
+   "background": {
+    "type": "gradient",
+    "colors": [
+     "#111111",
+     "#E63946"
+    ]
+   },
+   "layers": [
+    {
+     "type": "text",
+     "style": "title",
+     "text": "Veinte años sirviendo",
+     "anim": "slide-up",
+     "position": "top"
+    }
+   ],
+   "transition": "circleopen"
+  },
+  {
+   "voiceover": "Este mes, cambio de aceite completo por solo $39.99.",
+   "background": {
+    "type": "gradient",
+    "colors": [
+     "#E63946",
+     "#111111"
+    ]
+   },
+   "layers": [
+    {
+     "type": "text",
+     "style": "callout",
+     "text": "$39.99",
+     "anim": "pop",
+     "position": "top"
+    }
+   ],
+   "transition": "wipeleft"
+  },
+  {
+   "voiceover": "Llámanos al 787-555-0142 y separa tu cita hoy.",
+   "background": {
+    "type": "gradient",
+    "colors": [
+     "#111111",
+     "#7c252c"
+    ]
+   },
+   "layers": [
+    {
+     "type": "text",
+     "style": "cta",
+     "text": "787-555-0142",
+     "start": 0.6
+    },
+    {
+     "type": "text",
+     "style": "title",
+     "text": "¡Contáctanos!",
+     "anim": "pop",
+     "position": "top"
+    }
+   ],
+   "transition": "fade"
+  }
+ ]
+}
