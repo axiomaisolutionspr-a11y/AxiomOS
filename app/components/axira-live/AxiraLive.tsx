@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
 import AxiraFace, { type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
-import AxiraFace4, { AXIRA_FACE4_DIR, type AxiraFace4Handle, type FaceClip } from "./AxiraFace4";
+import AxiraVideo7, { AXIRA_V7, type AxiraVideo7Handle } from "./AxiraVideo7";
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -49,17 +49,16 @@ export function unlockSpeech() {
 
 /** Saludo grabado con la voz aprobada de Axira 2.0 (v7). Se empieza a reproducir en el mismo toque que abre el
  *  panel (los teléfonos solo dejan sonar audio que empieza con un toque). */
-export const GREETING_V7 = {
-  audio: `${AXIRA_FACE4_DIR}saludo.mp3`, clip: `${AXIRA_FACE4_DIR}saludo.json`,
-  text: "Hola, soy Axira, la asistente de AxiomAI. ¿Sabías que puedo contestar tus llamadas a cualquier hora?",
-};
-let primed: HTMLAudioElement | null = null;
+export const GREETING_V7 = { video: AXIRA_V7.greeting, text: AXIRA_V7.greetingText };
+let primed: HTMLVideoElement | null = null;
 export function primeGreeting() {
   try {
-    const a = new Audio(GREETING_V7.audio);
-    a.preload = "auto";
-    a.play().catch(() => { /* sin permiso: se saluda con la voz del navegador */ });
-    primed = a;
+    const v = document.createElement("video");
+    v.src = GREETING_V7.video;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.play().catch(() => { /* sin permiso: se saluda con la voz del navegador */ });
+    primed = v;
   } catch { primed = null; }
 }
 
@@ -92,7 +91,7 @@ function chunks(text: string) {
 
 export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = "v4" }: {
   open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string;
-  /** "v4": Axira 2.0 (v7) con cara deformable y saludo con su voz real. Un FaceSet usa la cara anterior. */
+  /** "v4": Axira 2.0 (v7) con su video real y su voz real en el saludo. Un FaceSet usa la cara anterior. */
   face?: "v4" | FaceSet;
 }) {
   const v4 = face === "v4";
@@ -112,8 +111,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const t = COPY[lang];
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const faceRef = useRef<(AxiraFaceHandle & Partial<AxiraFace4Handle>) | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const faceRef = useRef<(AxiraFaceHandle & Partial<AxiraVideo7Handle>) | null>(null);
+  const audioRef = useRef<HTMLMediaElement | null>(null);
   const mouthRef = useRef(0);
   const logRef = useRef<HTMLDivElement | null>(null);
   const recRef = useRef<Recognition | null>(null);
@@ -208,7 +207,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
         if (speakToken.current !== token || !speakingRef.current) return;
         if (!au) { browserSpeak(clean, done); return; }
         audioRef.current = au;
-        faceRef.current?.follow?.(au, clean, lang);
+        faceRef.current?.follow?.(au);
         const fin = () => { if (audioRef.current === au) { audioRef.current = null; faceRef.current?.stop(); done(); } };
         au.onended = fin; au.onerror = fin;
         au.play().catch(() => { audioRef.current = null; browserSpeak(clean, done); });
@@ -282,7 +281,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       const fin = () => { if (audioRef.current !== au) return; audioRef.current = null; speakingRef.current = false; faceRef.current?.stop(); if (openRef.current) setState("idle"); };
       au.addEventListener("ended", fin, { once: true });
       au.addEventListener("error", () => { if (audioRef.current === au) { audioRef.current = null; speak(GREETING_V7.text); } }, { once: true });
-      fetch(GREETING_V7.clip).then(r => r.json() as Promise<FaceClip>).then(clip => { if (audioRef.current === au) faceRef.current?.playClip?.(au, clip); }).catch(() => { /* sin boca grabada: sigue el texto */ });
+      faceRef.current?.playGreeting?.(au);
       if (au.paused && !au.ended) au.play().catch(() => { audioRef.current = null; speakingRef.current = false; speak(GREETING_V7.text); });
       return;
     }
@@ -301,7 +300,13 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
 
   const close = () => { stopListening(); stopSpeaking(); setInterim(""); setState("idle"); onClose(); };
 
-  useEffect(() => () => { stopListening(); stopSpeaking(); }, [stopListening, stopSpeaking]);
+  // Al desmontar se calla. Se espera un instante: en modo desarrollo React desmonta y vuelve a montar
+  // enseguida, y eso cortaba el saludo.
+  const aliveRef = useRef(false);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; setTimeout(() => { if (!aliveRef.current) { stopListening(); stopSpeaking(); } }, 0); };
+  }, [stopListening, stopSpeaking]);
 
   if (!open) return null;
 
@@ -317,7 +322,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
       <div className="axl-stage" ref={stageRef}>
         {v4
-          ? <AxiraFace4 ref={faceRef as React.Ref<AxiraFace4Handle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
+          ? <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
           : <AxiraFace ref={faceRef} face={face as FaceSet} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />}
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />

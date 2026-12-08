@@ -10,6 +10,8 @@
   transform:scale(calc(1.02 + var(--axl-level) * .006));transform-origin:50% 30%;animation:axl-breathe 6s ease-in-out infinite;
   filter:saturate(1.05) contrast(1.03)}
 /* Axira 2.0 (cara deformable): encuadre con la barbilla por encima del nombre y las barras de voz. */
+.axl-v7{position:absolute;inset:0}
+.axl-v7 .axl-photo{transition:opacity .22s ease}
 .axl-photo.axl-v4{object-position:50% 46%!important;transform:none;animation:none}
 @keyframes axl-breathe{0%,100%{translate:0 0}50%{translate:0 -3px}}
 .axl[data-state="speaking"] .axl-holo{position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;
@@ -66,7 +68,7 @@
 @media (max-width:560px){
   .axl{left:8px;right:8px;bottom:8px;width:auto;max-height:60dvh}
   .axl-stage{height:min(30dvh,250px)}
-  .axl-photo.axl-v4{object-position:50% 46%!important}
+  .axl-photo.axl-v4{object-position:50% 54%!important}
   .axl-photo,  .axl-log{max-height:22dvh}
 }
 @media (prefers-reduced-motion:reduce){.axl,.axl-photo,.axl-scan,.axl-live i{animation:none}}
