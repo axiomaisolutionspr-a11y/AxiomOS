@@ -32,7 +32,11 @@ def make_badge(logo, out_png, width):
     except ImportError:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", logo, "-vf", f"scale={width}:-1", out_png], check=True)
         return
-    lg = Image.open(logo).convert("RGBA"); s = width / lg.width; lg = lg.resize((width, int(lg.height * s)))
+    from PIL import ImageFilter
+    lg = Image.open(logo).convert("RGBA"); s = width / lg.width
+    lg = lg.resize((width, int(lg.height * s)), Image.LANCZOS)
+    # keep small lettering (SOLUTIONS) crisp after downscaling the official logo
+    lg = lg.filter(ImageFilter.UnsharpMask(radius=1.2, percent=140, threshold=1))
     font = None
     for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"):
         if os.path.exists(f): font = ImageFont.truetype(f, max(12, width // 7)); break
@@ -40,7 +44,7 @@ def make_badge(logo, out_png, width):
     txt = "Powered by"; tw, th = ImageDraw.Draw(lg).textbbox((0, 0), txt, font=font)[2:]
     pad = width // 12; W = max(width, tw) + 2 * pad; H = th + lg.height + 3 * pad
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, W - 1, H - 1), radius=pad * 2, fill=(4, 10, 26, 150))
+    d.rounded_rectangle((0, 0, W - 1, H - 1), radius=pad * 2, fill=(4, 10, 26, 205))
     d.text(((W - tw) // 2, pad), txt, font=font, fill=(230, 241, 255, 235))
     im.alpha_composite(lg, ((W - lg.width) // 2, th + 2 * pad)); im.save(out_png)
 
@@ -105,6 +109,7 @@ def main(argv=None):
     ap.add_argument("raw"); ap.add_argument("voice"); ap.add_argument("out")
     ap.add_argument("--offset", default="auto"); ap.add_argument("--size", default="1080x1920")
     ap.add_argument("--no-brand", action="store_true"); ap.add_argument("--logo", default=DEFAULT_LOGO)
+    ap.add_argument("--badge-width", type=int, default=0, help="seal width in px (0 = W/6)")
     ap.add_argument("--brand-tail", type=float, default=0, help="show the seal only in the last N seconds (0 = whole video)")
     a = ap.parse_args(argv)
     W, H = (int(x) for x in a.size.lower().split("x"))
@@ -112,7 +117,7 @@ def main(argv=None):
     try:
         if not a.no_brand:
             if not os.path.exists(a.logo): sys.exit(f"logo not found: {a.logo} (use --no-brand to skip)")
-            badge = os.path.join(tmp, "badge.png"); make_badge(a.logo, badge, max(120, W // 6))
+            badge = os.path.join(tmp, "badge.png"); make_badge(a.logo, badge, a.badge_width or max(120, W // 6))
         offset, how = resolve_offset(a.raw, a.voice, a.offset)
         tail_from = max(0.0, probe(a.raw)["dur"] - a.brand_tail) if a.brand_tail else None
         subprocess.run(build_cmd(a.raw, a.voice, a.out, offset, (W, H), badge, tail_from), check=True)
