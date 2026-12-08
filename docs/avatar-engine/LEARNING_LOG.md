@@ -54,3 +54,27 @@ Notas honestas:
 
 Pendientes de los cursos: Stanford CS231n/CS229, MIT Flow Matching, fast.ai, Hugging Face (se usarán cuando una
 técnica concreta lo pida, por ejemplo entrenar un adaptador de identidad o flow matching para video con GPU).
+
+## 7-dic-2026 — MIT 6.S184 «Introduction to Flow Matching and Diffusion Models» (notas 2025/2026)
+Material consultado: notas del curso (arXiv 2506.02070v2), sección 5.1.1 «Classifier-Free Guidance» y sección 5.3
+«A Survey of Large-Scale Image and Video Models» (Stable Diffusion 3, Meta Movie Gen Video).
+
+| Concepto del curso | Cómo se aplica en AxiomAI | Estado |
+|---|---|---|
+| Guía sin clasificador: ũ = (1−w)·u(x\|∅) + w·u(x\|y). Con w > 1 la muestra se ajusta más a la condición y deja de seguir la distribución real | El doblaje con viento (InfiniteTalk, `doblaje-viento`) corrió con `text_scale` 1.0 y la LoRA lightx2v de 4 pasos («cfg_step_distill»): con w = 1 el texto del viento **no se amplifica**. Entre cuadros clave el modelo regenera el pelo casi sin hacer caso al prompt; eso explica que el pelo quede menos vivo que en la toma original de LongCat | **Hipótesis**, sin probar. Prueba: misma toma y audio, sin la LoRA destilada, `text_scale` 3–5, 20–40 pasos; medir con `hair_self_motion.py` (p95 y band_corr) contra la toma de viento original |
+| Cada condición puede tener su propia escala (texto y audio son dos «y») | `audio_scale` 2.0 empuja la boca; si se sube el texto sin bajar el audio se puede perder sincronía: medir SyncNet en cada prueba | Pendiente con la prueba de arriba |
+| Movie Gen: autoencoder temporal que comprime 8× en tiempo, alto y ancho; video largo por mosaico temporal | El modelo nunca «ve» cada cuadro: el pelo fino y rápido se pierde en la compresión temporal. Para viento conviene entregar tomas cortas, a fps nativo del modelo, y no pedir más detalle que el latente puede guardar | Regla de trabajo |
+| SD3: 50 pasos Euler con guía 2–5 | Referencia de costo/calidad: 4 pasos destilados es ~10× más barato pero sin guía real; usar 4 pasos para pruebas de boca y más pasos solo para tomas finales con ambiente (viento) | Regla de trabajo |
+
+## 7-dic-2026 — Dicción de Axira medida sonido por sonido (aprendizaje propio, sin curso)
+- Grabación de dicción de Axira (8.7 min, voz creada por Rolando). Transcripción local (faster-whisper small) y
+  alineación letra por letra con CTC forzado (wav2vec2-large-xlsr-53-spanish, Apache 2.0) en 48 frases.
+- Error medio al ubicar cada sonido en frases de prueba (no usadas para medir): tabla anterior 53 ms, tabla del
+  ritmo general 55 ms, tabla sonido por sonido 51 ms (p90 125 / 138 / 131 ms). Un ajuste fino de 14 parámetros
+  bajó el error de entrenamiento a 38 ms pero se quedó en 51 ms en prueba: **sobreajuste**; se usaron medianas.
+- Lección: con solo el texto, la sincronía ya no mejora mucho (~50 ms ≈ 1.25 cuadros a 25 fps). El siguiente salto
+  es sincronizar con el audio real (energía o fonemas del audio que suena), no con el texto.
+- Código: `scripts/axira-diccion-alinear.py` y `TIMING_ES` en `app/lib/axira-visemes.mjs` (rama `qa/axira-escenas-20261207`).
+
+Pendientes de los cursos: Harvard CS50 AI semanas 0, 1 y 3; Stanford CS231n (flujo óptico y video, útil para
+medir pelo) y CS229; fast.ai; Hugging Face; MIT 6.S184 laboratorios (entrenar un flow matching pequeño).
