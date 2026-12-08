@@ -40,6 +40,7 @@
  *   | { type: "create_followup", prospectId: string, dueInHours: number, dayOffset: number, minutes: number, task: string }
  *   | { type: "add_note", prospectId: string, text: string }
  *   | { type: "assign", prospectId: string, owner: string }
+ *   | { type: "send_template", prospectId: string, text: string }
  *   | { type: "send_message", prospectId: string, text: string }} CmdAction
  */
 /** @typedef {{ action: CmdAction, label: string, contactsClient: boolean }} PlanStep */
