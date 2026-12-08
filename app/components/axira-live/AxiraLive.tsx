@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
 import AxiraFace, { type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
-import AxiraVideo7, { AXIRA_V7, type AxiraVideo7Handle } from "./AxiraVideo7";
+import AxiraVideo7, { AXIRA_EXTERIOR, type AxiraScene, type AxiraVideo7Handle } from "./AxiraVideo7";
+
+/** Escena que usa la web. Cambiar aquí para volver al salón (AXIRA_V7). */
+export const AXIRA_SCENE: AxiraScene = AXIRA_EXTERIOR;
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -49,7 +52,7 @@ export function unlockSpeech() {
 
 /** Saludo grabado con la voz aprobada de Axira 2.0 (v7). Se empieza a reproducir en el mismo toque que abre el
  *  panel (los teléfonos solo dejan sonar audio que empieza con un toque). */
-export const GREETING_V7 = { video: AXIRA_V7.greeting, text: AXIRA_V7.greetingText };
+export const GREETING_V7 = { video: AXIRA_SCENE.greeting, text: AXIRA_SCENE.greetingText };
 let primed: HTMLVideoElement | null = null;
 export function primeGreeting() {
   try {
@@ -322,7 +325,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
       <div className="axl-stage" ref={stageRef}>
         {v4
-          ? <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
+          ? <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} scene={AXIRA_SCENE} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
           : <AxiraFace ref={faceRef} face={face as FaceSet} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />}
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />

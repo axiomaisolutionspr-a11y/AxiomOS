@@ -2,8 +2,8 @@
 
 import { useCallback, useState } from "react";
 import { usePathname } from "next/navigation";
-import AxiraLive, { type AxiraAsk, primeGreeting, unlockSpeech } from "./AxiraLive";
-import { AXIRA_V7 } from "./AxiraVideo7";
+import AxiraLive, { AXIRA_SCENE, type AxiraAsk, primeGreeting, unlockSpeech } from "./AxiraLive";
+
 
 // Botón "Habla con Axira" para visitantes del sitio. Brain es el cerebro; Axira es la voz.
 export default function AxiraLiveWeb() {
@@ -29,7 +29,7 @@ export default function AxiraLiveWeb() {
       {!open && (
         <button type="button" className="axl-launch" onClick={() => { primeGreeting(); unlockSpeech(); setOpen(true); }} aria-label="Habla con Axira, asistente virtual">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={AXIRA_V7.base} alt="" />
+          <img src={AXIRA_SCENE.base} alt="" />
           <span>Habla con Axira<small>Asistente virtual · voz</small></span>
         </button>
       )}

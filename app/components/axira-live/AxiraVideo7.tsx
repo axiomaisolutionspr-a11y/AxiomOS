@@ -15,6 +15,19 @@ export const AXIRA_V7 = {
   greeting: "/axira/v7/saludo.mp4",
   talk: "/axira/v7/hablando.mp4",
   greetingText: "Hola, soy Axira, la asistente de AxiomAI. ¿Sabías que puedo contestar tus llamadas a cualquier hora?",
+  idle: "" as string,
+};
+export type AxiraScene = typeof AXIRA_V7;
+
+/** Escena exterior (jardín con palmas, brisa moderada en el pelo). Mismo encuadre y misma voz aprobada que v7.
+ *  Sale de «Axira 2.0 - exterior v2 brisa moderada» (6-dic-2026). `idle`: ella callada con el pelo al viento. */
+export const AXIRA_EXTERIOR: AxiraScene = {
+  dir: "/axira/escenas/exterior/",
+  base: "/axira/escenas/exterior/reposo.jpg",
+  greeting: "/axira/escenas/exterior/saludo.mp4",
+  talk: "/axira/escenas/exterior/hablando.mp4",
+  idle: "/axira/escenas/exterior/espera.mp4",
+  greetingText: AXIRA_V7.greetingText,
 };
 
 export type AxiraVideo7Handle = AxiraFaceHandle & {
@@ -24,8 +37,8 @@ export type AxiraVideo7Handle = AxiraFaceHandle & {
   follow: (audio: HTMLAudioElement) => void;
 };
 
-const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?: (v: number) => void; alt: string }>(
-  function AxiraVideo7({ className, onLevel, alt }, ref) {
+const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?: (v: number) => void; alt: string; scene?: AxiraScene }>(
+  function AxiraVideo7({ className, onLevel, alt, scene = AXIRA_V7 }, ref) {
     const boxRef = useRef<HTMLDivElement | null>(null);
     const talkRef = useRef<HTMLVideoElement | null>(null);
     const greetRef = useRef<HTMLVideoElement | null>(null);
@@ -102,8 +115,10 @@ const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?
     return (
       <div ref={boxRef} className="axl-v7" role="img" aria-label={alt}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className={className} src={AXIRA_V7.base} alt="" />
-        <video ref={talkRef} className={className} src={AXIRA_V7.talk} muted playsInline loop preload="auto" style={{ opacity: 0 }} />
+        <img className={className} src={scene.base} alt="" />
+        {/* En espera: ella callada, con el pelo moviéndose (si la escena lo trae). */}
+        {scene.idle && <video className={className} src={scene.idle} muted playsInline loop autoPlay preload="auto" />}
+        <video ref={talkRef} className={className} src={scene.talk} muted playsInline loop preload="auto" style={{ opacity: 0 }} />
       </div>
     );
   },
