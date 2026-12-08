@@ -21,7 +21,7 @@ async function crmSessionOk() {
  * Envía un WhatsApp al cliente desde el número de la empresa (la misma conexión de Axira),
  * nunca desde el WhatsApp personal del teléfono. Queda guardado en la conversación del CRM.
  */
-export async function sendCrmWhatsApp(id: string, text: string): Promise<{ ok: boolean; error?: string }> {
+export async function sendCrmWhatsApp(id: string, text: string): Promise<{ ok: boolean; error?: string; windowClosed?: boolean }> {
   if (!(await crmSessionOk())) return { ok: false, error: "Tu sesión venció. Vuelve a entrar al CRM." };
   if (!/^\d+$/.test(String(id))) return { ok: false, error: "El contacto no es válido." };
   const message = validateMessage(text);
@@ -50,7 +50,7 @@ export async function sendCrmWhatsApp(id: string, text: string): Promise<{ ok: b
     `;
     const conv = convs[0];
     const window = whatsappWindow(conv?.last_user_at ?? null);
-    if (!window.open) return { ok: false, error: windowErrorMessage(window.reason) };
+    if (!window.open) return { ok: false, error: windowErrorMessage(window.reason), windowClosed: window.reason !== "sin_mensajes" };
 
     const recipient = recipientFromIdentity(conv.identity) ?? recipientFromIdentity(key.length === 10 ? `1${key}` : "");
     if (!recipient) return { ok: false, error: "No se pudo identificar el WhatsApp del cliente." };
@@ -117,6 +117,53 @@ export async function requestFollowupTemplateApproval(): Promise<{ ok: boolean; 
   return { ok: true, label: templateStatusLabel(res.status) };
 }
 
+type TemplateCheck = { error: string; windowOpen?: boolean } | { error?: undefined; prospect: Record<string, unknown>; key: string; conv: Conversation; text: string };
+
+/** Todas las reglas para poder enviarle la plantilla a un cliente. No envía nada. */
+async function checkTemplate(sql: NeonQueryFunction<false, false>, id: string): Promise<TemplateCheck> {
+  const found = await contactConversation(sql, id);
+  if ("error" in found) return { error: found.error ?? "No se encontró el contacto." };
+  const { prospect, key, conv } = found;
+  if (!conv?.last_user_at) return { error: "Este cliente nunca le ha escrito al WhatsApp de la empresa. Solo se le puede escribir a quien ya nos escribió." };
+  if (whatsappWindow(conv.last_user_at).open) return { windowOpen: true, error: "El cliente te escribió hace menos de 24 horas: usa el mensaje normal, que no tiene costo." };
+  if (prospect.crm_stage === "Perdido") return { error: "Este cliente está marcado como Perdido. Cámbialo de estado si quieres escribirle." };
+  if (isOptOutText(conv.last_user_text)) return { error: "El cliente pidió no recibir mensajes. No se envió nada." };
+  try {
+    const out = await sql`SELECT 1 FROM axiomos_commercial.whatsapp_manual_opt_outs WHERE phone_key = ${key} LIMIT 1`;
+    if (out.length) return { error: "Este cliente está dado de baja de WhatsApp. No se envió nada." };
+  } catch { /* sin tabla de bajas: seguir con las demás reglas */ }
+
+  const state = await followupTemplateState();
+  if (state.status !== "APPROVED") {
+    console.warn("CRM_TEMPLATE_NOT_READY", { status: state.status, error: state.error ?? null });
+    if (state.error) return { error: `No se pudo consultar la plantilla en WhatsApp (${state.error}).` };
+    return { error: `La plantilla de seguimiento no está aprobada por Meta (estado: ${templateStatusLabel(state.status)}${state.reason ? `, motivo: ${state.reason}` : ""}). ${state.status ? "Hay que esperar la aprobación o corregirla." : "Envíala a revisión desde «Escribir desde la empresa»."}` };
+  }
+
+  const text = renderFollowupTemplate(String(prospect.caller_name || ""));
+  const recent = await sql`SELECT 1 FROM whatsapp_messages WHERE conversation_key = ${conv.conversation_key} AND role = 'assistant' AND message = ${text} AND created_at > NOW() - INTERVAL '24 hours' LIMIT 1`;
+  if (recent.length) return { error: "Ya se le envió esta plantilla en las últimas 24 horas." };
+  return { prospect, key, conv, text };
+}
+
+/**
+ * Para enseñar ANTES de aprobar lo que de verdad le va a llegar al cliente.
+ * Devuelve solo los contactos con más de 24 h sin escribir: el texto de la plantilla o por qué no se puede. No envía nada.
+ */
+export async function previewCrmTemplates(ids: string[]): Promise<Record<string, { text?: string; error?: string }>> {
+  const out: Record<string, { text?: string; error?: string }> = {};
+  if (!(await crmSessionOk()) || !process.env.DATABASE_URL) return out;
+  const sql = neon(process.env.DATABASE_URL);
+  for (const id of [...new Set(ids.map(String))].filter((x) => /^\d+$/.test(x)).slice(0, 20)) {
+    try {
+      const r = await checkTemplate(sql, id);
+      if (r.error === undefined) out[id] = { text: r.text };
+      else if (!r.windowOpen) out[id] = { error: r.error };
+    } catch { /* sin respuesta: al enviar se vuelven a aplicar las reglas */ }
+  }
+  return out;
+}
+
 /**
  * Envía la plantilla aprobada al cliente cuando ya pasaron las 24 horas.
  * Solo a quien ya le escribió antes a la empresa, nunca a quien pidió no recibir mensajes,
@@ -129,24 +176,9 @@ export async function sendCrmTemplate(id: string): Promise<{ ok: boolean; error?
   const sql = neon(process.env.DATABASE_URL);
   let sent = false;
   try {
-    const found = await contactConversation(sql, id);
-    if ("error" in found) return { ok: false, error: found.error };
-    const { prospect, key, conv } = found;
-    if (!conv?.last_user_at) return { ok: false, error: "Este cliente nunca le ha escrito al WhatsApp de la empresa. Solo se le puede escribir a quien ya nos escribió." };
-    if (prospect.crm_stage === "Perdido") return { ok: false, error: "Este cliente está marcado como Perdido. Cámbialo de estado si quieres escribirle." };
-    if (isOptOutText(conv.last_user_text)) return { ok: false, error: "El cliente pidió no recibir mensajes. No se envió nada." };
-    try {
-      const out = await sql`SELECT 1 FROM axiomos_commercial.whatsapp_manual_opt_outs WHERE phone_key = ${key} LIMIT 1`;
-      if (out.length) return { ok: false, error: "Este cliente está dado de baja de WhatsApp. No se envió nada." };
-    } catch { /* sin tabla de bajas: seguir con las demás reglas */ }
-    if (whatsappWindow(conv.last_user_at).open) return { ok: false, error: "El cliente te escribió hace menos de 24 horas: usa el mensaje normal, que no tiene costo." };
-
-    const state = await followupTemplateState();
-    if (state.status !== "APPROVED") return { ok: false, error: `La plantilla no está lista (${templateStatusLabel(state.status)}).` };
-
-    const text = renderFollowupTemplate(String(prospect.caller_name || ""));
-    const recent = await sql`SELECT 1 FROM whatsapp_messages WHERE conversation_key = ${conv.conversation_key} AND role = 'assistant' AND message = ${text} AND created_at > NOW() - INTERVAL '24 hours' LIMIT 1`;
-    if (recent.length) return { ok: false, error: "Ya se le envió esta plantilla en las últimas 24 horas." };
+    const check = await checkTemplate(sql, id);
+    if (check.error !== undefined) return { ok: false, error: check.error };
+    const { prospect, key, conv, text } = check;
 
     const recipient = recipientFromIdentity(conv.identity) ?? recipientFromIdentity(`1${key}`);
     if (!recipient) return { ok: false, error: "No se pudo identificar el WhatsApp del cliente." };

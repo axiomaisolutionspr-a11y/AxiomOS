@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import PoweredBy from "../components/PoweredBy";
+import AxiraFloat from "./AxiraFloat";
 import CrmInstall from "./CrmInstall";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function CRMLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
+      <AxiraFloat />
       <CrmInstall />
       <PoweredBy />
     </>

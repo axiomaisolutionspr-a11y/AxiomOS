@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
+import { brief, hushKind, isPause, shouldBargeIn, userPart } from "../../lib/axira-bargein.mjs";
 import AxiraFace, { type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
 import AxiraVideo7, { AXIRA_V7, type AxiraVideo7Handle } from "./AxiraVideo7";
+import { useFloat } from "./useFloat";
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -25,14 +27,14 @@ const COPY = {
     placeholder: "O escríbele a Axira…", send: "Enviar", mic: "Hablar con Axira", stop: "Detener", mute: "Silenciar voz", unmute: "Activar voz",
     close: "Cerrar", note: "Axira es una asistente virtual con inteligencia artificial.", noMic: "Tu navegador no permite hablarle; puedes escribirle.",
     micDenied: "Permite el micrófono en tu navegador para hablar con Axira.", heard: "No te escuché bien. Toca el micrófono e intenta otra vez.",
-    hands: "Conversación continua",
+    hands: "Conversación continua", hush: "✋ Callar", float: "◉ Dejar a Axira flotando", expand: "Abrir completo", tapHush: "Toca para callarla", tapTalk: "Toca y habla", onScreen: "El resto está en pantalla.",
   },
   en: {
     live: "LIVE", listening: "Listening…", thinking: "Thinking…", speaking: "Speaking", idle: "Tap the mic and talk",
     placeholder: "Or type to Axira…", send: "Send", mic: "Talk to Axira", stop: "Stop", mute: "Mute voice", unmute: "Unmute voice",
     close: "Close", note: "Axira is a virtual assistant powered by artificial intelligence.", noMic: "Your browser can't listen; you can type instead.",
     micDenied: "Allow the microphone in your browser to talk to Axira.", heard: "I didn't catch that. Tap the mic and try again.",
-    hands: "Continuous conversation",
+    hands: "Continuous conversation", hush: "✋ Stop talking", float: "◉ Keep Axira floating", expand: "Open full", tapHush: "Tap to stop her", tapTalk: "Tap and talk", onScreen: "The rest is on screen.",
   },
 } as const;
 
@@ -89,10 +91,13 @@ function chunks(text: string) {
   return out;
 }
 
-export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = "v4" }: {
+export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = "v4", interruptible = false }: {
   open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string;
   /** "v4": Axira 2.0 (v7) con su video real y su voz real en el saludo. Un FaceSet usa la cara anterior. */
   face?: "v4" | FaceSet;
+  /** CRM: se le puede interrumpir hablándole («cállate», «para»…), hay botón Callar y en voz contesta corto.
+   *  En la web pública queda apagado para no abrir el micrófono del visitante mientras ella habla. */
+  interruptible?: boolean;
 }) {
   const v4 = face === "v4";
   const [lang, setLang] = useState<"es" | "en">("es");
@@ -149,13 +154,26 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
 
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" }); }, [turns, interim]);
 
-  const stopSpeaking = useCallback(() => {
+  // Micrófono abierto mientras ella habla, para poder interrumpirla.
+  const monitorRef = useRef<Recognition | null>(null);
+  const micUsedRef = useRef(false);
+  const stopMonitor = useCallback(() => {
+    const m = monitorRef.current;
+    monitorRef.current = null;
+    if (m) { m.onend = null; m.onresult = null; m.onerror = null; try { m.abort(); } catch { /* ignore */ } }
+  }, []);
+
+  // Cada vez que habla lleva su propia ficha: al callarla se anula, y nada que llegue tarde la vuelve a activar.
+  const speakToken = useRef<object | null>(null);
+  const silence = useCallback(() => {
+    speakToken.current = null;
     speakingRef.current = false;
     faceRef.current?.stop();
     const au = audioRef.current; audioRef.current = null;
     if (au) { try { au.pause(); } catch { /* ignore */ } }
     try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
   }, []);
+  const stopSpeaking = useCallback(() => { stopMonitor(); silence(); }, [stopMonitor, silence]);
 
   const stopListening = useCallback(() => {
     const rec = recRef.current;
@@ -165,7 +183,45 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
 
   const listenRef = useRef<() => void>(() => {});
 
+  const sendRef = useRef<(text: string, viaVoice: boolean) => void>(() => {});
+  const monitorLoop = useRef<(saying: string, restarts?: number) => void>(() => {});
+  const monitor = useCallback((saying: string, restarts = 0) => {
+    const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Ctor || !interruptible || !micUsedRef.current) return; // solo si ya usó el micrófono: nunca pide permiso por sorpresa
+    stopMonitor();
+    const token = speakToken.current;
+    const rec = new Ctor();
+    rec.lang = lang === "en" ? "en-US" : "es-US";
+    rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+    let barged = false, blocked = false, text = "", quiet: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(quiet);
+      if (monitorRef.current !== rec) return;
+      stopMonitor(); setInterim("");
+      const said = userPart(text, saying).trim();
+      if (hushKind(said || text, saying) || isPause(said)) { setState("idle"); return; } // se calla y no contesta
+      if (said) sendRef.current(said, true); else listenRef.current();
+    };
+    rec.onresult = (e) => {
+      text = ""; for (let i = 0; i < e.results.length; i++) text += ` ${e.results[i][0].transcript}`;
+      if (!barged && shouldBargeIn(text, saying)) { barged = true; silence(); setState("listening"); }
+      if (barged) { setInterim(userPart(text, saying)); clearTimeout(quiet); quiet = setTimeout(settle, 1300); }
+    };
+    rec.onerror = (e) => { blocked = e.error !== "no-speech" && e.error !== "aborted"; };
+    rec.onend = () => {
+      if (barged) { settle(); return; }
+      if (monitorRef.current === rec) monitorRef.current = null;
+      // El teléfono cierra el micrófono a los pocos segundos: se reabre mientras ella siga hablando.
+      if (!blocked && restarts < 20) setTimeout(() => { if (token && speakToken.current === token && !monitorRef.current) monitorLoop.current(saying, restarts + 1); }, 120);
+    };
+    monitorRef.current = rec;
+    try { rec.start(); } catch { monitorRef.current = null; }
+  }, [interruptible, lang, silence, stopMonitor]);
+  useEffect(() => { monitorLoop.current = monitor; }, [monitor]);
+
   const browserSpeak = useCallback((clean: string, done: () => void) => {
+    const token = speakToken.current;
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     if (!synth) { done(); return; }
     const voice = pickVoice(synth.getVoices(), lang) as SpeechSynthesisVoice | null;
@@ -180,29 +236,33 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       // Lip sync: the mouth follows the text of this sentence and re-aligns on every word the voice reaches.
       u.onstart = () => faceRef.current?.start(part, lang, u.rate);
       u.onboundary = (e) => { if (!e.name || e.name === "word") faceRef.current?.boundary(e.charIndex); };
-      const finish = () => { faceRef.current?.end(); if (i === parts.length - 1) done(); };
+      const finish = () => { if (speakToken.current !== token) return; faceRef.current?.end(); if (i === parts.length - 1) done(); };
       u.onend = finish; u.onerror = finish;
       try { synth.speak(u); } catch { finish(); }
     });
   }, [lang, setState]);
 
-  const speakToken = useRef<object | null>(null);
   const speak = useCallback((text: string) => {
-    const clean = speakableText(text);
+    const full = speakableText(text);
+    const clean = interruptible ? brief(full, 260, t.onScreen) : full;
+    const token = {};
     const done = () => {
+      if (speakToken.current !== token) return;
+      speakToken.current = null;
+      stopMonitor();
       speakingRef.current = false;
       if (!openRef.current) return;
       setState("idle");
       if (handsFree && viaVoiceRef.current && canListen) setTimeout(() => { if (openRef.current && stateRef.current === "idle") listenRef.current(); }, 350);
     };
-    if (muted || !clean) { done(); return; }
     stopSpeaking();
+    speakToken.current = token;
+    if (muted || !clean) { done(); return; }
+    monitor(clean);
     if (v4) {
       // Voz del servidor si está activada; si no, la del navegador.
       speakingRef.current = true;
       setState("speaking");
-      const token = {};
-      speakToken.current = token;
       void serverVoice(clean, lang).then(au => {
         if (speakToken.current !== token || !speakingRef.current) return;
         if (!au) { browserSpeak(clean, done); return; }
@@ -210,12 +270,12 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
         faceRef.current?.follow?.(au);
         const fin = () => { if (audioRef.current === au) { audioRef.current = null; faceRef.current?.stop(); done(); } };
         au.onended = fin; au.onerror = fin;
-        au.play().catch(() => { audioRef.current = null; browserSpeak(clean, done); });
+        au.play().catch(() => { if (speakToken.current !== token) return; audioRef.current = null; browserSpeak(clean, done); });
       });
       return;
     }
     browserSpeak(clean, done);
-  }, [lang, muted, handsFree, canListen, stopSpeaking, v4, browserSpeak]);
+  }, [lang, muted, handsFree, canListen, stopSpeaking, stopMonitor, monitor, interruptible, t, v4, browserSpeak]);
 
 
   const send = useCallback(async (text: string, viaVoice: boolean) => {
@@ -234,6 +294,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     setTurns(prev => [...prev, { role: "assistant", text: result.text }]);
     speak(result.speech || result.text);
   }, [ask, lang, speak, stopListening, stopSpeaking]);
+
+  useEffect(() => { sendRef.current = send; }, [send]);
 
   const listen = useCallback(() => {
     const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
@@ -261,14 +323,16 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     rec.onend = () => {
       recRef.current = null;
       const said = finalText.trim();
-      if (said) void send(said, true);
+      if (said && interruptible && hushKind(said)) { setInterim(""); setState("idle"); }
+      else if (said) void send(said, true);
       else { setInterim(""); if (stateRef.current === "listening") setState("idle"); }
     };
     recRef.current = rec;
+    micUsedRef.current = true;
     setNotice(""); setInterim("");
     setState("listening");
     try { rec.start(); } catch { setState("idle"); }
-  }, [lang, send, stopListening, stopSpeaking, t]);
+  }, [lang, send, stopListening, stopSpeaking, interruptible, t]);
   useEffect(() => { listenRef.current = listen; }, [listen]);
 
   const greet = useCallback(() => {
@@ -282,7 +346,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       au.addEventListener("ended", fin, { once: true });
       au.addEventListener("error", () => { if (audioRef.current === au) { audioRef.current = null; speak(GREETING_V7.text); } }, { once: true });
       faceRef.current?.playGreeting?.(au);
-      if (au.paused && !au.ended) au.play().catch(() => { audioRef.current = null; speakingRef.current = false; speak(GREETING_V7.text); });
+      if (au.paused && !au.ended) au.play().catch(() => { if (audioRef.current !== au) return; audioRef.current = null; speakingRef.current = false; speak(GREETING_V7.text); });
       return;
     }
     speak(v4 ? GREETING_V7.text : greeting.es);
@@ -298,7 +362,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     greet();
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const close = () => { stopListening(); stopSpeaking(); setInterim(""); setState("idle"); onClose(); };
+  const [mini, setMini] = useState(false);
+  const close = () => { setMini(false); stopListening(); stopSpeaking(); setInterim(""); setState("idle"); onClose(); };
 
   // Al desmontar se calla. Se espera un instante: en modo desarrollo React desmonta y vuelve a montar
   // enseguida, y eso cortaba el saludo.
@@ -308,18 +373,22 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     return () => { aliveRef.current = false; setTimeout(() => { if (!aliveRef.current) { stopListening(); stopSpeaking(); } }, 0); };
   }, [stopListening, stopSpeaking]);
 
-  if (!open) return null;
-
-  const status = state === "listening" ? t.listening : state === "thinking" ? t.thinking : state === "speaking" ? t.speaking : t.idle;
   const micAction = () => {
     unlockSpeech();
-    if (state === "listening") { const r = recRef.current; if (r) { try { r.stop(); } catch { /* ignore */ } } return; }
+    if (state === "thinking") return;
+    if (state === "listening") { const r = recRef.current ?? monitorRef.current; if (r) { try { r.stop(); } catch { /* ignore */ } } return; }
     if (state === "speaking") { stopSpeaking(); setState("idle"); return; }
     listen();
   };
+  const { pos, place, handlers } = useFloat(open && mini, micAction);
+
+  if (!open) return null;
+
+  const status = state === "listening" ? t.listening : state === "thinking" ? t.thinking : state === "speaking" ? t.speaking : t.idle;
+  const tag = notice || (state === "speaking" ? t.tapHush : state === "idle" ? t.tapTalk : status);
 
   return (
-    <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
+    <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state} data-mini={mini ? "1" : undefined} style={mini && pos ? { left: pos.x, top: pos.y } : undefined}>
       <div className="axl-stage" ref={stageRef}>
         {v4
           ? <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
@@ -330,6 +399,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
         <div className="axl-top">
           <span className="axl-live"><i />{t.live}</span>
           <div className="axl-tools">
+            {interruptible && state === "speaking" && <button type="button" style={{ width: "auto", padding: "0 14px", borderRadius: 999, fontWeight: 700 }} onClick={() => { stopSpeaking(); setState("idle"); }}>{t.hush}</button>}
             <button type="button" onClick={() => setLang(lang === "es" ? "en" : "es")} aria-label={lang === "es" ? "Switch to English" : "Cambiar a español"}>{lang === "es" ? "EN" : "ES"}</button>
             <button type="button" onClick={() => { if (!muted) stopSpeaking(); setMuted(!muted); }} aria-pressed={muted} aria-label={muted ? t.unmute : t.mute}>{muted ? "🔇" : "🔊"}</button>
             <button type="button" onClick={close} aria-label={t.close}>✕</button>
@@ -338,8 +408,14 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
         <div className="axl-name"><strong>Axira</strong><span>{subtitle || "AxiomAI Solutions"}</span></div>
         <div className="axl-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></div>
       </div>
+      {mini && <>
+        <button type="button" className="axl-hit" aria-label={`Axira: ${tag}`} {...handlers} />
+        <button type="button" className="axl-corner expand" onClick={() => setMini(false)} aria-label={t.expand} title={t.expand}>⤢</button>
+        <button type="button" className="axl-corner close" onClick={close} aria-label={t.close} title={t.close}>✕</button>
+        <span className="axl-tag" aria-live="polite">{tag}</span>
+      </>}
 
-      <div className="axl-body">
+      {!mini && <div className="axl-body">
         <p className="axl-status" aria-live="polite">{status}</p>
         <div className="axl-log" ref={logRef}>
           {turns.map((m, i) => <p key={i} className={m.role === "user" ? "axl-me" : "axl-her"}>{m.text}</p>)}
@@ -353,9 +429,10 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
           <input value={draft} onChange={e => setDraft(e.target.value)} placeholder={t.placeholder} maxLength={900} aria-label={t.placeholder} />
           <button type="submit" className="axl-send" disabled={!draft.trim() || state === "thinking"}>{t.send}</button>
         </form>
+        {interruptible && <button type="button" className="axl-float" onClick={() => { place(); setMini(true); }}>{t.float}</button>}
         <label className="axl-hands"><input type="checkbox" checked={handsFree} onChange={e => setHandsFree(e.target.checked)} />{t.hands}</label>
         <p className="axl-note">{canListen ? t.note : t.noMic}</p>
-      </div>
+      </div>}
     </div>
   );
 }
