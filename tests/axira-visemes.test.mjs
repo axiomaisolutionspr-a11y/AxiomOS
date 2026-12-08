@@ -30,3 +30,12 @@ test("punctuation pauses with the mouth closed", () => {
   const stop = tl.find(s => s.v === "rest" && s.dur >= 300);
   assert.ok(stop);
 });
+
+test("dicción del español: u muda, ch/ll/rr un solo sonido, palabras enlazadas", () => {
+  const v = t => textToVisemes(t).map(s => s.v);
+  assert.ok(!v("que").includes("u"));
+  assert.ok(!v("guitarra").includes("u"));
+  assert.ok(v("pingüino").includes("u"));
+  assert.equal(v("lluvia")[0], "slight");
+  assert.ok(!v("hola amigo").slice(0, -1).includes("rest"));
+});

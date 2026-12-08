@@ -7,8 +7,11 @@ const VOWEL = { a: "a", á: "a", à: "a", e: "e", é: "e", è: "e", i: "i", í: 
 const LIP = new Set(["m", "b", "p", "v"]);
 const TEETH_LIP = new Set(["f"]);
 
-/** Base durations in milliseconds at speech rate 1.0. */
-export const TIMING = { vowel: 105, consonant: 62, lip: 85, space: 35, comma: 200, stop: 340 };
+/** Base durations in milliseconds at speech rate 1.0.
+ *  Medidas con la voz real de Axira (grabación de dicción del 7-dic-2026, 8.7 min): ~7.7 vocales por segundo,
+ *  vocal ≈ 1.3 × consonante, las palabras van pegadas (no cierra la boca entre palabras) y ~460 ms entre frases. */
+export const TIMING = { vowel: 78, consonant: 55, lip: 62, space: 0, comma: 190, stop: 420 };
+const STRESSED = new Set(["á", "é", "í", "ó", "ú"]);
 
 /**
  * Returns [{ v, start, dur, index }] where index is the character position in the text.
@@ -25,15 +28,26 @@ export function textToVisemes(text, lang = "es") {
     else out.push({ v, start: t, dur, index });
     t += dur;
   };
+  const lower = src.toLowerCase();
   for (let i = 0; i < src.length; i++) {
-    const raw = src[i];
-    const c = raw.toLowerCase();
-    const next = (src[i + 1] || "").toLowerCase();
+    const c = lower[i];
+    const prev = lower[i - 1] || "";
+    const next = lower[i + 1] || "";
+    if (lang === "es") {
+      // Dicción del español: la "u" de que/qui/gue/gui no suena; ch, ll y rr son un solo sonido; x = ks.
+      if (c === "u" && (prev === "q" || (prev === "g" && /[eéií]/.test(next)))) continue;
+      if ((c === "h" && prev === "c") || (c === "l" && prev === "l") || (c === "r" && prev === "r")) {
+        if (c === "r") { const last = out[out.length - 1]; if (last) { last.dur += TIMING.consonant * 0.5; t += TIMING.consonant * 0.5; } }
+        continue;
+      }
+      if (c === "c" && next === "h") { push("slight", TIMING.consonant * 1.15, i); continue; }
+      if (c === "x" && /[aeiouáéíóú]/.test(prev)) { push("slight", TIMING.consonant * 1.6, i); continue; }
+    }
     if (c in VOWEL) {
       let v = VOWEL[c];
       if (lang === "en" && c === "e" && /[\s.,!?]/.test(next)) continue; // silent final e
       if (v === "a") { v = aToggle ? "a2" : "a"; aToggle = !aToggle; }
-      push(v, TIMING.vowel, i);
+      push(v, TIMING.vowel * (STRESSED.has(c) ? 1.3 : 1), i);
     } else if (c === "y") {
       push(/[aeiouáéíóú]/.test(next) ? "slight" : "i", TIMING.consonant, i);
     } else if (c === "h") {
@@ -53,7 +67,8 @@ export function textToVisemes(text, lang = "es") {
     } else if (c === ",") {
       push("rest", TIMING.comma, i);
     } else if (/\s/.test(c)) {
-      push("rest", TIMING.space, i);
+      // Entre palabras la boca no se cierra (en español las palabras se enlazan); solo una pausa mínima.
+      if (TIMING.space > 0) push("rest", TIMING.space, i);
     }
   }
   if (out.length && out[out.length - 1].v !== "rest") push("rest", 120, src.length);
