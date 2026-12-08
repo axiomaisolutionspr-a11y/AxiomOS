@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js";
 import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
 import { pickVoice as pickSharedVoice } from "../lib/axira-voice.mjs";
-import { brief, hushKind, shouldBargeIn, spokenSteps, userPart } from "../lib/axira-bargein.mjs";
+import { brief, canHearWhileSpeaking, hushKind, shouldBargeIn, spokenLimit, spokenSteps, userPart } from "../lib/axira-bargein.mjs";
 import "./axira-voice.css";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
@@ -146,7 +146,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const startDuplex = (saying: string, silence: () => void, restarts = 0) => {
     const W = window as unknown as Record<string, unknown>;
     const Ctor = (W.SpeechRecognition ?? W.webkitSpeechRecognition) as (new () => Rec) | undefined;
-    if (!Ctor) return;
+    if (!Ctor || !canHearWhileSpeaking()) return; // iPhone: por turnos
     stopDuplex();
     const rec = new Ctor();
     rec.lang = langs[Math.min(langIdx.current, langs.length - 1)]; rec.interimResults = true; rec.maxAlternatives = 1;
@@ -220,8 +220,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   // ---------- Entender y responder ----------
   const describe = (r: VoiceResult) => {
     if (r.kind === "unknown") return `${r.title}. ${r.lines.length ? c.unknownTail(examples[0] ?? "", examples[1] ?? "") : ""}`;
-    if (r.kind === "answer" && /[.?!]$/.test(r.title.trim())) return brief(r.title, 260, c.onScreen); // respuesta de la IA: en voz, solo lo principal
-    if (r.kind === "answer") return brief(`${r.title}. ${r.lines.slice(0, 3).join(". ")}${r.lines.length > 3 ? `, ${c.more(r.lines.length - 3)}` : ""}`, 260, c.onScreen);
+    if (r.kind === "answer" && /[.?!]$/.test(r.title.trim())) return brief(r.title, spokenLimit(), c.onScreen); // respuesta de la IA: en voz, solo lo principal
+    if (r.kind === "answer") return brief(`${r.title}. ${r.lines.slice(0, 3).join(". ")}${r.lines.length > 3 ? `, ${c.more(r.lines.length - 3)}` : ""}`, spokenLimit(), c.onScreen);
     return "";
   };
   const respond = async (text: string) => {

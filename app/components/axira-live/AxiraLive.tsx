@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
-import { brief, hushKind, isPause, shouldBargeIn, userPart } from "../../lib/axira-bargein.mjs";
+import { brief, canHearWhileSpeaking, hushKind, isPause, shouldBargeIn, spokenLimit, userPart } from "../../lib/axira-bargein.mjs";
 import AxiraFace, { type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
 import AxiraVideo7, { AXIRA_V7, type AxiraVideo7Handle } from "./AxiraVideo7";
 import { useFloat } from "./useFloat";
@@ -27,14 +27,14 @@ const COPY = {
     placeholder: "O escríbele a Axira…", send: "Enviar", mic: "Hablar con Axira", stop: "Detener", mute: "Silenciar voz", unmute: "Activar voz",
     close: "Cerrar", note: "Axira es una asistente virtual con inteligencia artificial.", noMic: "Tu navegador no permite hablarle; puedes escribirle.",
     micDenied: "Permite el micrófono en tu navegador para hablar con Axira.", heard: "No te escuché bien. Toca el micrófono e intenta otra vez.",
-    hands: "Conversación continua", hush: "✋ Callar", float: "◉ Dejar a Axira flotando", expand: "Abrir completo", tapHush: "Toca para callarla", tapTalk: "Toca y habla", onScreen: "El resto está en pantalla.",
+    hands: "Conversación continua", hush: "✋ Callar", float: "◉ Dejar a Axira flotando", expand: "Abrir completo", tapHush: "Toca para callarla", tapFace: "Hablando · toca a Axira para callarla", tapTalk: "Toca y habla", onScreen: "El resto está en pantalla.",
   },
   en: {
     live: "LIVE", listening: "Listening…", thinking: "Thinking…", speaking: "Speaking", idle: "Tap the mic and talk",
     placeholder: "Or type to Axira…", send: "Send", mic: "Talk to Axira", stop: "Stop", mute: "Mute voice", unmute: "Unmute voice",
     close: "Close", note: "Axira is a virtual assistant powered by artificial intelligence.", noMic: "Your browser can't listen; you can type instead.",
     micDenied: "Allow the microphone in your browser to talk to Axira.", heard: "I didn't catch that. Tap the mic and try again.",
-    hands: "Continuous conversation", hush: "✋ Stop talking", float: "◉ Keep Axira floating", expand: "Open full", tapHush: "Tap to stop her", tapTalk: "Tap and talk", onScreen: "The rest is on screen.",
+    hands: "Continuous conversation", hush: "✋ Stop talking", float: "◉ Keep Axira floating", expand: "Open full", tapHush: "Tap to stop her", tapFace: "Speaking · tap Axira to stop her", tapTalk: "Tap and talk", onScreen: "The rest is on screen.",
   },
 } as const;
 
@@ -91,13 +91,16 @@ function chunks(text: string) {
   return out;
 }
 
-export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = "v4", interruptible = false }: {
+export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = "v4", interruptible = false, startFloating = false, onFloating }: {
   open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string;
   /** "v4": Axira 2.0 (v7) con su video real y su voz real en el saludo. Un FaceSet usa la cara anterior. */
   face?: "v4" | FaceSet;
   /** CRM: se le puede interrumpir hablándole («cállate», «para»…), hay botón Callar y en voz contesta corto.
    *  En la web pública queda apagado para no abrir el micrófono del visitante mientras ella habla. */
   interruptible?: boolean;
+  /** Aparece ya como círculo y en silencio (al volver a abrir el CRM). */
+  startFloating?: boolean;
+  onFloating?: (floating: boolean) => void;
 }) {
   const v4 = face === "v4";
   const [lang, setLang] = useState<"es" | "en">("es");
@@ -188,7 +191,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const monitor = useCallback((saying: string, restarts = 0) => {
     const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor || !interruptible || !micUsedRef.current) return; // solo si ya usó el micrófono: nunca pide permiso por sorpresa
+    if (!Ctor || !interruptible || !micUsedRef.current || !canHearWhileSpeaking()) return; // solo si ya usó el micrófono: nunca pide permiso por sorpresa
     stopMonitor();
     const token = speakToken.current;
     const rec = new Ctor();
@@ -244,7 +247,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
 
   const speak = useCallback((text: string) => {
     const full = speakableText(text);
-    const clean = interruptible ? brief(full, 260, t.onScreen) : full;
+    const clean = interruptible ? brief(full, spokenLimit(), t.onScreen) : full;
     const token = {};
     const done = () => {
       if (speakToken.current !== token) return;
@@ -359,10 +362,11 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     if (greetedRef.current) return;
     greetedRef.current = true;
     viaVoiceRef.current = false;
-    greet();
+    if (!startFloating) greet(); // eslint-disable-line react-hooks/set-state-in-effect
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [mini, setMini] = useState(false);
+  const [mini, setMiniState] = useState(startFloating);
+  const setMini = (v: boolean) => { setMiniState(v); onFloating?.(v); };
   const close = () => { setMini(false); stopListening(); stopSpeaking(); setInterim(""); setState("idle"); onClose(); };
 
   // Al desmontar se calla. Se espera un instante: en modo desarrollo React desmonta y vuelve a montar
@@ -381,10 +385,12 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     listen();
   };
   const { pos, place, handlers } = useFloat(open && mini, micAction);
+  useEffect(() => { if (startFloating) place(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const float = () => { place(); setMini(true); };
 
   if (!open) return null;
 
-  const status = state === "listening" ? t.listening : state === "thinking" ? t.thinking : state === "speaking" ? t.speaking : t.idle;
+  const status = state === "listening" ? t.listening : state === "thinking" ? t.thinking : state === "speaking" ? (interruptible ? t.tapFace : t.speaking) : t.idle;
   const tag = notice || (state === "speaking" ? t.tapHush : state === "idle" ? t.tapTalk : status);
 
   return (
@@ -396,13 +402,14 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />
         <span className="axl-scan" aria-hidden="true" />
+        {interruptible && !mini && state === "speaking" && <button type="button" className="axl-face" onClick={() => { stopSpeaking(); setState("idle"); }} aria-label={t.hush} />}
         <div className="axl-top">
           <span className="axl-live"><i />{t.live}</span>
           <div className="axl-tools">
             {interruptible && state === "speaking" && <button type="button" style={{ width: "auto", padding: "0 14px", borderRadius: 999, fontWeight: 700 }} onClick={() => { stopSpeaking(); setState("idle"); }}>{t.hush}</button>}
             <button type="button" onClick={() => setLang(lang === "es" ? "en" : "es")} aria-label={lang === "es" ? "Switch to English" : "Cambiar a español"}>{lang === "es" ? "EN" : "ES"}</button>
             <button type="button" onClick={() => { if (!muted) stopSpeaking(); setMuted(!muted); }} aria-pressed={muted} aria-label={muted ? t.unmute : t.mute}>{muted ? "🔇" : "🔊"}</button>
-            <button type="button" onClick={close} aria-label={t.close}>✕</button>
+            <button type="button" onClick={interruptible ? float : close} aria-label={interruptible ? t.float : t.close}>✕</button>
           </div>
         </div>
         <div className="axl-name"><strong>Axira</strong><span>{subtitle || "AxiomAI Solutions"}</span></div>
@@ -429,7 +436,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
           <input value={draft} onChange={e => setDraft(e.target.value)} placeholder={t.placeholder} maxLength={900} aria-label={t.placeholder} />
           <button type="submit" className="axl-send" disabled={!draft.trim() || state === "thinking"}>{t.send}</button>
         </form>
-        {interruptible && <button type="button" className="axl-float" onClick={() => { place(); setMini(true); }}>{t.float}</button>}
+        {interruptible && <button type="button" className="axl-float" onClick={float}>{t.float}</button>}
         <label className="axl-hands"><input type="checkbox" checked={handsFree} onChange={e => setHandsFree(e.target.checked)} />{t.hands}</label>
         <p className="axl-note">{canListen ? t.note : t.noMic}</p>
       </div>}

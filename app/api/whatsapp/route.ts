@@ -616,6 +616,13 @@ export async function POST(
           messages.length
         );
 
+        // Qué tipo de aviso mandó Meta (entregado, leído, plantilla aprobada…). Sin teléfonos ni textos.
+        console.log("WHATSAPP_EVENT_KIND", {
+          field: change?.field ?? null,
+          statuses: statuses.map((s: { status?: string }) => s?.status ?? null),
+          template: change?.value?.message_template_name ? { event: change.value.event ?? null, reason: change.value.reason ?? null, category: change.value.new_category ?? null } : null,
+        });
+
         for (const status of statuses) {
           const statusErrors =
             Array.isArray(status?.errors)

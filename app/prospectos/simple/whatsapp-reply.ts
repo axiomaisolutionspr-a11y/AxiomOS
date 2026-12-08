@@ -6,7 +6,7 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { revalidatePath } from "next/cache";
 import { sendWhatsAppText, type WhatsAppRecipient } from "../../lib/whatsapp-send";
 import { isOptOutText, recipientFromIdentity } from "../../lib/axira-followups.mjs";
-import { renderFollowupTemplate, templateName, templateStatusLabel, validateMessage, whatsappWindow, windowErrorMessage } from "../../lib/crm-outreach.mjs";
+import { contactDisplayName, renderFollowupTemplate, templateName, templateStatusLabel, validateMessage, whatsappWindow, windowErrorMessage } from "../../lib/crm-outreach.mjs";
 import { followupTemplateState, sendFollowupTemplate, submitFollowupTemplate } from "../../lib/whatsapp-templates";
 
 async function crmSessionOk() {
@@ -79,7 +79,7 @@ type Conversation = { conversation_key: string; identity: string; last_user_at: 
 
 /** Prospecto + su última conversación de WhatsApp (por número o por BSUID). */
 async function contactConversation(sql: NeonQueryFunction<false, false>, id: string) {
-  const rows = await sql`SELECT caller_name, caller_phone, prospect_key, crm_stage FROM prospects WHERE id = ${id} LIMIT 1` as Array<Record<string, unknown>>;
+  const rows = await sql`SELECT caller_name, caller_phone, prospect_key, crm_stage, crm_notes FROM prospects WHERE id = ${id} LIMIT 1` as Array<Record<string, unknown>>;
   if (!rows[0]) return { error: "No se encontró el contacto." } as const;
   const p = rows[0];
   const key = String(p.caller_phone || String(p.prospect_key || "").replace(/^phone:/, "")).replace(/\D/g, "").slice(-10);
@@ -102,7 +102,7 @@ async function contactConversation(sql: NeonQueryFunction<false, false>, id: str
 export async function getFollowupTemplateState(): Promise<{ ok: boolean; status: string | null; label: string; reason?: string | null; error?: string }> {
   if (!(await crmSessionOk())) return { ok: false, status: null, label: "", error: "Tu sesión venció. Vuelve a entrar al CRM." };
   const state = await followupTemplateState();
-  return { ok: !state.error, status: state.status, label: templateStatusLabel(state.status), reason: state.reason, error: state.error };
+  return { ok: !state.error, status: state.status, label: state.error ? "No se pudo consultar" : `${templateStatusLabel(state.status)}${state.category === "MARKETING" ? " como marketing: WhatsApp puede no entregarla" : ""}`, reason: state.reason ?? state.error, error: state.error };
 }
 
 /** Envía la plantilla a revisión de Meta (solo si todavía no existe). No le escribe a nadie. */
@@ -140,7 +140,7 @@ async function checkTemplate(sql: NeonQueryFunction<false, false>, id: string): 
     return { error: `La plantilla de seguimiento no está aprobada por Meta (estado: ${templateStatusLabel(state.status)}${state.reason ? `, motivo: ${state.reason}` : ""}). ${state.status ? "Hay que esperar la aprobación o corregirla." : "Envíala a revisión desde «Escribir desde la empresa»."}` };
   }
 
-  const text = renderFollowupTemplate(String(prospect.caller_name || ""));
+  const text = renderFollowupTemplate(contactDisplayName(prospect.caller_name, prospect.crm_notes));
   const recent = await sql`SELECT 1 FROM whatsapp_messages WHERE conversation_key = ${conv.conversation_key} AND role = 'assistant' AND message = ${text} AND created_at > NOW() - INTERVAL '24 hours' LIMIT 1`;
   if (recent.length) return { error: "Ya se le envió esta plantilla en las últimas 24 horas." };
   return { prospect, key, conv, text };
@@ -182,7 +182,7 @@ export async function sendCrmTemplate(id: string): Promise<{ ok: boolean; error?
 
     const recipient = recipientFromIdentity(conv.identity) ?? recipientFromIdentity(`1${key}`);
     if (!recipient) return { ok: false, error: "No se pudo identificar el WhatsApp del cliente." };
-    await sendFollowupTemplate(recipient as WhatsAppRecipient, templateName(String(prospect.caller_name || "")));
+    await sendFollowupTemplate(recipient as WhatsAppRecipient, templateName(contactDisplayName(prospect.caller_name, prospect.crm_notes)));
     sent = true;
     await sql`INSERT INTO whatsapp_messages (conversation_key, phone, role, message) VALUES (${conv.conversation_key}, ${String(conv.identity)}, 'assistant', ${text})`;
     console.info("CRM_TEMPLATE_SENT", { prospectId: id });
