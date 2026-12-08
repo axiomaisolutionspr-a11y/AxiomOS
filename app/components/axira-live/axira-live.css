@@ -98,3 +98,4 @@
 .axl-corner.expand{left:-8px}.axl-corner.close{right:-8px}
 .axl-tag{position:absolute;top:108px;left:50%;transform:translateX(-50%);width:max-content;max-width:120px;padding:4px 9px;border-radius:12px;background:rgba(4,10,26,.92);color:#cfe9ff;font-size:11px;font-weight:700;line-height:1.25;text-align:center;pointer-events:none}
 .axl-face{position:absolute;inset:0;z-index:3;border:0;background:transparent;cursor:pointer}
+.axl-name,.axl-bars,.axl-top{pointer-events:none}.axl-tools{pointer-events:auto}
