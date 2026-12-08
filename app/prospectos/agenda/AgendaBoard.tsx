@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addAppointment, addBlock, markLinkSent, removeBlock, rescheduleAppointment, saveAppointmentNotes, setAppointmentStatus } from "./actions";
@@ -282,7 +283,7 @@ export default function AgendaBoard({ items: allItems, blocks = [], error, feedU
       <style>{CSS}</style>
       <header className="ag-head">
         <div>
-          <a href="/prospectos/simple" className="back">← Volver al CRM</a>
+          <Link prefetch={false} href="/prospectos/simple" className="back">← Volver al CRM</Link>
           <h1>Agenda de citas</h1>
           <p className="sub">{dayLong(now)} · {time12(now)} (hora de Puerto Rico)</p>
         </div>

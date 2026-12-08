@@ -5,6 +5,7 @@ import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
 import { brief, hushKind, isPause, shouldBargeIn, userPart } from "../../lib/axira-bargein.mjs";
 import AxiraFace, { type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
 import AxiraVideo7, { AXIRA_V7, type AxiraVideo7Handle } from "./AxiraVideo7";
+import { useFloat } from "./useFloat";
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -26,14 +27,14 @@ const COPY = {
     placeholder: "O escríbele a Axira…", send: "Enviar", mic: "Hablar con Axira", stop: "Detener", mute: "Silenciar voz", unmute: "Activar voz",
     close: "Cerrar", note: "Axira es una asistente virtual con inteligencia artificial.", noMic: "Tu navegador no permite hablarle; puedes escribirle.",
     micDenied: "Permite el micrófono en tu navegador para hablar con Axira.", heard: "No te escuché bien. Toca el micrófono e intenta otra vez.",
-    hands: "Conversación continua", hush: "✋ Callar", onScreen: "El resto está en pantalla.",
+    hands: "Conversación continua", hush: "✋ Callar", float: "◉ Dejar a Axira flotando", expand: "Abrir completo", tapHush: "Toca para callarla", tapTalk: "Toca y habla", onScreen: "El resto está en pantalla.",
   },
   en: {
     live: "LIVE", listening: "Listening…", thinking: "Thinking…", speaking: "Speaking", idle: "Tap the mic and talk",
     placeholder: "Or type to Axira…", send: "Send", mic: "Talk to Axira", stop: "Stop", mute: "Mute voice", unmute: "Unmute voice",
     close: "Close", note: "Axira is a virtual assistant powered by artificial intelligence.", noMic: "Your browser can't listen; you can type instead.",
     micDenied: "Allow the microphone in your browser to talk to Axira.", heard: "I didn't catch that. Tap the mic and try again.",
-    hands: "Continuous conversation", hush: "✋ Stop talking", onScreen: "The rest is on screen.",
+    hands: "Continuous conversation", hush: "✋ Stop talking", float: "◉ Keep Axira floating", expand: "Open full", tapHush: "Tap to stop her", tapTalk: "Tap and talk", onScreen: "The rest is on screen.",
   },
 } as const;
 
@@ -361,7 +362,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     greet();
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const close = () => { stopListening(); stopSpeaking(); setInterim(""); setState("idle"); onClose(); };
+  const [mini, setMini] = useState(false);
+  const close = () => { setMini(false); stopListening(); stopSpeaking(); setInterim(""); setState("idle"); onClose(); };
 
   // Al desmontar se calla. Se espera un instante: en modo desarrollo React desmonta y vuelve a montar
   // enseguida, y eso cortaba el saludo.
@@ -371,18 +373,22 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     return () => { aliveRef.current = false; setTimeout(() => { if (!aliveRef.current) { stopListening(); stopSpeaking(); } }, 0); };
   }, [stopListening, stopSpeaking]);
 
-  if (!open) return null;
-
-  const status = state === "listening" ? t.listening : state === "thinking" ? t.thinking : state === "speaking" ? t.speaking : t.idle;
   const micAction = () => {
     unlockSpeech();
+    if (state === "thinking") return;
     if (state === "listening") { const r = recRef.current ?? monitorRef.current; if (r) { try { r.stop(); } catch { /* ignore */ } } return; }
     if (state === "speaking") { stopSpeaking(); setState("idle"); return; }
     listen();
   };
+  const { pos, place, handlers } = useFloat(open && mini, micAction);
+
+  if (!open) return null;
+
+  const status = state === "listening" ? t.listening : state === "thinking" ? t.thinking : state === "speaking" ? t.speaking : t.idle;
+  const tag = notice || (state === "speaking" ? t.tapHush : state === "idle" ? t.tapTalk : status);
 
   return (
-    <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
+    <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state} data-mini={mini ? "1" : undefined} style={mini && pos ? { left: pos.x, top: pos.y } : undefined}>
       <div className="axl-stage" ref={stageRef}>
         {v4
           ? <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
@@ -402,8 +408,14 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
         <div className="axl-name"><strong>Axira</strong><span>{subtitle || "AxiomAI Solutions"}</span></div>
         <div className="axl-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></div>
       </div>
+      {mini && <>
+        <button type="button" className="axl-hit" aria-label={`Axira: ${tag}`} {...handlers} />
+        <button type="button" className="axl-corner expand" onClick={() => setMini(false)} aria-label={t.expand} title={t.expand}>⤢</button>
+        <button type="button" className="axl-corner close" onClick={close} aria-label={t.close} title={t.close}>✕</button>
+        <span className="axl-tag" aria-live="polite">{tag}</span>
+      </>}
 
-      <div className="axl-body">
+      {!mini && <div className="axl-body">
         <p className="axl-status" aria-live="polite">{status}</p>
         <div className="axl-log" ref={logRef}>
           {turns.map((m, i) => <p key={i} className={m.role === "user" ? "axl-me" : "axl-her"}>{m.text}</p>)}
@@ -417,9 +429,10 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
           <input value={draft} onChange={e => setDraft(e.target.value)} placeholder={t.placeholder} maxLength={900} aria-label={t.placeholder} />
           <button type="submit" className="axl-send" disabled={!draft.trim() || state === "thinking"}>{t.send}</button>
         </form>
+        {interruptible && <button type="button" className="axl-float" onClick={() => { place(); setMini(true); }}>{t.float}</button>}
         <label className="axl-hands"><input type="checkbox" checked={handsFree} onChange={e => setHandsFree(e.target.checked)} />{t.hands}</label>
         <p className="axl-note">{canListen ? t.note : t.noMic}</p>
-      </div>
+      </div>}
     </div>
   );
 }

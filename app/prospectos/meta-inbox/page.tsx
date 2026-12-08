@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { friendlyError, normalizeChannel } from "../../lib/meta-inbox.mjs";
@@ -35,7 +36,7 @@ export default async function MetaInboxPage({ searchParams }: {
           <h1>Customer Inbox</h1>
           <p className="mi-lead">Read and answer the messages customers send to our own Instagram professional account and Facebook Page. Replies are sent from here through the Meta API and arrive in the customer&apos;s Instagram or Messenger app.</p>
         </div>
-        <a className="mi-back" href="/prospectos">← Back to CRM</a>
+        <Link prefetch={false} className="mi-back" href="/prospectos">← Back to CRM</Link>
       </header>
 
       <section className="mi-step" aria-labelledby="mi-asset">
