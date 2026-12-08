@@ -97,3 +97,5 @@
 .axl[data-mini="1"] .axl-corner{display:grid;place-items:center;position:absolute;z-index:6;top:-12px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(140,210,255,.6);background:#071530;color:#e8f3ff;font:700 15px/1 system-ui,sans-serif;cursor:pointer}
 .axl-corner.expand{left:-8px}.axl-corner.close{right:-8px}
 .axl-tag{position:absolute;top:108px;left:50%;transform:translateX(-50%);width:max-content;max-width:120px;padding:4px 9px;border-radius:12px;background:rgba(4,10,26,.92);color:#cfe9ff;font-size:11px;font-weight:700;line-height:1.25;text-align:center;pointer-events:none}
+.axl-face{position:absolute;inset:0;z-index:3;border:0;background:transparent;cursor:pointer}
+.axl-name,.axl-bars,.axl-top{pointer-events:none}.axl-tools{pointer-events:auto}

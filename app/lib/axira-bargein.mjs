@@ -87,3 +87,16 @@ export function spokenSteps(steps, summary) {
   const toClients = steps.filter((s) => s.contactsClient).map((s) => s.label.split(/:\s*[«“]/)[0]);
   return [summary(steps.length), ...toClients.map((x) => `${x}.`)].join(" ");
 }
+
+/**
+ * ¿Este equipo puede oír a la persona MIENTRAS Axira habla?
+ * En iPhone/iPad no (todos sus navegadores usan WebKit): mientras suena la voz el dictado no recibe nada, y un
+ * micrófono abierto a la vez puede dejar «sordo» el dictado siguiente (bugs.webkit.org 321436). Ahí se habla por
+ * turnos: Axira dice algo corto, termina y escucha; para cortarla, se toca.
+ */
+export function canHearWhileSpeaking(nav = typeof navigator === "undefined" ? undefined : navigator) {
+  const ua = nav?.userAgent ?? "";
+  return !(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav?.maxTouchPoints ?? 0) > 1));
+}
+/** Largo máximo de lo que dice en voz: más corto donde no se le puede interrumpir hablando. */
+export const spokenLimit = (nav) => (canHearWhileSpeaking(nav) ? 260 : 140);

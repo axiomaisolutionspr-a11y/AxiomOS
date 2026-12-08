@@ -46,3 +46,11 @@ test("plantilla de seguimiento: utilidad, sin promoción, con nombre limpio", ()
   assert.equal(templateStatusLabel("APPROVED"), "Aprobada");
   assert.equal(templateStatusLabel(null), "No creada");
 });
+
+import { contactDisplayName } from "../app/lib/crm-outreach.mjs";
+test("plantilla: usa el nombre del perfil, nunca «Hola Contacto»", () => {
+  const notes = "Canal: WhatsApp\nNombre de perfil (sin verificar): Miriam Ocasio\nOtra nota";
+  assert.match(renderFollowupTemplate(contactDisplayName("Contacto de WhatsApp", notes)), /^Hola Miriam,/);
+  assert.match(renderFollowupTemplate(contactDisplayName("Contacto de WhatsApp", "")), /^Hola cliente,/);
+  assert.equal(contactDisplayName("Javier Pérez", notes), "Javier Pérez");
+});

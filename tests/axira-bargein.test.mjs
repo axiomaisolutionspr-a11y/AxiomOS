@@ -56,3 +56,11 @@ test("«para» o «espera» solos la cortan; dentro de una orden, no", () => {
   for (const x of ["para", "para para", "espera", "un momento", "ya, para"]) assert.equal(isPause(x), true, x);
   for (const x of ["para mañana", "espera dime otra", "un", "ya", "no", ""]) assert.equal(isPause(x), false, x);
 });
+
+import { canHearWhileSpeaking, spokenLimit } from "../app/lib/axira-bargein.mjs";
+test("iPhone y iPad hablan por turnos; los demás se pueden interrumpir hablando", () => {
+  const iphone = { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X)" }, ipad = { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)", maxTouchPoints: 5 };
+  const android = { userAgent: "Mozilla/5.0 (Linux; Android 16) Chrome/140", maxTouchPoints: 5 }, mac = { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)", maxTouchPoints: 0 };
+  assert.deepEqual([iphone, ipad, android, mac].map(canHearWhileSpeaking), [false, false, true, true]);
+  assert.equal(spokenLimit(iphone), 140);
+});
