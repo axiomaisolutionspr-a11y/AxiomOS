@@ -17,6 +17,7 @@ export default function AxiraLiveCRM({ open, onClose }: { open: boolean; onClose
   }, []);
   return (
     <AxiraLive
+      interruptible
       open={open}
       onClose={onClose}
       ask={ask}

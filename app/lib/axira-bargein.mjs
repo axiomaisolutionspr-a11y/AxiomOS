@@ -36,6 +36,13 @@ export function hushKind(heard, saying = "") {
   return kind(words.filter((w) => !said.has(w) || QUIET.has(w)));
 }
 
+const PAUSE = new Set(["para", "parate", "espera", "momento", "un", "wait", "hold", "on"]);
+/** «para», «espera», «un momento» dichos solos para cortarla (donde no hay nada pendiente que cancelar). */
+export function isPause(heard) {
+  const words = normWords(heard);
+  return words.some((w) => PAUSE.has(w) && w !== "un" && w !== "on") && words.every((w) => PAUSE.has(w) || FILLER.has(w));
+}
+
 /** Lo que dijo la persona: quita las palabras que son eco de lo que Axira está diciendo. */
 export function userPart(heard, saying) {
   const said = new Set(normWords(saying));

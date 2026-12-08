@@ -50,3 +50,9 @@ test("con muchos pasos siempre dice a quién le escribe", () => {
   const steps = [{ label: "Nota para Luis: llamar" }, { label: "Escribirle a Ana: «hola»", contactsClient: true }, { label: "Enviarle a Pedro la plantilla de seguimiento: «hola»", contactsClient: true }];
   assert.equal(spokenSteps(steps, (n) => `Son ${n} pasos.`), "Son 3 pasos. Escribirle a Ana. Enviarle a Pedro la plantilla de seguimiento.");
 });
+
+import { isPause } from "../app/lib/axira-bargein.mjs";
+test("«para» o «espera» solos la cortan; dentro de una orden, no", () => {
+  for (const x of ["para", "para para", "espera", "un momento", "ya, para"]) assert.equal(isPause(x), true, x);
+  for (const x of ["para mañana", "espera dime otra", "un", "ya", "no", ""]) assert.equal(isPause(x), false, x);
+});
