@@ -19,6 +19,19 @@ export default function AxiraCaraPrueba() {
     au.onended = () => setEstado("lista");
     void au.play();
   };
+  // Su voz CLONADA (Telnyx) diciendo una frase nueva, con la boca calculada de ese audio, como en la web.
+  const [frase, setFrase] = useState("Buenas tardes, soy Axira. Con mucho gusto te puedo ayudar a programar una cita para mañana por la mañana.");
+  const clonada = async () => {
+    setEstado("generando voz…");
+    const r = await fetch("/api/axira/voz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: frase, lang: "es" }) }).catch(() => null);
+    if (!r?.ok) { setEstado(`voz del servidor: error ${r?.status ?? "de red"}`); return; }
+    const blob = await r.blob();
+    const au = new Audio(URL.createObjectURL(blob));
+    face.current?.follow(au, frase);
+    setEstado(`voz clonada OK (${Math.round(blob.size / 1024)} KB) · hablando`);
+    au.onended = () => setEstado("voz clonada OK · lista");
+    void au.play().catch(() => setEstado("voz clonada OK · toca de nuevo para oírla"));
+  };
   const escuchar = () => { const on = estado !== "escuchando"; face.current?.listening(on); setEstado(on ? "escuchando" : "lista"); };
   return (
     <main style={{ minHeight: "100vh", background: "#040a1a", color: "#e8f3ff", display: "grid", placeItems: "center", font: "15px system-ui" }}>
@@ -28,9 +41,11 @@ export default function AxiraCaraPrueba() {
         </div>
         <p style={{ display: "flex", gap: 10, marginTop: 14 }}>
           <button type="button" onClick={hablar} data-qa="hablar">Hablar (voz real)</button>
+          <button type="button" onClick={clonada} data-qa="clonada">Su voz clonada</button>
           <button type="button" onClick={escuchar} data-qa="escuchar">{estado === "escuchando" ? "Dejar de escuchar" : "Escuchar"}</button>
           <span data-qa="estado">{estado}</span>
         </p>
+        <textarea value={frase} onChange={e => setFrase(e.target.value)} rows={3} style={{ width: "100%" }} aria-label="Frase para la voz clonada" />
       </div>
     </main>
   );
