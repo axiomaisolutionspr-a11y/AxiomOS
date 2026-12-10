@@ -21,7 +21,7 @@ export type AxiraVideo7Handle = AxiraFaceHandle & {
   /** Muestra y deja sonar el video del saludo (ya empezado en el toque que abrió el panel). */
   playGreeting: (video: HTMLVideoElement) => void;
   /** Voz del servidor: habla mientras suena ese audio. */
-  follow: (audio: HTMLAudioElement) => void;
+  follow: (audio: HTMLAudioElement, text?: string) => void;
 };
 
 const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?: (v: number) => void; alt: string }>(

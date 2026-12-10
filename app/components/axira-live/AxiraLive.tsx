@@ -4,6 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { pickVoice, speakableText } from "../../lib/axira-voice.mjs";
 import AxiraFace, { type AxiraFaceHandle, type FaceSet } from "./AxiraFace";
 import AxiraVideo7, { AXIRA_V7, type AxiraVideo7Handle } from "./AxiraVideo7";
+import AxiraLiveFace, { type AxiraLiveFaceHandle } from "./AxiraLiveFace";
+
+/** true: cara EN VIVO (una boca real de v7 para cada sonido, labios que cierran en m/b/p, parpadeo y escucha).
+ *  false: lo de antes (video v7 en bucle mientras habla). */
+export const AXIRA_LIVE_FACE = true;
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
@@ -111,7 +116,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const t = COPY[lang];
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const faceRef = useRef<(AxiraFaceHandle & Partial<AxiraVideo7Handle>) | null>(null);
+  const faceRef = useRef<(AxiraFaceHandle & Partial<AxiraVideo7Handle> & Partial<Pick<AxiraLiveFaceHandle, "listening">>) | null>(null);
   const audioRef = useRef<HTMLMediaElement | null>(null);
   const mouthRef = useRef(0);
   const logRef = useRef<HTMLDivElement | null>(null);
@@ -160,6 +165,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   const stopListening = useCallback(() => {
     const rec = recRef.current;
     recRef.current = null;
+    faceRef.current?.listening?.(false);
     if (rec) { rec.onend = null; rec.onresult = null; rec.onerror = null; try { rec.abort(); } catch { /* ignore */ } }
   }, []);
 
@@ -207,7 +213,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
         if (speakToken.current !== token || !speakingRef.current) return;
         if (!au) { browserSpeak(clean, done); return; }
         audioRef.current = au;
-        faceRef.current?.follow?.(au);
+        faceRef.current?.follow?.(au, clean);
         const fin = () => { if (audioRef.current === au) { audioRef.current = null; faceRef.current?.stop(); done(); } };
         au.onended = fin; au.onerror = fin;
         au.play().catch(() => { audioRef.current = null; browserSpeak(clean, done); });
@@ -259,6 +265,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       else if (e.error !== "aborted") setNotice(t.heard);
     };
     rec.onend = () => {
+      faceRef.current?.listening?.(false);
       recRef.current = null;
       const said = finalText.trim();
       if (said) void send(said, true);
@@ -267,6 +274,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     recRef.current = rec;
     setNotice(""); setInterim("");
     setState("listening");
+    faceRef.current?.listening?.(true);
     try { rec.start(); } catch { setState("idle"); }
   }, [lang, send, stopListening, stopSpeaking, t]);
   useEffect(() => { listenRef.current = listen; }, [listen]);
@@ -322,7 +330,9 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     <div className="axl" role="dialog" aria-label="Axira en vivo" data-state={state}>
       <div className="axl-stage" ref={stageRef}>
         {v4
-          ? <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
+          ? AXIRA_LIVE_FACE
+            ? <AxiraLiveFace ref={faceRef as React.Ref<AxiraLiveFaceHandle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
+            : <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
           : <AxiraFace ref={faceRef} face={face as FaceSet} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />}
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />
