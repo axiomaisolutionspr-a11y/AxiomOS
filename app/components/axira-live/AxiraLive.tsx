@@ -8,7 +8,7 @@ import AxiraLiveFace, { type AxiraLiveFaceHandle } from "./AxiraLiveFace";
 
 /** true: cara EN VIVO (una boca real de v7 para cada sonido, labios que cierran en m/b/p, parpadeo y escucha).
  *  false: lo de antes (video v7 en bucle mientras habla). */
-export const AXIRA_LIVE_FACE = true;
+export const AXIRA_LIVE_FACE = false;
 import "./axira-live.css";
 
 export type AxiraTurn = { role: "user" | "assistant"; text: string };
