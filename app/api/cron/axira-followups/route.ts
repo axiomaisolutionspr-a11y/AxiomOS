@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import { runFollowUps } from "../../../lib/axira-followups.mjs";
+import { followupTemplateState } from "../../../lib/whatsapp-templates";
 import { sendWhatsAppText } from "../../../lib/whatsapp-send";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,11 @@ export async function GET(request: NextRequest) {
   try {
     const result = await runFollowUps({ sql: neon(databaseUrl), send: sendWhatsAppText, dryRun });
     console.info("axira_followups", result);
+    // Solo consulta: deja en el registro si Meta tiene aprobada la plantilla de 24 h. No envía nada.
+    if (!dryRun) {
+      const t = await followupTemplateState().catch(() => null);
+      console.info("whatsapp_template_state", t && { status: t.status, category: t.category, reason: t.reason, error: t.error ?? null });
+    }
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("axira_followups", { status: "error", error: error instanceof Error ? error.message : String(error) });

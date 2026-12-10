@@ -81,3 +81,21 @@
 .axl-launch small{display:block;font-weight:500;font-size:11px;color:#9fc7ef}
 .axl-launch:hover{border-color:#7cc4ff}
 @media (max-width:560px){.axl-launch{right:auto;left:10px;bottom:66px;padding:5px 12px 5px 5px}.axl-launch img{width:36px;height:36px}}
+
+/* Círculo flotante (CRM): Axira sigue hablando y escuchando mientras se usa el resto de la pantalla. */
+.axl-float{flex:none;height:42px;border-radius:12px;border:1px solid rgba(120,190,255,.45);background:#0f2a5c;color:#e8f3ff;font:700 13px/1 inherit;cursor:pointer}
+.axl-hit,.axl-corner{display:none}
+.axl[data-mini="1"]{right:auto;bottom:auto;width:104px;height:104px;max-height:none;overflow:visible;border:0;background:none;box-shadow:none;animation:none}
+.axl[data-mini="1"] .axl-stage{width:104px;height:104px;border-radius:50%;border:2px solid #3aa0ff;box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 22px rgba(58,160,255,.65)}
+.axl[data-mini="1"][data-state="listening"] .axl-stage{border-color:#3dffb0;box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 24px rgba(61,255,176,.75)}
+.axl[data-mini="1"][data-state="thinking"] .axl-stage{border-color:#a78bfa}
+.axl[data-mini="1"] .axl-photo{max-height:none;object-position:50% 30%!important}
+.axl[data-mini="1"] .axl-ring{border-radius:50%}
+.axl[data-mini="1"] :is(.axl-top,.axl-name,.axl-bars){display:none}
+.axl[data-mini="1"] .axl-hit{display:block;position:absolute;inset:0;z-index:5;border:0;border-radius:50%;background:transparent;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.axl-hit:focus-visible{outline:3px solid #a5d8ff;outline-offset:3px}
+.axl[data-mini="1"] .axl-corner{display:grid;place-items:center;position:absolute;z-index:6;top:-12px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(140,210,255,.6);background:#071530;color:#e8f3ff;font:700 15px/1 system-ui,sans-serif;cursor:pointer}
+.axl-corner.expand{left:-8px}.axl-corner.close{right:-8px}
+.axl-tag{position:absolute;top:108px;left:50%;transform:translateX(-50%);width:max-content;max-width:120px;padding:4px 9px;border-radius:12px;background:rgba(4,10,26,.92);color:#cfe9ff;font-size:11px;font-weight:700;line-height:1.25;text-align:center;pointer-events:none}
+.axl-face{position:absolute;inset:0;z-index:3;border:0;background:transparent;cursor:pointer}
+.axl-name,.axl-bars,.axl-top{pointer-events:none}.axl-tools{pointer-events:auto}

@@ -6,7 +6,7 @@ import { adviceToSpeech } from "../../lib/axira-voice.mjs";
 import { askBusiness } from "./asiste-actions";
 
 // Axira en vivo dentro del CRM: conversa por voz usando Axira Asiste (lee los clientes, no envía nada).
-export default function AxiraLiveCRM({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function AxiraLiveCRM({ open, onClose, startFloating, onFloating }: { open: boolean; onClose: () => void; startFloating?: boolean; onFloating?: (floating: boolean) => void }) {
   const ask: AxiraAsk = useCallback(async (text, _history, language) => {
     const question = language === "en" ? `${text}\n\n(Answer in English.)` : text;
     const r = await askBusiness(question);
@@ -17,6 +17,9 @@ export default function AxiraLiveCRM({ open, onClose }: { open: boolean; onClose
   }, []);
   return (
     <AxiraLive
+      interruptible
+      startFloating={startFloating}
+      onFloating={onFloating}
       open={open}
       onClose={onClose}
       ask={ask}

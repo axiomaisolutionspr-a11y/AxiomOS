@@ -67,6 +67,13 @@ export function renderFollowupTemplate(name) {
   return FOLLOWUP_TEMPLATE.body.replace("{{1}}", templateName(name));
 }
 
+/** Nombre para saludar: si el contacto no tiene nombre propio, el de su perfil de WhatsApp (guardado en las notas). */
+export function contactDisplayName(name, notes) {
+  const n = String(name ?? "").trim();
+  if (n && !/^(contacto|cliente|prospecto)\b/i.test(n)) return n;
+  return String(notes ?? "").match(/Nombre de perfil\s*\(sin verificar\):\s*([^\n\r]+)/i)?.[1]?.trim() || "";
+}
+
 /** Primer nombre limpio para la plantilla; Meta no acepta saltos de línea ni variables vacías. */
 export function templateName(value) {
   const first = String(value ?? "")

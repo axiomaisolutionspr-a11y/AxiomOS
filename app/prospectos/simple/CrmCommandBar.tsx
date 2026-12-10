@@ -8,7 +8,7 @@ import { dayLabel, interpretCommand, timeToMinutes } from "../../lib/crm-command
 import { describeCheck, localDateString, localParts, localToUtc } from "../../lib/crm/agenda.mjs";
 import { Contact, STAGES, isClosed, phoneKey } from "../../lib/crm/model";
 import { runCommandSteps, type CommandStep } from "./command-actions";
-import { sendCrmWhatsApp } from "./whatsapp-reply";
+import { previewCrmTemplates, sendCrmTemplate, sendCrmWhatsApp } from "./whatsapp-reply";
 import AxiraVoice, { type VoiceAccess, type VoiceOutcome, type VoiceReview } from "../../components/AxiraVoice";
 import { startVoiceCheckout, startVoiceTrial } from "./voice-access";
 import { askAxiraCommand, type ChatTurn, type CommandSnapshot } from "./command-ai";
@@ -29,7 +29,7 @@ const STAGE_WORDS: Record<string, string[]> = {
   "Negociación": ["negociacion", "negociando"], "Vendido": ["vendido", "vendida", "cliente", "cerrado", "cerrada", "venta"], "Perdido": ["perdido", "perdida"],
 };
 const OPEN = STAGES.filter((s) => s !== "Vendido" && s !== "Perdido") as string[];
-const SUPPORTED = new Set(["send_message", "set_stage", "assign", "add_note", "create_followup", "move_appointment", "cancel_appointment", "confirm_appointment", "create_appointment"]);
+const SUPPORTED = new Set(["send_message", "send_template", "set_stage", "assign", "add_note", "create_followup", "move_appointment", "cancel_appointment", "confirm_appointment", "create_appointment"]);
 const ACTIVE = new Set(["agendada", "confirmada"]);
 const DAY = 86_400_000;
 
@@ -117,6 +117,32 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     return { results: out, extra, picked };
   };
 
+  // Si el cliente lleva más de 24 h sin escribir, WhatsApp no deja texto libre: el paso se cambia por la plantilla
+  // ANTES de aprobar, con el texto exacto que le va a llegar.
+  const withTemplates = async (results: CmdResult[]) => {
+    const ids = results.flatMap((r) => r.kind === "plan" ? r.steps.flatMap((s) => s.action.type === "send_message" ? [s.action.prospectId] : []) : []);
+    const closed = mode === "live" && ids.length ? await previewCrmTemplates(ids).catch(() => ({}) as Awaited<ReturnType<typeof previewCrmTemplates>>) : {};
+    const notes: string[][] = [];
+    const out = results.map((r, i) => {
+      notes[i] = [];
+      if (r.kind !== "plan") return r;
+      const seen = new Set<string>();
+      const steps = r.steps.flatMap((s): Step[] => {
+        const a = s.action;
+        if (a.type !== "send_message" || !closed[a.prospectId]) return [s];
+        const t = closed[a.prospectId], contact = byId.get(a.prospectId), name = contact ? displayName(contact) : "ese cliente";
+        if (!t.text) { notes[i].push(`No se le puede escribir a ${name}: ${t.error ?? "WhatsApp no lo permite."}`); return []; }
+        if (seen.has(a.prospectId)) return [];
+        seen.add(a.prospectId);
+        notes[i].push(`A ${name} no le puede llegar tu texto porque pasaron más de 24 horas; le llegaría la plantilla aprobada, que puede tener costo.`);
+        return [{ ...s, action: { type: "send_template", prospectId: a.prospectId, text: t.text }, label: `Enviarle a ${name} la plantilla de seguimiento: «${t.text}»` }];
+      });
+      return { ...r, steps };
+    });
+    const rev = review(out);
+    return { ...rev, extra: rev.extra.map((e, i) => [...notes[i], ...e]) };
+  };
+
   const ask = async (q: string) => {
     const query = q.trim();
     if (!query) return;
@@ -169,7 +195,10 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     for (const [k, s] of chosen.entries()) {
       if (s.action.type === "send_message") {
         const r = await sendCrmWhatsApp(s.action.prospectId, s.action.text);
-        out[k] = { ok: r.ok, message: r.ok ? `${s.label} → enviado.` : `${s.label} → ${r.error ?? "no se pudo enviar"}` };
+        out[k] = { ok: r.ok, message: r.ok ? `${s.label} → enviado.` : `${s.label} → ${r.windowClosed ? "no se envió: pasaron más de 24 horas. Pídemelo otra vez y te enseño la plantilla antes de enviarla." : r.error ?? "no se pudo enviar"}` };
+      } else if (s.action.type === "send_template") {
+        const r = await sendCrmTemplate(s.action.prospectId);
+        out[k] = { ok: r.ok, message: r.ok ? `${s.label} → plantilla enviada.` : `${s.label} → ${r.error ?? "no se pudo enviar"}` };
       } else { const step = toServer(s.action); if (step) batch.push({ k, step }); else out[k] = { ok: false, message: `${s.label} → no disponible.` }; }
     }
     if (batch.length) {
@@ -198,16 +227,16 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     const local = interpretCommand(text, context());
     const understood = local.some((r) => r.kind !== "unknown");
     // Solo las órdenes simples y exactas («pasa a Luis a Interesado») se resuelven sin IA. Todo lo demás, a la IA con el historial.
-    if (understood && isSimpleCommand(text)) { remember("user", text); remember("axira", local.map((r) => r.title).join(". ")); return review(local); }
+    if (understood && isSimpleCommand(text)) { remember("user", text); remember("axira", local.map((r) => r.title).join(". ")); return withTemplates(local); }
     const past = chat.current;
     const ai = await askAxiraCommand(text, snapshot(), past).catch(() => ({ ok: false as const, error: "No se pudo conectar con la IA." }));
     remember("user", text);
     if (ai.ok) {
       const res = ai.results as CmdResult[];
       remember("axira", res.map((r) => r.kind === "plan" ? `Propuse: ${r.steps.map((x) => x.label).join("; ")}` : [r.title, ...r.lines].join("\n")).join("\n"));
-      return review(res);
+      return withTemplates(res);
     }
-    if (understood) { remember("axira", local.map((r) => r.title).join(". ")); return review(local); }
+    if (understood) { remember("axira", local.map((r) => r.title).join(". ")); return withTemplates(local); }
     return review([{ kind: "unknown", title: ai.error, lines: [] }]);
   };
 

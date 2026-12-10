@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { interpretCommand, parseReply, speakable } from "../lib/crm-commands.js";
 import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature-access.mjs";
 import { pickVoice as pickSharedVoice } from "../lib/axira-voice.mjs";
-import { shouldBargeIn, userPart } from "../lib/axira-bargein.mjs";
+import { brief, canHearWhileSpeaking, hushKind, shouldBargeIn, spokenLimit, spokenSteps, userPart } from "../lib/axira-bargein.mjs";
 import "./axira-voice.css";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
@@ -23,6 +23,7 @@ const T = {
     open: "Hablar con Axira", title: "Axira", close: "Cerrar", hush: "Callar", type: "O escríbelo aquí…", send: "Enviar",
     hello: "Hola, soy Axira. ¿En qué te puedo ayudar?", bye: "Aquí estoy cuando me necesites.", plan: "Esto es lo que voy a hacer:", ask: "¿Lo hago?",
     client: "Ojo: esto le llega al cliente.", done: "Listo, ya está hecho.", partial: "Hice una parte. Esto no se pudo:", none: "No se pudo:",
+    onScreen: "El resto está en pantalla.", manySteps: (n: number) => `Son ${n} pasos; los tienes en pantalla.`,
     cancelled: "Está bien, no hice nada.", dropped: "Dejé lo anterior sin hacer.", nothing: "Eso no lo puedo hacer desde aquí.",
     unknownTail: (a: string, b: string) => `Puedes decirme, por ejemplo: ${a}. O: ${b}.`, more: (n: number) => `y ${n} más; los tienes en pantalla.`,
     noMic: "Este navegador no deja dictar. Puedes escribirme abajo.", miss: "No te oí. Toca el micrófono cuando quieras hablar.",
@@ -40,6 +41,7 @@ const T = {
     open: "Talk to Axira", title: "Axira", close: "Close", hush: "Stop", type: "Or type it here…", send: "Send",
     hello: "Hi, I'm Axira. What do you need?", bye: "I'm here whenever you need me.", plan: "Here's what I'll do:", ask: "Should I do it?",
     client: "Heads up: this reaches the client.", done: "Done.", partial: "I did part of it. This failed:", none: "This failed:",
+    onScreen: "The rest is on screen.", manySteps: (n: number) => `It's ${n} steps; they're on screen.`,
     cancelled: "Okay, I didn't do anything.", dropped: "I left the previous request undone.", nothing: "I can't do that from here.",
     unknownTail: (a: string, b: string) => `You can say, for example: ${a}. Or: ${b}.`, more: (n: number) => `and ${n} more on screen.`,
     noMic: "This browser can't take dictation. You can type below.", miss: "I didn't hear you. Tap the mic when you want to talk.",
@@ -127,6 +129,13 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     if (bargeOn) startDuplex(say, () => { doneOnce = true; clearTimeout(guard); synth.cancel(); });
   };
   const hush = () => { stopDuplex(); window.speechSynthesis?.cancel(); setPhase(pendingRef.current ? "confirming" : "idle"); };
+  // Le dijeron «cállate» o «detente»: se calla sin contestar. Con «detente» lo pendiente queda cancelado;
+  // con «cállate» sigue esperando el sí o el no.
+  const quietDown = (kind: "quiet" | "halt") => {
+    heardRef.current = true; stopDuplex(); recRef.current?.abort(); window.speechSynthesis?.cancel(); missesRef.current = 0; setHint("");
+    if (kind === "halt" && pendingRef.current) { cancelPlan(pendingRef.current, false); push({ who: "axira", text: c.cancelled }); }
+    if (pendingRef.current) { setPhase("confirming"); setTimeout(listen, 300); } else setPhase("idle");
+  };
 
   // ---------- Escuchar mientras habla ----------
   const [bargeOn, setBargeOn] = useState(true);
@@ -134,24 +143,30 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const toggleBarge = () => setBargeOn((v) => { try { localStorage.setItem("axira-interrumpir", v ? "0" : "1"); } catch { /* */ } return !v; });
   const duplexRef = useRef<Rec | null>(null);
   const stopDuplex = () => { const d = duplexRef.current; duplexRef.current = null; try { d?.abort(); } catch { /* */ } };
-  const startDuplex = (saying: string, silence: () => void) => {
+  const startDuplex = (saying: string, silence: () => void, restarts = 0) => {
     const W = window as unknown as Record<string, unknown>;
     const Ctor = (W.SpeechRecognition ?? W.webkitSpeechRecognition) as (new () => Rec) | undefined;
-    if (!Ctor) return;
+    if (!Ctor || !canHearWhileSpeaking()) return; // iPhone: por turnos
     stopDuplex();
     const rec = new Ctor();
     rec.lang = langs[Math.min(langIdx.current, langs.length - 1)]; rec.interimResults = true; rec.maxAlternatives = 1;
     (rec as unknown as { continuous: boolean }).continuous = true;
-    let barged = false, text = "", quiet: ReturnType<typeof setTimeout> | undefined;
-    const done = () => { if (duplexRef.current !== rec) return; stopDuplex(); const said = userPart(text, saying).trim(); if (said) { missesRef.current = 0; setHint(""); handle(said); } else listen(); };
+    let barged = false, blocked = false, text = "", quiet: ReturnType<typeof setTimeout> | undefined;
+    const done = () => { if (duplexRef.current !== rec) return; stopDuplex(); const said = userPart(text, saying).trim(); const h = hushKind(said || text, saying); if (h) { quietDown(h); return; } if (said) { missesRef.current = 0; setHint(""); handle(said); } else listen(); };
     rec.onresult = (e) => {
       const list = e.results as unknown as ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
       text = ""; for (let i = 0; i < list.length; i++) text += ` ${list[i]?.[0]?.transcript ?? ""}`;
       if (!barged && shouldBargeIn(text, saying)) { barged = true; silence(); setPhase("listening"); }
       if (barged) { setHint(`«${userPart(text, saying).slice(-80)}»`); clearTimeout(quiet); quiet = setTimeout(done, 1300); } // al callarse la persona, contesta
     };
-    rec.onerror = () => { /* si el teléfono no deja escuchar y hablar a la vez, queda el toque para interrumpir */ };
-    rec.onend = () => { if (barged && duplexRef.current === rec) { clearTimeout(quiet); done(); } };
+    rec.onerror = (e) => { blocked = ["not-allowed", "service-not-allowed", "audio-capture", "network", "language-not-supported"].includes(e.error ?? ""); /* si el teléfono no deja escuchar y hablar a la vez, queda el toque para interrumpir */ };
+    rec.onend = () => {
+      if (duplexRef.current !== rec) return;
+      if (barged) { clearTimeout(quiet); done(); return; }
+      // Chrome/Android cierran el micrófono tras unos segundos aunque Axira siga hablando: se vuelve a abrir.
+      duplexRef.current = null;
+      if (!blocked && restarts < 20) setTimeout(() => { if (openRef.current && window.speechSynthesis?.speaking && !duplexRef.current && lastSaid.current === saying) startDuplex(saying, silence, restarts + 1); }, 120);
+    };
     duplexRef.current = rec;
     try { rec.start(); } catch { duplexRef.current = null; }
   };
@@ -191,6 +206,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       if (!openRef.current || heardRef.current) return;
       // En Android el dictado a veces termina sin marcar el resultado como final: se usa lo último que oyó.
       const said = (finalText || interim).trim();
+      const h = hushKind(said);
+      if (h) { quietDown(h); return; }
       if (said && !isEcho(said)) { heardRef.current = true; missesRef.current = 0; setHint(""); handle(said); return; }
       missesRef.current += 1;
       if (missesRef.current < 3) listen(); else { setHint(c.miss); setPhase(pendingRef.current ? "confirming" : "idle"); }
@@ -203,8 +220,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   // ---------- Entender y responder ----------
   const describe = (r: VoiceResult) => {
     if (r.kind === "unknown") return `${r.title}. ${r.lines.length ? c.unknownTail(examples[0] ?? "", examples[1] ?? "") : ""}`;
-    if (r.kind === "answer" && /[.?!]$/.test(r.title.trim())) return r.title; // respuesta de la IA: ya viene redactada para decirla
-    if (r.kind === "answer") return `${r.title}. ${r.lines.slice(0, 4).join(". ")}${r.lines.length > 4 ? `, ${c.more(r.lines.length - 4)}` : ""}`;
+    if (r.kind === "answer" && /[.?!]$/.test(r.title.trim())) return brief(r.title, spokenLimit(), c.onScreen); // respuesta de la IA: en voz, solo lo principal
+    if (r.kind === "answer") return brief(`${r.title}. ${r.lines.slice(0, 3).join(". ")}${r.lines.length > 3 ? `, ${c.more(r.lines.length - 3)}` : ""}`, spokenLimit(), c.onScreen);
     return "";
   };
   const respond = async (text: string) => {
@@ -221,7 +238,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       if (!r.steps.length) { const why = review.extra[i].join(" ") || c.nothing; push({ who: "axira", text: why }); spoken.push(why); return; }
       planEntry = push({ who: "axira", text: c.plan, review, status: "open" });
       const warn = [...r.warnings, ...review.extra[i]];
-      spoken.push(`${c.plan} ${(chosen.length ? chosen : r.steps).map((s) => s.label).join(". ")}. ${warn.join(" ")} ${r.steps.some((s) => s.contactsClient) ? c.client : ""} ${chosen.length ? c.ask : c.sayYes}`);
+      spoken.push(`${c.plan} ${spokenSteps(chosen.length ? chosen : r.steps, c.manySteps)} ${brief(warn.join(" "), 260, c.onScreen)} ${r.steps.some((s) => s.contactsClient) ? c.client : ""} ${chosen.length ? c.ask : c.sayYes}`);
     });
     pendingRef.current = planEntry; setPendingId(planEntry);
     if (planEntry) { speak(spoken.join(" "), () => { setPhase("confirming"); listen(); }); }
