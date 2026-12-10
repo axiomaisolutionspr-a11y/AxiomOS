@@ -100,6 +100,7 @@ def main():
     ap.add_argument("--ref-mode", choices=["self", "closed"], default="closed", help="closed: reference = pose-matched closed-mouth frame (stops the source's own speech leaking in)");
     ap.add_argument("--text", help="what the audio says: enables lip closure on p/b/m/v from our forced aligner");
     ap.add_argument("--lang", default="es");
+    ap.add_argument("--beard", type=float, default=0.0, help="0–1: bearded characters — regenerate only a tight zone around the lips so the beard below is kept (MuseTalk paints skin there)");
     ap.add_argument("--labial-close", type=float, default=0.85, help="0–1 how firmly the lips close on p/b/m/v");
     ap.add_argument("--smooth", type=float, default=0.5, help="0–1 temporal smoothing of the generated mouth latents (single-frame generation jitters; real speech is ~2x steadier)");
     ap.add_argument("--top", choices=["bridge", "tip"], default="bridge", help="crop top: nose bridge (default) or nose tip (more mouth movement)");
@@ -263,6 +264,13 @@ def main():
             g[y1 - ry1:y2 - ry1, x1 - rx1:x2 - rx1] = cv2.resize(face.astype(np.uint8), (fw, fh), interpolation=cv2.INTER_LANCZOS4)
             P = L[k] - np.array([rx1, ry1], np.float32)
             m = mouth_mask(o.shape, P, max(4, fw * 0.035))
+            if a.beard > 0:
+                lc_ = P[[61, 291]].mean(0); mw_ = np.linalg.norm(P[61] - P[291])
+                t_ = P[0][1] - 0.12 * mw_; b_ = P[17][1] + (0.45 - 0.25 * a.beard) * mw_
+                tz = np.zeros(o.shape[:2], np.float32)
+                cv2.ellipse(tz, (int(lc_[0]), int((t_ + b_) / 2)), (int(mw_ * 0.66), int((b_ - t_) / 2)), 0, 0, 360, 1.0, -1)
+                tz = cv2.GaussianBlur(tz, (0, 0), max(2.0, fw * 0.018))[..., None]
+                m = m * (1 - a.beard) + np.minimum(m, tz) * a.beard
             lips = np.zeros(o.shape[:2], np.float32)
             cv2.fillPoly(lips, [np.array([P[i] for i in LIPS], np.int32)], 1.0)
             if a.blend == "v3":
