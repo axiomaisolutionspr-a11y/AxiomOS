@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import type { AxiraFaceHandle } from "./AxiraFace";
+import { ESCUCHA } from "../../lib/axira-respuestas.mjs";
 
 /**
  * Axira 2.0 (v7) en la web con su VIDEO REAL, sin boca sintética (decisión de Rolando, 7-dic-2026).
@@ -22,10 +23,15 @@ export type AxiraVideo7Handle = AxiraFaceHandle & {
   playGreeting: (video: HTMLVideoElement) => void;
   /** Voz del servidor: habla mientras suena ese audio. */
   follow: (audio: HTMLAudioElement, text?: string) => void;
+  /** Respuesta grabada (video con su voz). Devuelve el video que suena, o null si el navegador no lo deja sonar. */
+  playClip: (src: string, onFail: () => void) => HTMLVideoElement | null;
+  /** Mientras escucha: su video de escucha (r0) en bucle, sin sonido. */
+  listening: (on: boolean) => void;
 };
 
-const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?: (v: number) => void; alt: string }>(
-  function AxiraVideo7({ className, onLevel, alt }, ref) {
+const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?: (v: number) => void; alt: string; escucha?: boolean }>(
+  function AxiraVideo7({ className, onLevel, alt, escucha = false }, ref) {
+    const listenRef = useRef<HTMLVideoElement | null>(null);
     const boxRef = useRef<HTMLDivElement | null>(null);
     const talkRef = useRef<HTMLVideoElement | null>(null);
     const greetRef = useRef<HTMLVideoElement | null>(null);
@@ -81,6 +87,33 @@ const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?
         const g = greetRef.current;
         if (g) { g.pause(); show(g, false); }
       },
+      listening(on) {
+        const l = listenRef.current;
+        if (!l) return;
+        show(l, on);
+        if (on) { l.currentTime = 0; l.play().catch(() => { /* queda la foto */ }); }
+        else setTimeout(() => { if (l.style.opacity === "0") l.pause(); }, 260);
+      },
+      playClip(src, onFail) {
+        const box = boxRef.current;
+        if (!box) return null;
+        talkOff(0);
+        const old = greetRef.current;
+        if (old) { old.pause(); old.remove(); }
+        const v = document.createElement("video");
+        v.className = className || "";
+        v.setAttribute("playsinline", "");
+        v.preload = "auto";
+        v.src = src;
+        v.style.opacity = "0";
+        greetRef.current = v;
+        box.appendChild(v);
+        // Se muestra cuando ya tiene el primer cuadro (no parpadea en negro).
+        v.addEventListener("playing", () => show(v, true), { once: true });
+        v.addEventListener("ended", () => { show(v, false); }, { once: true });
+        v.play().catch(() => { show(v, false); v.remove(); if (greetRef.current === v) greetRef.current = null; onFail(); });
+        return v;
+      },
       follow(audio) {
         talkOn();
         audio.addEventListener("ended", () => talkOff(0), { once: true });
@@ -102,7 +135,8 @@ const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?
     return (
       <div ref={boxRef} className="axl-v7" role="img" aria-label={alt}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className={className} src={AXIRA_V7.base} alt="" />
+        <img className={className} src={escucha ? ESCUCHA.base : AXIRA_V7.base} alt="" />
+        {escucha && <video ref={listenRef} className={className} src={ESCUCHA.video} muted playsInline loop preload="auto" style={{ opacity: 0 }} />}
         <video ref={talkRef} className={className} src={AXIRA_V7.talk} muted playsInline loop preload="auto" style={{ opacity: 0 }} />
       </div>
     );

@@ -28,7 +28,7 @@ type Lib = {
 };
 type Track = { frames: number[]; fps: number };
 
-export type AxiraLiveFaceHandle = AxiraVideo7Handle & {
+export type AxiraLiveFaceHandle = Omit<AxiraVideo7Handle, "playClip" | "listening"> & {
   /** Mientras la persona habla: Axira escucha (asiente de vez en cuando). */
   listening: (on: boolean) => void;
 };
