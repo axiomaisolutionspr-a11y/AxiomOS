@@ -402,9 +402,11 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       audioRef.current = au;
       speakingRef.current = true;
       setState("speaking");
-      const fin = () => { if (audioRef.current !== au) return; audioRef.current = null; speakingRef.current = false; faceRef.current?.stop(); if (openRef.current) setState("idle"); };
+      // El mismo video se reusa después para las respuestas grabadas: estos avisos solo cuentan para el saludo.
+      const isGreeting = () => au.src.includes(GREETING_V7.video);
+      const fin = () => { if (audioRef.current !== au || !isGreeting()) return; audioRef.current = null; speakingRef.current = false; faceRef.current?.stop(); if (openRef.current) setState("idle"); };
       au.addEventListener("ended", fin, { once: true });
-      au.addEventListener("error", () => { if (audioRef.current === au) { audioRef.current = null; speak(GREETING_V7.text); } }, { once: true });
+      au.addEventListener("error", () => { if (audioRef.current === au && isGreeting()) { audioRef.current = null; speak(GREETING_V7.text); } }, { once: true });
       faceRef.current?.playGreeting?.(au);
       if (au.paused && !au.ended) au.play().catch(() => { if (audioRef.current !== au) return; audioRef.current = null; speakingRef.current = false; speak(GREETING_V7.text); });
       return;

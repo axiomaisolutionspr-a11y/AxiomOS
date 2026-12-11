@@ -98,20 +98,24 @@ const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?
         const box = boxRef.current;
         if (!box) return null;
         talkOff(0);
-        const old = greetRef.current;
-        if (old) { old.pause(); old.remove(); }
-        const v = document.createElement("video");
-        v.className = className || "";
-        v.setAttribute("playsinline", "");
+        // Se reusa el MISMO video del saludo: el teléfono lo desbloqueó con el toque que abrió el panel, y un
+        // video nuevo creado después (sin toque, p. ej. al terminar de oír por el micrófono) no puede sonar;
+        // entonces caía a la voz del navegador con el video v7 y la boca no coordinaba (11-dic-2026).
+        const v = greetRef.current ?? document.createElement("video");
+        if (v === greetRef.current) { v.pause(); show(v, false); }
+        else {
+          v.className = className || "";
+          v.setAttribute("playsinline", "");
+          box.appendChild(v);
+          greetRef.current = v;
+        }
         v.preload = "auto";
-        v.src = src;
         v.style.opacity = "0";
-        greetRef.current = v;
-        box.appendChild(v);
+        v.src = src;
         // Se muestra cuando ya tiene el primer cuadro (no parpadea en negro).
         v.addEventListener("playing", () => show(v, true), { once: true });
         v.addEventListener("ended", () => { show(v, false); }, { once: true });
-        v.play().catch(() => { show(v, false); v.remove(); if (greetRef.current === v) greetRef.current = null; onFail(); });
+        v.play().catch(() => { show(v, false); onFail(); });
         return v;
       },
       follow(audio) {
