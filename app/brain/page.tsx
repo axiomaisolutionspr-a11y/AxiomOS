@@ -151,6 +151,8 @@ type BusinessProfile = {
   confirmedCount: number;
   assessmentCount: number;
   interactionCount: number;
+  /** Lo que el cliente confirmó según Brain (se le reenvía para no volver a preguntarlo). */
+  confirmed?: string[];
 };
 
 // Tipo de negocio, foco y canales: ver app/lib/brain-profile.mjs (Brain los confirma en cada respuesta;
@@ -333,6 +335,7 @@ function buildBusinessProfile(
     confirmedCount,
     assessmentCount,
     interactionCount: userMessages.length,
+    confirmed: caseProfile.confirmed,
   };
 }
 

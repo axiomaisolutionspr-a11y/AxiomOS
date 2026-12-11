@@ -30,10 +30,12 @@ test("respaldo por palabras: reconoce el dispensario y no cae en «Captación y 
   assert.deepEqual(p.channels.slice(0, 2), ["WhatsApp", "Llamadas"]);
 });
 
-test("una palabra de pasada no gana: el foco va por peso y el último mensaje pesa más", () => {
+test("una palabra de pasada no gana: pesa lo que el cliente marca como prioridad", () => {
   assert.equal(detectFocus(["Queremos más ventas"]), "Captación y ventas");
   assert.equal(detectFocus(["Algo de ventas", "Lo principal es atender bien a los pacientes y sus recetas"]), "Atención al paciente");
   assert.equal(detectFocus(["hola"]), UNKNOWN);
+  // El foco no salta de turno en turno en el caso Alcana: después de cada mensaje sigue siendo el mismo.
+  for (let n = 3; n <= alcana.length; n++) assert.equal(detectFocus(alcana.slice(1, n)), "Atención al paciente", `tras ${n} mensajes`);
 });
 
 const aiProfile = { businessType: "Dispensario de cannabis medicinal", focus: "Atención al paciente", channels: ["WhatsApp"], confirmed: ["Atención al paciente y eficiencia operativa"], hypotheses: ["Alto volumen de preguntas repetidas"] };

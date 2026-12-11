@@ -86,23 +86,28 @@ const FOCUS_SIGNALS = [
 ];
 
 /**
- * Foco por peso, no por la primera palabra que aparezca: cada mensaje del usuario suma, y el más
- * reciente pesa el doble. Así «ventas» dicho de pasada no tapa un caso de atención al paciente.
+ * Foco por peso, no por la primera palabra que aparezca. Cuenta en todo el caso, y una frase donde el
+ * cliente marca su prioridad («el enfoque es…», «sobre todo…», «lo principal…») pesa el triple. Así
+ * «ventas» o «regulación» dichos de pasada no tapan lo que el cliente dijo que quiere mejorar.
  */
+const PRIORITY_CUE = /enfoque|foco|prioridad|principal|lo m[aá]s importante|sobre todo|objetivo|queremos mejorar|necesitamos mejorar|me interesa/i;
 export function detectFocus(userTexts) {
   const texts = Array.isArray(userTexts) ? userTexts : [String(userTexts ?? "")];
-  const score = new Map();
+  const score = new Map(), lastSeen = new Map();
   texts.forEach((t, i) => {
-    const w = i === texts.length - 1 ? 2 : 1;
-    for (const { label, re } of FOCUS_SIGNALS) {
-      const n = (String(t).match(re) || []).length;
-      if (n) score.set(label, (score.get(label) ?? 0) + Math.min(n, 3) * w);
+    for (const sentence of String(t).split(/(?<=[.!?\n])\s+|,\s*(?:pero|aunque)\s+/i)) {
+      const w = PRIORITY_CUE.test(sentence) ? 3 : 1;
+      for (const { label, re } of FOCUS_SIGNALS) {
+        const n = (sentence.match(re) || []).length;
+        if (n) { score.set(label, (score.get(label) ?? 0) + w); lastSeen.set(label, i); }
+      }
     }
   });
   let best = UNKNOWN, top = 0;
   for (const { label } of FOCUS_SIGNALS) {
-    const s = score.get(label) ?? 0;
-    if (s > top) { best = label; top = s; }
+    const sc = score.get(label) ?? 0;
+    // Empate: gana lo mencionado más recientemente.
+    if (sc > top || (sc === top && sc > 0 && (lastSeen.get(label) ?? -1) > (lastSeen.get(best) ?? -1))) { best = label; top = sc; }
   }
   return best;
 }
