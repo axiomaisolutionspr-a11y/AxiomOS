@@ -45,8 +45,13 @@ async function telnyxVoice(text: string, en: boolean) {
     headers: { Authorization: `Bearer ${process.env.TELNYX_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({ voice, text, output_type: "binary_output", ...(en ? { language: "en-US" } : {}) }),
     signal: AbortSignal.timeout(20000),
-  }).catch(() => null);
-  if (!response?.ok || !response.body) return NextResponse.json({ error: "no se pudo generar la voz" }, { status: 502 });
+  }).catch((e: unknown) => { console.error("axira voz telnyx: sin respuesta", e instanceof Error ? e.message : e); return null; });
+  if (!response?.ok || !response.body) {
+    // Diagnóstico (sin claves): código y mensaje de Telnyx, para saber por qué no generó la voz.
+    const detail = response ? (await response.text().catch(() => "")).slice(0, 500) : "sin respuesta (tiempo o red)";
+    console.error("axira voz telnyx:", response?.status ?? 0, detail);
+    return NextResponse.json({ error: "no se pudo generar la voz", telnyx_status: response?.status ?? 0, telnyx_error: detail }, { status: 502 });
+  }
   return new Response(response.body, { headers: { "Content-Type": response.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store" } });
 }
 

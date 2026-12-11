@@ -24,7 +24,11 @@ const RESPUESTAS: [string, string][] = [
 async function descargar(nombre: string, texto: string, setMsg: (m: string) => void) {
   setMsg(`generando ${nombre}…`);
   const r = await fetch("/api/axira/voz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: texto, lang: "es" }) }).catch(() => null);
-  if (!r?.ok) { setMsg(`${nombre}: error ${r?.status ?? "de red"}`); return; }
+  if (!r?.ok) {
+    const j = await r?.json().catch(() => null) as { telnyx_status?: number; telnyx_error?: string } | null;
+    setMsg(`${nombre}: error ${r?.status ?? "de red"}${j?.telnyx_status ? ` (Telnyx ${j.telnyx_status}: ${j.telnyx_error ?? ""})` : ""}`);
+    return;
+  }
   const blob = await r.blob();
   const ext = blob.type.includes("wav") ? "wav" : "mp3";
   const a = document.createElement("a");
