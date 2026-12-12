@@ -37,6 +37,7 @@ export default function AxiraLiveWeb() {
         open={open}
         onClose={() => setOpen(false)}
         ask={ask}
+        respuestas
         subtitle="Asistente virtual · AxiomAI Solutions"
         greeting={{
           es: "¡Hola! Soy Axira, la asistente virtual de AxiomAI Solutions. ¿En qué te puedo ayudar con tu negocio?",
