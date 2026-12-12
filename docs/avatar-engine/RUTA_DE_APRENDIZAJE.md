@@ -83,13 +83,16 @@ Cada uno se aprueba solo con evidencia: video, tabla de fallos con tiempos y com
 - Voz Kokoro ef_dora para Axira: a Rolando le pareció fea y con acento de España.
 - Certificar la sincronía solo con SyncNet o con correlación boca–audio: no es confiable con barbas.
 - Arrastre de barba que empieza sobre el labio: estira el bigote.
+- Conservar los parpadeos que trae el generador sin revisarlos uno por uno: en v7 el 1º y el 3º eran asimétricos (parecían guiñada) y el 3º dejaba los ojos entrecerrados ~0.5 s. Lo detectó Rolando.
+- Copiar un parpadeo entero o tomar los ojos del cuadro vecino cuando la cabeza gira: la alineación plana no corrige un giro, y salen manchas y ojos fuera de lugar. Ahora los ojos se buscan en todo el video por pose parecida (como las bocas reales).
+- Máscara ceñida al ojo (deja el pliegue del ojo abierto: doble borde) o ancha (toca sien y pelo): se usa una elipse por ojo, de esquina a esquina y de bajo la ceja a bajo el párpado.
 - Para tapar un parpadeo: mezclar dos referencias de ojos (dobles párpados), máscara con la forma del ojo cerrado (fantasma del párpado) y mezcla a medias en los cuadros de transición (medio parpadeo).
 
 ### Pendiente (siguiente estudio)
 - Medir el presupuesto de tiempo de P8 (fin de turno, cerebro, voz, cara) y el ejercicio de percepción de Rolando.
 - Terminar la prueba de SoulX-FlashHead (Colab T4, v3) y compararla con la v7.
 - Probar 18–22 parpadeos/min mientras habla, en vez de 14 (ver `HUMAN_BEHAVIOR.md`), y comparar con Rolando real.
-- Axira v8: que Rolando la revise con sonido. Quedan 3 cambios de mirada de 1 cuadro al final de los parpadeos quitados (cuadros 10, 76 y 153).
+- Axira v8 corregida (12-dic, 2:04 am): 3 parpadeos sintetizados ojo por ojo con curva humana (cierra en 2–3 cuadros, abre en 4), simétricos; cierres p/b/m 4/4. Pendiente la revisión de Rolando. Quedan 3 cambios de mirada de 1 cuadro al final de los parpadeos quitados (cuadros 10, 76 y 153).
 - Cabeceo de v7: 21° de rango vertical y 14 cambios de dirección en 6.9 s. Hipótesis de exceso; comparar con grabaciones reales antes de corregir.
 - Alinear con MFA en español para tener tiempos por fonema, no solo por palabra.
 - Prueba de Audio2Face-3D con la voz de Axira (necesita GPU NVIDIA; costo por confirmar con Rolando).
