@@ -24,3 +24,5 @@ El "prompt maestro" pide ~29 archivos. Para no duplicar, cada tema apunta al doc
 | SUCCESSFUL_SOLUTIONS, REPRODUCTION_GUIDE | `docs/avatar-engine/SUCCESSFUL_CONFIGURATIONS.md`, `SETUP_GUIDE.md` |
 | DEVELOPMENT_LOG | `docs/avatar-engine/CHANGELOG.md` |
 | PROJECT_STATE, NEXT_STEPS | `docs/avatar-engine/PROJECT_STATE.md` |
+| LEARNING_PATH, COMPETENCIAS, REGISTRO | `docs/avatar-engine/RUTA_DE_APRENDIZAJE.md` |
+| HABLA VISIBLE (visemas, español de PR) | `docs/avatar-engine/HABLA_VISIBLE_ES_PR.md` |

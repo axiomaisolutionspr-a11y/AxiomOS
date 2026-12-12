@@ -54,3 +54,13 @@ Notas honestas:
 
 Pendientes de los cursos: Stanford CS231n/CS229, MIT Flow Matching, fast.ai, Hugging Face (se usarán cuando una
 técnica concreta lo pida, por ejemplo entrenar un adaptador de identidad o flow matching para video con GPU).
+
+## 12-dic-2026 — Ruta de aprendizaje y lecciones 1 y 2
+Pedido de Rolando: que Claude siga una ruta de aprendizaje profesional. Se creó `RUTA_DE_APRENDIZAJE.md` (mapa de competencias, núcleo y especialidades, herramientas verificadas, proyectos de Axira y REGISTRO).
+
+Qué se consultó de verdad: resúmenes y fragmentos de artículos y documentación oficial mediante búsqueda web. **No** se tomaron cursos completos ni se leyeron libros enteros.
+- **Lección 1, actuar al hablar** (`HUMAN_BEHAVIOR.md`): parpadeo (Bentivoglio 1997; Brych 2021; Hömke 2018), cejas y acento tonal (2023), cabeza y sílaba acentuada (Esteve-Gibert 2017).
+- **Lección 2, habla visible del español de PR** (`HABLA_VISIBLE_ES_PR.md`): visemas (11–15; 20 para el español según Fernández-López y Sukno 2017), aspiración de /s/, lateralización de /r/, erre velar, seseo.
+- **Herramientas verificadas:** Blender 5.0/5.1, licencia de MetaHuman, Audio2Face-3D de código abierto, MFA en español, avatares gaussianos.
+
+Hallazgo para el motor (hipótesis por probar): `behavior.py` usa 14 parpadeos/min al hablar; la literatura da 26/min de promedio en conversación, con mucha variación entre personas.

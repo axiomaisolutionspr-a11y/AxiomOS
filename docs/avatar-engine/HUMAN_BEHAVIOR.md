@@ -16,3 +16,19 @@ Lo marcado "medido" sale de nuestros datos; lo marcado "literatura" es de las fu
 
 Regla general: **ningún movimiento aleatorio sin causa**. Los asentimientos están atados a la voz
 (inicio de frase, énfasis); el balanceo es lo único "libre" y es muy pequeño.
+
+## Lección 1 (12-dic-2026): actuar al hablar, con evidencia
+
+Nivel: estudiado. Las reglas marcadas como hipótesis se prueban antes de cambiar el motor.
+
+| Conducta | Qué dice la evidencia | Fuente | Regla para el motor |
+|---|---|---|---|
+| Parpadeo en conversación | Promedio de 17/min en reposo, 26/min conversando y 4.5/min leyendo (150 personas). No es universal: el 22.7 % parpadeó más en reposo | Bentivoglio et al., *Movement Disorders* 1997 | **Hipótesis:** subir el objetivo al hablar de 14 a 18–22/min, con intervalos irregulares. Medir contra grabaciones reales de Rolando antes de aplicar |
+| Por qué sube al hablar | Lo que lo sube es el movimiento complejo de la cara al hablar, no el sonido ni el esfuerzo mental | Brych, Murali y Händel, *PLoS ONE* 2021 | Más parpadeo en tramos de habla que en silencios cortos |
+| Cuándo parpadear | Los parpadeos se agrupan cerca del final de las unidades de habla, donde el turno podría terminar | Hömke, Holler y Levinson, *PLoS ONE* 2018 | Preferir el parpadeo al cierre de frase (ya se hace al inicio de pausa) |
+| Escuchar con esfuerzo | Cuando cuesta entender, la gente aguanta el parpadeo | Estudio canadiense reportado en Nautilus, dic-2025 | Estado de escucha de Axira: menos parpadeo cuando el cliente habla largo |
+| Cejas | Al hablar, las cejas suben alineadas con los acentos tonales y normalmente un poco antes | *Behavioral Sciences* 2023 (entrevistas de programas nocturnos) | Cejas sobre la sílaba con acento tonal, adelantadas unos cuadros (hoy solo se suben en preguntas) |
+| Cabeza | El punto máximo del asentimiento coincide con la sílaba acentuada, sobre todo en palabras en foco | Esteve-Gibert et al., *JASA* 2017; Carignan et al. 2020 | Asentimientos en la sílaba acentuada de la palabra importante, no al azar |
+
+**Ejercicio aplicado:** en Axira 2.0 v7 (8.8 s), contar parpadeos, asentimientos y subidas de ceja, y anotar en qué sílaba cae cada uno. Comparar con las reglas.
+**Criterio de aprobación:** cada asentimiento y subida de ceja cae a ±2 cuadros de una sílaba acentuada; ningún parpadeo a ritmo fijo.
