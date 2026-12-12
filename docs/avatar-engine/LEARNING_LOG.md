@@ -55,16 +55,52 @@ Notas honestas:
 Pendientes de los cursos: Stanford CS231n/CS229, MIT Flow Matching, fast.ai, Hugging Face (se usarán cuando una
 técnica concreta lo pida, por ejemplo entrenar un adaptador de identidad o flow matching para video con GPU).
 
-## 12-dic-2026 — Ruta de aprendizaje y lecciones 1 y 2
-Pedido de Rolando: que Claude siga una ruta de aprendizaje profesional. Se creó `RUTA_DE_APRENDIZAJE.md` (mapa de competencias, núcleo y especialidades, herramientas verificadas, proyectos de Axira y REGISTRO).
+## 7-dic-2026 — MIT 6.S184 «Introduction to Flow Matching and Diffusion Models» (notas 2025/2026)
+Material consultado: notas del curso (arXiv 2506.02070v2), sección 5.1.1 «Classifier-Free Guidance» y sección 5.3
+«A Survey of Large-Scale Image and Video Models» (Stable Diffusion 3, Meta Movie Gen Video).
 
-Qué se consultó de verdad: resúmenes y fragmentos de artículos y documentación oficial mediante búsqueda web. **No** se tomaron cursos completos ni se leyeron libros enteros.
-- **Lección 1, actuar al hablar** (`HUMAN_BEHAVIOR.md`): parpadeo (Bentivoglio 1997; Brych 2021; Hömke 2018), cejas y acento tonal (2023), cabeza y sílaba acentuada (Esteve-Gibert 2017).
-- **Lección 2, habla visible del español de PR** (`HABLA_VISIBLE_ES_PR.md`): visemas (11–15; 20 para el español según Fernández-López y Sukno 2017), aspiración de /s/, lateralización de /r/, erre velar, seseo.
-- **Herramientas verificadas:** Blender 5.0/5.1, licencia de MetaHuman, Audio2Face-3D de código abierto, MFA en español, avatares gaussianos.
+| Concepto del curso | Cómo se aplica en AxiomAI | Estado |
+|---|---|---|
+| Guía sin clasificador: ũ = (1−w)·u(x\|∅) + w·u(x\|y). Con w > 1 la muestra se ajusta más a la condición y deja de seguir la distribución real | El doblaje con viento (InfiniteTalk, `doblaje-viento`) corrió con `text_scale` 1.0 y la LoRA lightx2v de 4 pasos («cfg_step_distill»): con w = 1 el texto del viento **no se amplifica**. Entre cuadros clave el modelo regenera el pelo casi sin hacer caso al prompt; eso explica que el pelo quede menos vivo que en la toma original de LongCat | **Hipótesis**, sin probar. Prueba: misma toma y audio, sin la LoRA destilada, `text_scale` 3–5, 20–40 pasos; medir con `hair_self_motion.py` (p95 y band_corr) contra la toma de viento original |
+| Cada condición puede tener su propia escala (texto y audio son dos «y») | `audio_scale` 2.0 empuja la boca; si se sube el texto sin bajar el audio se puede perder sincronía: medir SyncNet en cada prueba | Pendiente con la prueba de arriba |
+| Movie Gen: autoencoder temporal que comprime 8× en tiempo, alto y ancho; video largo por mosaico temporal | El modelo nunca «ve» cada cuadro: el pelo fino y rápido se pierde en la compresión temporal. Para viento conviene entregar tomas cortas, a fps nativo del modelo, y no pedir más detalle que el latente puede guardar | Regla de trabajo |
+| SD3: 50 pasos Euler con guía 2–5 | Referencia de costo/calidad: 4 pasos destilados es ~10× más barato pero sin guía real; usar 4 pasos para pruebas de boca y más pasos solo para tomas finales con ambiente (viento) | Regla de trabajo |
 
-Hallazgo para el motor (hipótesis por probar): `behavior.py` usa 14 parpadeos/min al hablar; la literatura da 26/min de promedio en conversación, con mucha variación entre personas.
+## 7-dic-2026 — Dicción de Axira medida sonido por sonido (aprendizaje propio, sin curso)
+- Grabación de dicción de Axira (8.7 min, voz creada por Rolando). Transcripción local (faster-whisper small) y
+  alineación letra por letra con CTC forzado (wav2vec2-large-xlsr-53-spanish, Apache 2.0) en 48 frases.
+- Error medio al ubicar cada sonido en frases de prueba (no usadas para medir): tabla anterior 53 ms, tabla del
+  ritmo general 55 ms, tabla sonido por sonido 51 ms (p90 125 / 138 / 131 ms). Un ajuste fino de 14 parámetros
+  bajó el error de entrenamiento a 38 ms pero se quedó en 51 ms en prueba: **sobreajuste**; se usaron medianas.
+- Lección: con solo el texto, la sincronía ya no mejora mucho (~50 ms ≈ 1.25 cuadros a 25 fps). El siguiente salto
+  es sincronizar con el audio real (energía o fonemas del audio que suena), no con el texto.
+- Código: `scripts/axira-diccion-alinear.py` y `TIMING_ES` en `app/lib/axira-visemes.mjs` (rama `qa/axira-escenas-20261207`).
 
-## 12-dic-2026 — Lección 3: conversar en vivo
-Qué se consultó de verdad: resúmenes de Stivers et al. 2009 (PNAS) y Levinson y Torreira 2015 sobre tiempos entre turnos (~200 ms; latencia de producción ≥600 ms). No se leyeron los artículos completos.
-Aplicado: presupuesto de tiempo para Axira en vivo (< 1.5 s hasta la primera palabra) y criterio de llenar la espera con conducta de escucha (video r0 en QA). Pendiente medirlo. Ver `CONVERSACION_EN_VIVO.md`.
+Pendientes de los cursos: Harvard CS50 AI semanas 0, 1 y 3; Stanford CS231n (flujo óptico y video, útil para
+medir pelo) y CS229; fast.ai; Hugging Face; MIT 6.S184 laboratorios (entrenar un flow matching pequeño).
+
+## 12-dic-2026 — SoulX-FlashHead Lite vs Pro con Axira (medido) y lectura de fuentes
+**Medido (T4 gratis de Colab, fp16):**
+- Lite: 13 fps (0.52× tiempo real), primer pedazo 1.86 s. Cierres p/b/m 33/48 (69 %).
+- Pro: al principio se quedó sin memoria; causa real: CUDA Graphs de `torch.compile` reservaba ~9 GB. Con el modo
+  `max-autotune-no-cudagraphs` y `expandable_segments` cabe en 16 GB. 1.7 fps (0.07×). Cierres p/b/m 17/22 (77 %)
+  contra 16/22 del Lite en las mismas frases; boca más abierta, dientes definidos, mandíbula más ligada a la boca
+  (correlación 0.69–0.71 contra 0.52–0.59). Parpadeo alto: 33–51 por minuto.
+- Desfase voz–boca medido por el momento de cierre en p/b/m: mediana +20 ms (Pro) y +40 ms (Lite), dentro de un
+  cuadro. **No hace falta correr el audio**: lo que se percibe como «descoordinación» son cierres que faltan o se
+  adelantan (dispersión p25 −200 ms en el Pro), no un retraso fijo.
+- Código fuente (leído): Pro y Lite son modelos destilados de 4 pasos **sin guía de audio**; la guía
+  (`audio_guide_scale = 3.0`) solo existe en el modelo «pretrained/teacher», que no está publicado en Hugging Face.
+  Resolución nativa 512 × 512, 33 cuadros por pedazo, 25 fps. No hay perilla de parpadeo.
+- Errores míos corregidos: el video de revisión usaba la copia de 16 kHz que FlashHead mete en su mp4 (no la voz
+  original de 48 kHz) y la unión de clips con `-c copy` dejó 63 ms de desfase. Regla: mezclar siempre la voz
+  original y unir los clips recodificando una sola vez.
+
+**Fuentes consultadas:**
+- Bentivoglio et al. 1997 (Mov Disord, 150 personas): parpadeo 17/min en reposo, 26/min conversando, 4.5/min leyendo.
+  Brych et al. 2021 (PLoS ONE): el acto motor de hablar sube el parpadeo. Hömke, Holler y Levinson 2018: los
+  parpadeos se agrupan al final de las unidades de habla. → Meta para Axira: ~20–30/min, cerca de finales de frase.
+- Estado del arte de lip sync 2026 (SyncAnyone, HighSync 512 px, UniSync): la boca precisa se logra con un modelo
+  de **corrección de boca** (inpainting de la zona de la boca guiado por audio) encima del video, no subiendo la
+  resolución. → Línea de trabajo: FlashHead Pro (cabeza, ojos, identidad) + segunda pasada de boca para lo grabado;
+  para en vivo, hace falta un modelo con mejor articulación o entrenar (LoRA) con la voz y la cara de Axira.
