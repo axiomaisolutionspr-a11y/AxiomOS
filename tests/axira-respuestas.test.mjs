@@ -32,6 +32,32 @@ test("cita, persona y despedida", () => {
   assert.equal(id("ok gracias, hasta luego"), "r8_despedida");
 });
 
+test("respuestas nuevas r9–r14 (12-dic-2026)", () => {
+  assert.equal(id("¿Qué servicios ofrecen?"), "r9_servicios");
+  assert.equal(id("que servicios tienen"), "r9_servicios");
+  assert.equal(id("cuáles son sus servicios"), "r9_servicios");
+  assert.equal(id("¿Hablas inglés?"), "r10_ingles");
+  assert.equal(id("¿también contestas en inglés?"), "r10_ingles");
+  assert.equal(id("¿Para qué tipo de negocios sirves?"), "r11_negocios");
+  assert.equal(id("funciona para mi negocio"), "r11_negocios");
+  assert.equal(id("¿Cuál es tu horario?"), "r12_horario");
+  assert.equal(id("¿Trabajas los fines de semana?"), "r12_horario");
+  assert.equal(id("¿atiendes 24 horas?"), "r12_horario");
+  assert.equal(id("¿Venden robots?"), "r13_robots");
+  assert.equal(id("tienen robots PUDU"), "r13_robots");
+  assert.equal(id("¿Cómo empiezo?"), "r14_empezar");
+  assert.equal(id("qué tengo que hacer para contratarlos"), "r14_empezar");
+  assert.equal(id("¿cómo lo contrato?"), "r14_empezar");
+});
+
+test("las nuevas no se roban preguntas de las anteriores", () => {
+  assert.equal(id("¿cuánto cuesta un robot de limpieza PUDU?"), null);   // precio de robot: cerebro
+  assert.equal(id("¿qué horario tienen para una cita?"), "r6_cita");
+  assert.equal(id("¿Qué es AxiomAI?"), "r2_que_es");
+  assert.equal(id("¿Qué haces tú?"), "r5_que_hace");
+  assert.equal(id("Quiero hablar con una persona"), "r7_persona");
+});
+
 test("ante la duda contesta el cerebro (null)", () => {
   assert.equal(id("hola"), null);
   assert.equal(id("gracias"), null);
