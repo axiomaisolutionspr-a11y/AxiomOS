@@ -55,7 +55,7 @@ def main():
     ap.add_argument("--insert", default="", help="T:A-B,...  copy the good blink A-B of --donor so that it starts at frame T")
     ap.add_argument("--donor", help="video holding the good blink (usually the original, before removals)")
     ap.add_argument("--blink-at", default="", help="frames where to SYNTHESIZE a symmetric blink, eye by eye, from the donor's real eye images")
-    ap.add_argument("--profile", default="0.6,0.15,0.03,0.12,0.35,0.65,0.88", help="openness per frame (1 = open): fast close, slow open")
+    ap.add_argument("--profile", default="0.7,0.35,0.1,0.03,0.03,0.12,0.3,0.52,0.72,0.9", help="openness per frame (1 = open): fast close, slow open")
     ap.add_argument("--pad", type=int, default=3, help="extra frames blended at each side")
     a = ap.parse_args()
     lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=BaseOptions(
