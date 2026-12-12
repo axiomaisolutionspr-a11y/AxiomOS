@@ -9,6 +9,9 @@ import { ESCUCHA } from "../../lib/axira-respuestas.mjs";
  * - Saludo: el video v7 tal cual, con su voz aprobada (public/axira/v7/saludo.mp4).
  * - Respuestas: el mismo video sin sonido en bucle (ida y vuelta, sin salto) mientras habla; al callar se
  *   funde a su foto de reposo con la boca cerrada.
+ * - Respuestas libres con `escucha` (web pública, 12-dic-2026, pedido de Rolando): en vez del video que mueve la
+ *   boca diciendo OTRA cosa, se ve su video tranquilo (r0: boca cerrada, asiente). Una boca que no coincide con
+ *   la voz se nota mucho más que una boca casi quieta. Las respuestas grabadas siguen con su boca real.
  */
 export const AXIRA_V7 = {
   dir: "/axira/v7/",
@@ -56,10 +59,13 @@ const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?
 
     const show = (el: HTMLVideoElement | null, on: boolean) => { if (el) el.style.opacity = on ? "1" : "0"; };
 
+    // Video que se ve mientras suena una respuesta libre (ver arriba).
+    const freeVideo = () => (escucha && listenRef.current) || talkRef.current;
+
     const talkOn = () => {
       if (stopTimer.current) { clearTimeout(stopTimer.current); stopTimer.current = null; }
       talking.current = true;
-      const v = talkRef.current;
+      const v = freeVideo();
       if (!v) return;
       show(v, true);
       if (v.paused) v.play().catch(() => { /* sin permiso: queda la foto */ });
@@ -69,9 +75,9 @@ const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?
       if (stopTimer.current) clearTimeout(stopTimer.current);
       stopTimer.current = setTimeout(() => {
         talking.current = false;
-        const v = talkRef.current;
+        const v = freeVideo();
         show(v, false);
-        setTimeout(() => { if (!talking.current && v && !v.paused) v.pause(); }, 260);
+        setTimeout(() => { if (!talking.current && v && !v.paused && v.style.opacity === "0") v.pause(); }, 260);
       }, delay);
     };
 
@@ -90,6 +96,7 @@ const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?
       listening(on) {
         const l = listenRef.current;
         if (!l) return;
+        if (!on && talking.current) return; // ya lo está usando una respuesta libre
         show(l, on);
         if (on) { l.currentTime = 0; l.play().catch(() => { /* queda la foto */ }); }
         else setTimeout(() => { if (l.style.opacity === "0") l.pause(); }, 260);
@@ -134,7 +141,7 @@ const AxiraVideo7 = forwardRef<AxiraVideo7Handle, { className?: string; onLevel?
         if (video.paused && !video.ended) video.play().catch(() => { /* el panel cae a la voz del navegador */ });
         video.addEventListener("ended", () => { show(video, false); }, { once: true });
       },
-    }), [className]); // eslint-disable-line react-hooks/exhaustive-deps
+    }), [className, escucha]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
       <div ref={boxRef} className="axl-v7" role="img" aria-label={alt}>
