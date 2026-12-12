@@ -26,3 +26,5 @@ El "prompt maestro" pide ~29 archivos. Para no duplicar, cada tema apunta al doc
 | PROJECT_STATE, NEXT_STEPS | `docs/avatar-engine/PROJECT_STATE.md` |
 | LEARNING_PATH, COMPETENCIAS, REGISTRO | `docs/avatar-engine/RUTA_DE_APRENDIZAJE.md` |
 | HABLA VISIBLE (visemas, español de PR) | `docs/avatar-engine/HABLA_VISIBLE_ES_PR.md` |
+
+- `CONVERSACION_EN_VIVO.md` — Lección 3: turnos de conversación, presupuesto de tiempo y criterios de P8 (Axira en vivo).

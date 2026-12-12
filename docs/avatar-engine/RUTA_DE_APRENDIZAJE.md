@@ -23,7 +23,7 @@ Niveles: **Aplicado** (usado en el proyecto con resultado medido) · **Estudiado
 | 4 | Control de calidad reproducible | Aplicado (`audit.py --gate`, SyncNet, primeros planos, tabla de fallos) | `TEST_RESULTS.md`, `QA_V6_RESPUESTA.md` |
 | 5 | Imagen e identidad con IA (difusión, semillas, img2img, inpainting, hojas de identidad, LoRA) | Aplicado sin LoRA (Axira 2.0, Reyes, robot) | `docs/video-engine/ESCENAS.md` |
 | 6 | Video de avatar con IA (foto a video, audio a cara, video generativo) | Aplicado (LivePortrait, MuseTalk, LatentSync, Wan2.2-S2V en GPU) | `LIP_SYNC.md`, `MODEL_COMPARISON.md` |
-| 7 | Avatar interactivo en tiempo real (voz a texto, LLM, texto a voz, cara; turnos, latencia) | Estudiado; plan sin pago por minuto en marcha en el chat de Axira | `MODEL_COMPARISON.md` |
+| 7 | Avatar interactivo en tiempo real (voz a texto, LLM, texto a voz, cara; turnos, latencia) | Estudiado. Lección 3 (turnos y presupuesto de tiempo). Respuestas grabadas en QA; cara en vivo pendiente (FlashHead) | `CONVERSACION_EN_VIVO.md`, `MODEL_COMPARISON.md` |
 
 ### Especialidades: profundizar después
 
@@ -84,6 +84,8 @@ Cada uno se aprueba solo con evidencia: video, tabla de fallos con tiempos y com
 - Arrastre de barba que empieza sobre el labio: estira el bigote.
 
 ### Pendiente (siguiente estudio)
+- Medir el presupuesto de tiempo de P8 (fin de turno, cerebro, voz, cara) y el ejercicio de percepción de Rolando.
+- Terminar la prueba de SoulX-FlashHead (Colab T4, v3) y compararla con la v7.
 - Probar 18–22 parpadeos/min mientras habla, en vez de 14 (ver `HUMAN_BEHAVIOR.md`), y comparar con Rolando real.
 - Alinear con MFA en español para tener tiempos por fonema, no solo por palabra.
 - Prueba de Audio2Face-3D con la voz de Axira (necesita GPU NVIDIA; costo por confirmar con Rolando).

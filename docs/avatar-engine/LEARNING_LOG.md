@@ -64,3 +64,7 @@ Qué se consultó de verdad: resúmenes y fragmentos de artículos y documentaci
 - **Herramientas verificadas:** Blender 5.0/5.1, licencia de MetaHuman, Audio2Face-3D de código abierto, MFA en español, avatares gaussianos.
 
 Hallazgo para el motor (hipótesis por probar): `behavior.py` usa 14 parpadeos/min al hablar; la literatura da 26/min de promedio en conversación, con mucha variación entre personas.
+
+## 12-dic-2026 — Lección 3: conversar en vivo
+Qué se consultó de verdad: resúmenes de Stivers et al. 2009 (PNAS) y Levinson y Torreira 2015 sobre tiempos entre turnos (~200 ms; latencia de producción ≥600 ms). No se leyeron los artículos completos.
+Aplicado: presupuesto de tiempo para Axira en vivo (< 1.5 s hasta la primera palabra) y criterio de llenar la espera con conducta de escucha (video r0 en QA). Pendiente medirlo. Ver `CONVERSACION_EN_VIVO.md`.
