@@ -18,6 +18,7 @@ export default function AxiraLiveCRM({ open, onClose, startFloating, onFloating 
   return (
     <AxiraLive
       interruptible
+      escucha
       startFloating={startFloating}
       onFloating={onFloating}
       open={open}

@@ -98,7 +98,7 @@ function chunks(text: string) {
   return out;
 }
 
-export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = "v4", interruptible = false, startFloating = false, onFloating, respuestas = false }: {
+export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face = "v4", interruptible = false, startFloating = false, onFloating, respuestas = false, escucha = false }: {
   open: boolean; onClose: () => void; ask: AxiraAsk; greeting: { es: string; en: string }; subtitle?: string;
   /** "v4": Axira 2.0 (v7) con su video real y su voz real en el saludo. Un FaceSet usa la cara anterior. */
   face?: "v4" | FaceSet;
@@ -111,6 +111,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
   /** Web pública: las preguntas frecuentes se contestan con su video grabado (voz y boca reales, al instante)
    *  y mientras escucha se ve su video de escucha. En el CRM queda apagado. */
   respuestas?: boolean;
+  /** Cara tranquila (video de escucha) en respuestas libres, sin respuestas grabadas. Para el CRM. */
+  escucha?: boolean;
 }) {
   const v4 = face === "v4";
   const [lang, setLang] = useState<"es" | "en">("es");
@@ -478,7 +480,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
         {v4
           ? AXIRA_LIVE_FACE
             ? <AxiraLiveFace ref={faceRef as React.Ref<AxiraLiveFaceHandle>} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
-            : <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} escucha={respuestas} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
+            : <AxiraVideo7 ref={faceRef as React.Ref<AxiraVideo7Handle>} escucha={respuestas || escucha} className="axl-photo axl-v4" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />
           : <AxiraFace ref={faceRef} face={face as FaceSet} className="axl-photo" alt="Axira, asistente virtual de AxiomAI" onLevel={v => { mouthRef.current = v; }} />}
         <span className="axl-holo" aria-hidden="true" />
         <span className="axl-ring" aria-hidden="true" />
