@@ -178,6 +178,21 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
 
   // Cada vez que habla lleva su propia ficha: al callarla se anula, y nada que llegue tarde la vuelve a activar.
   const speakToken = useRef<object | null>(null);
+  // Cronómetro de QA (?medir=1): de enviar la pregunta a que salga el texto y el primer sonido.
+  const timing = useRef<{ t0: number; text?: number; kind: string } | null>(null);
+  // Solo se muestra después de una pregunta, así que leer la URL aquí no cambia lo que pinta el servidor.
+  const [medir] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("medir"));
+  const [metric, setMetric] = useState("");
+  const markSound = useCallback((via: string) => {
+    const tm = timing.current;
+    if (!tm) return;
+    timing.current = null;
+    const voz = (performance.now() - tm.t0) / 1000;
+    const txt = tm.text !== undefined ? ` · texto ${tm.text.toFixed(2)} s` : "";
+    const line = `⏱ ${tm.kind}${txt} · primer sonido ${voz.toFixed(2)} s (${via})`;
+    setMetric(line);
+    try { console.info("[axira-tiempo]", line); } catch { /* nada */ }
+  }, []);
   const silence = useCallback(() => {
     speakToken.current = null;
     speakingRef.current = false;
@@ -248,13 +263,13 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       if (voice) u.voice = voice;
       u.rate = 1.02; u.pitch = 1.05;
       // Lip sync: the mouth follows the text of this sentence and re-aligns on every word the voice reaches.
-      u.onstart = () => faceRef.current?.start(part, lang, u.rate);
+      u.onstart = () => { if (i === 0) markSound("voz del navegador"); faceRef.current?.start(part, lang, u.rate); };
       u.onboundary = (e) => { if (!e.name || e.name === "word") faceRef.current?.boundary(e.charIndex); };
       const finish = () => { if (speakToken.current !== token) return; faceRef.current?.end(); if (i === parts.length - 1) done(); };
       u.onend = finish; u.onerror = finish;
       try { synth.speak(u); } catch { finish(); }
     });
-  }, [lang, setState]);
+  }, [lang, setState, markSound]);
 
   const speak = useCallback((text: string) => {
     const full = speakableText(text);
@@ -288,6 +303,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
           if (i + 1 < parts.length) next = serverVoice(parts[i + 1], lang);
           audioRef.current = au;
           faceRef.current?.follow?.(au, parts[i]);
+          if (i === 0) au.addEventListener("playing", () => markSound("voz del servidor"), { once: true });
           const fin = () => {
             if (audioRef.current !== au) return;
             audioRef.current = null;
@@ -303,7 +319,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       return;
     }
     browserSpeak(clean, done);
-  }, [lang, muted, handsFree, canListen, stopSpeaking, stopMonitor, monitor, interruptible, t, v4, browserSpeak]);
+  }, [lang, muted, handsFree, canListen, stopSpeaking, stopMonitor, monitor, interruptible, t, v4, browserSpeak, markSound]);
 
 
   // Respuesta frecuente grabada: su video con su voz. Si el navegador no lo deja sonar, la dice la voz normal.
@@ -315,6 +331,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     const v = faceRef.current?.playClip?.(video, () => { if (speakToken.current === token) speak(text); });
     if (!v) { speak(text); return; }
     audioRef.current = v;
+    if (!v.paused) markSound("video grabado"); else v.addEventListener("playing", () => markSound("video grabado"), { once: true });
     speakingRef.current = true;
     setState("speaking");
     monitor(text);
@@ -328,7 +345,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
       setState("idle");
       if (handsFree && viaVoiceRef.current && canListen) setTimeout(() => { if (openRef.current && stateRef.current === "idle") listenRef.current(); }, 350);
     }, { once: true });
-  }, [muted, handsFree, canListen, speak, stopSpeaking, stopMonitor, monitor]);
+  }, [muted, handsFree, canListen, speak, stopSpeaking, stopMonitor, monitor, markSound]);
 
   const send = useCallback(async (text: string, viaVoice: boolean) => {
     const clean = text.trim().slice(0, 900);
@@ -338,6 +355,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     setInterim(""); setNotice("");
     const history = turnsRef.current.slice(-10);
     const recorded = respuestas && v4 ? matchRespuesta(clean, lang) : null;
+    timing.current = { t0: performance.now(), kind: recorded ? "grabada" : "libre" };
+    setMetric("");
     if (recorded) {
       setTurns(prev => [...prev, { role: "user", text: clean }, { role: "assistant", text: recorded.text }]);
       playRecorded(recorded.text, recorded.video);
@@ -348,7 +367,8 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
     let result: Awaited<ReturnType<AxiraAsk>>;
     try { result = await ask(clean, history, lang); } catch { result = { ok: false, error: lang === "en" ? "I couldn't connect. Try again." : "No me pude conectar. Intenta otra vez." }; }
     if (!openRef.current) return;
-    if (!result.ok) { setState("idle"); setNotice(result.error); return; }
+    if (!result.ok) { timing.current = null; setState("idle"); setNotice(result.error); return; }
+    if (timing.current) timing.current.text = (performance.now() - timing.current.t0) / 1000;
     setTurns(prev => [...prev, { role: "assistant", text: result.text }]);
     speak(result.speech || result.text);
   }, [ask, lang, speak, stopListening, stopSpeaking, respuestas, v4, playRecorded]);
@@ -485,6 +505,7 @@ export default function AxiraLive({ open, onClose, ask, greeting, subtitle, face
 
       {!mini && <div className="axl-body">
         <p className="axl-status" aria-live="polite">{status}</p>
+        {medir && metric && <p className="axl-status" data-medir style={{ opacity: 0.8, fontSize: 12 }}>{metric}</p>}
         <div className="axl-log" ref={logRef}>
           {turns.map((m, i) => <p key={i} className={m.role === "user" ? "axl-me" : "axl-her"}>{m.text}</p>)}
           {interim && <p className="axl-me axl-interim">{interim}</p>}
