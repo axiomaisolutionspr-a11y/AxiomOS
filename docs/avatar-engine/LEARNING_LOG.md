@@ -68,3 +68,12 @@ Hallazgo para el motor (hipótesis por probar): `behavior.py` usa 14 parpadeos/m
 ## 12-dic-2026 — Lección 3: conversar en vivo
 Qué se consultó de verdad: resúmenes de Stivers et al. 2009 (PNAS) y Levinson y Torreira 2015 sobre tiempos entre turnos (~200 ms; latencia de producción ≥600 ms). No se leyeron los artículos completos.
 Aplicado: presupuesto de tiempo para Axira en vivo (< 1.5 s hasta la primera palabra) y criterio de llenar la espera con conducta de escucha (video r0 en QA). Pendiente medirlo. Ver `CONVERSACION_EN_VIVO.md`.
+## 12-dic-2026 — Primera aplicación de la lección 1 a Axira (v8)
+Se midió el saludo de Axira v7 (6.9 s, voz aprobada) contra las reglas de la lección 1:
+- Parpadeo: ≈ 61/min, verificado a ojo; el promedio en conversación es ~26/min.
+- Cierres p/b/m: 4/4.
+- Cabeza: 21° de rango vertical.
+
+Con `blink_edit.py` se quitaron 4 parpadeos y quedaron 3 en cortes de frase (26/min).
+
+Aprendizaje: un video generado puede tener conducta poco natural aunque la boca esté bien. Se audita también la conducta, no solo los labios.

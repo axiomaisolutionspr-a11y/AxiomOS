@@ -76,17 +76,21 @@ Cada uno se aprueba solo con evidencia: video, tabla de fallos con tiempos y com
 - Composición para barbas: solo labios del modelo, barba del cuerpo, color de labios ajustado (Reyes v2: nitidez de boca 0.71–0.86 → 1.00–1.40).
 - Cierres p/b/m con la foto de boca cerrada en el silencio previo a la explosión (Gaspar 4/6 → 6/6).
 - LatentSync a 512 px en GPU para nitidez; voz clonada de Axira en Telnyx (aprobada por Rolando).
+- Quitar parpadeos sobrantes de un video generado (`tools/avatar-behavior/blink_edit.py`): Axira v7 saludo 7 parpadeos en 6.9 s (≈ 61/min, varios a mitad de palabra) → v8 con 3 (26/min) en cortes de frase. Cierres p/b/m 4/4 sin cambio. Referencia única, la de ojos más abiertos a ±8 cuadros, y máscara sólida con la forma del ojo abierto (12-dic-2026).
 
 ### Descartado, con motivo
 - Bocas sueltas pegadas sobre una foto en la web (v3): la quijada y la piel brincan entre bocas.
 - Voz Kokoro ef_dora para Axira: a Rolando le pareció fea y con acento de España.
 - Certificar la sincronía solo con SyncNet o con correlación boca–audio: no es confiable con barbas.
 - Arrastre de barba que empieza sobre el labio: estira el bigote.
+- Para tapar un parpadeo: mezclar dos referencias de ojos (dobles párpados), máscara con la forma del ojo cerrado (fantasma del párpado) y mezcla a medias en los cuadros de transición (medio parpadeo).
 
 ### Pendiente (siguiente estudio)
 - Medir el presupuesto de tiempo de P8 (fin de turno, cerebro, voz, cara) y el ejercicio de percepción de Rolando.
 - Terminar la prueba de SoulX-FlashHead (Colab T4, v3) y compararla con la v7.
 - Probar 18–22 parpadeos/min mientras habla, en vez de 14 (ver `HUMAN_BEHAVIOR.md`), y comparar con Rolando real.
+- Axira v8: que Rolando la revise con sonido. Quedan 3 cambios de mirada de 1 cuadro al final de los parpadeos quitados (cuadros 10, 76 y 153).
+- Cabeceo de v7: 21° de rango vertical y 14 cambios de dirección en 6.9 s. Hipótesis de exceso; comparar con grabaciones reales antes de corregir.
 - Alinear con MFA en español para tener tiempos por fonema, no solo por palabra.
 - Prueba de Audio2Face-3D con la voz de Axira (necesita GPU NVIDIA; costo por confirmar con Rolando).
 - Áreas 8–12 cuando se decida el camino 3D.
