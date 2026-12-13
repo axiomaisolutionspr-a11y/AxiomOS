@@ -29,7 +29,7 @@ const T = {
     unknownTail: (a: string, b: string) => `Puedes decirme, por ejemplo: ${a}. O: ${b}.`, more: (n: number) => `y ${n} más; los tienes en pantalla.`,
     noMic: "Este navegador no deja dictar. Puedes escribirme abajo.", miss: "No te oí. Toca el micrófono cuando quieras hablar.",
     phase: { idle: "Toca el micrófono para hablar", listening: "Te escucho…", thinking: "Pensando…", speaking: "Axira está hablando · toca para interrumpir", confirming: "¿Lo hago? Di «sí» o «no»", working: "Haciéndolo…" },
-    idleAsk: "No tengo nada pendiente. ¿Qué necesitas?",
+    idleAsk: "No tengo nada pendiente. ¿Qué necesitas?", stillPending: "Lo de antes sigue esperando: ¿lo hago? Di «sí» o «no».",
     approve: "Aprobar", cancel: "Cancelar", you: "Tú", sayYes: "Di «sí» para hacerlo o «no» para dejarlo.",
     renewTitle: "Terminó tu prueba gratis", renewText: (p: string) => `Para seguir hablándole al CRM, renueva «Hablar con Axira» por ${p} al mes (más IVU). Pagas en la página segura de Stripe y puedes cancelar cuando quieras.`,
     renewBtn: (p: string) => `Renovar ahora · ${p}/mes`, renewing: "Abriendo el pago seguro…", simEnd: "Ver cómo se ve cuando termina la prueba", simBack: "Volver a la prueba",
@@ -47,7 +47,7 @@ const T = {
     unknownTail: (a: string, b: string) => `You can say, for example: ${a}. Or: ${b}.`, more: (n: number) => `and ${n} more on screen.`,
     noMic: "This browser can't take dictation. You can type below.", miss: "I didn't hear you. Tap the mic when you want to talk.",
     phase: { idle: "Tap the mic to talk", listening: "Listening…", thinking: "Thinking…", speaking: "Axira is speaking · tap to interrupt", confirming: "Should I do it? Say “yes” or “no”", working: "Working on it…" },
-    idleAsk: "Nothing is pending. What do you need?",
+    idleAsk: "Nothing is pending. What do you need?", stillPending: "The earlier plan is still waiting: should I do it? Say yes or no.",
     approve: "Approve", cancel: "Cancel", you: "You", sayYes: "Say “yes” to do it or “no” to skip it.",
     renewTitle: "Your free trial ended", renewText: (p: string) => `To keep talking to your CRM, renew “Talk to Axira” for ${p} a month (plus tax). You pay on Stripe's secure page and can cancel anytime.`,
     renewBtn: (p: string) => `Renew now · ${p}/mo`, renewing: "Opening secure checkout…", simEnd: "See what happens when the trial ends", simBack: "Back to the trial",
@@ -80,6 +80,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const [view, setView] = useState<"button" | "mini" | "panel">("button");
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [pipWin, setPipWin] = useState<Window | null>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => { setHost(document.body); }, []);
   const [pipOk, setPipOk] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [log, setLog] = useState<Entry[]>([]);
@@ -228,7 +230,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     if (r.kind === "answer") return brief(`${r.title}. ${r.lines.slice(0, 3).join(". ")}${r.lines.length > 3 ? `, ${c.more(r.lines.length - 3)}` : ""}`, spokenLimit(), c.onScreen);
     return "";
   };
-  const respond = async (text: string) => {
+  // keep: plan que seguía esperando un «sí»; si la nueva respuesta no trae otro plan, sigue esperando (no se cancela solo porque la persona preguntó algo).
+  const respond = async (text: string, keep: number | null = null) => {
     setPhase("thinking");
     let review: VoiceReview;
     try { review = await fnRef.current.interpret(text); }
@@ -244,6 +247,13 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       const warn = [...r.warnings, ...review.extra[i]];
       spoken.push(`${c.plan} ${spokenSteps(chosen.length ? chosen : r.steps, c.manySteps)} ${brief(warn.join(" "), 260, c.onScreen)} ${r.steps.some((s) => s.contactsClient) ? c.client : ""} ${chosen.length ? c.ask : c.sayYes}`);
     });
+    if (planEntry && keep) cancelPlan(keep, false);
+    if (!planEntry && keep && logRef.current.find((e) => e.id === keep)?.status === "open") {
+      pendingRef.current = keep; setPendingId(keep);
+      push({ who: "axira", text: c.stillPending });
+      speak(`${spoken.join(" ")} ${c.stillPending}`, () => { setPhase("confirming"); listen(); });
+      return;
+    }
     pendingRef.current = planEntry; setPendingId(planEntry);
     if (planEntry) { speak(spoken.join(" "), () => { setPhase("confirming"); listen(); }); }
     else talkThenListen(spoken.join(" "));
@@ -276,7 +286,10 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     if (pending) {
       if (reply === "yes") { run(pending); return; }
       if (reply === "no") { cancelPlan(pending); return; }
-      cancelPlan(pending, false); push({ who: "axira", text: c.dropped });
+      // Una pregunta («¿cuánto cuesta?», «enséñame los mensajes») no cancela el plan: se contesta y el plan sigue esperando.
+      pendingRef.current = null; setPendingId(null);
+      respond(said, pending);
+      return;
     }
     if (reply === "yes" || reply === "no") { push({ who: "axira", text: c.idleAsk }); talkThenListen(c.idleAsk); return; }
     respond(said);
@@ -406,5 +419,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   else body = <button type="button" className={`axv-bigorb${floating ? " floating" : ""}`} onClick={start} aria-label={c.open} title={c.open}>
     <span className="axv-orb idle" aria-hidden="true"><i /><i /><i /></span>
     <span className="axv-bigorb-label">Axira{chip && <small className={locked ? "axv-chip lock" : "axv-chip"}>{chip}</small>}</span></button>;
-  return <>{body}{pipWin && createPortal(panel, pipWin.document.body)}</>;
+  // La ventana de Axira (y su barra pequeña) se pintan directo en <body>: así ningún efecto 3D ni tarjeta del CRM
+  // puede quedar encima de ella ni moverla (antes la lista del CRM se veía por encima de la conversación).
+  const floatingView = !pipWin && (view === "panel" || view === "mini");
+  return <>{floatingView && host ? createPortal(body, host) : body}{pipWin && createPortal(panel, pipWin.document.body)}</>;
 }
