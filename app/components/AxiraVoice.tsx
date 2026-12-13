@@ -108,11 +108,19 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   // En teléfonos el navegador a veces no avisa que terminó de hablar (iOS) o corta frases largas (Chrome):
   // se habla por oraciones y un reloj de respaldo da por terminado el turno para no quedar «sorda».
   const lastSaid = useRef("");
+  // Turno de voz actual y si lo cortamos a propósito («Callar», micrófono, botones, barge-in).
+  // En Android, abrir el micrófono mientras Axira habla a veces CORTA la voz con «interrupted»:
+  // antes eso dejaba a Axira muda y sin escuchar (no hacía nada con la siguiente orden). Ahora ese
+  // corte inesperado termina el turno normal y vuelve a escuchar.
+  const speakSeq = useRef(0);
+  const cutRef = useRef(false);
+  const shush = () => { cutRef.current = true; if (typeof window !== "undefined") window.speechSynthesis?.cancel(); };
   const speak = (text: string, after?: () => void) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const say = speakable(text, lang);
     if (!synth || !say) { after?.(); return; }
     synth.cancel();
+    const my = ++speakSeq.current; cutRef.current = false;
     lastSaid.current = say;
     const parts = say.match(/[^.!?¿¡]+[.!?]*|[¿¡][^?!]+[?!]/g)?.map((x) => x.trim()).filter(Boolean) ?? [say];
     const v = pickVoice();
@@ -125,20 +133,25 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       const u = new SpeechSynthesisUtterance(parts[idx++]);
       if (v) u.voice = v;
       u.lang = v?.lang ?? (lang === "en" ? "en-US" : "es-US"); u.rate = 1.04; u.pitch = 1.05;
-      u.onend = next; u.onerror = (e) => { if ((e as SpeechSynthesisErrorEvent).error === "interrupted" || (e as SpeechSynthesisErrorEvent).error === "canceled") { doneOnce = true; clearTimeout(guard); return; } next(); };
+      u.onend = next; u.onerror = (e) => { if ((e as SpeechSynthesisErrorEvent).error === "interrupted" || (e as SpeechSynthesisErrorEvent).error === "canceled") {
+        if (doneOnce) return;
+        doneOnce = true; clearTimeout(guard);
+        // Corte que no pedimos (el teléfono): se termina el turno como si hubiera acabado de hablar.
+        setTimeout(() => { if (speakSeq.current === my && !cutRef.current && openRef.current) { stopDuplex(); after?.(); } }, 400);
+        return; } next(); };
       clearTimeout(guard); guard = setTimeout(finish, 4000 + (parts.slice(idx - 1).join(" ").length) * 90);
       synth.speak(u);
     };
     setPhase("speaking");
     next();
     // Escucha mientras habla: si la persona habla encima, Axira se calla y la atiende (como la recepcionista).
-    if (bargeOn) startDuplex(say, () => { doneOnce = true; clearTimeout(guard); synth.cancel(); });
+    if (bargeOn) startDuplex(say, () => { doneOnce = true; clearTimeout(guard); cutRef.current = true; synth.cancel(); });
   };
-  const hush = () => { stopDuplex(); window.speechSynthesis?.cancel(); setPhase(pendingRef.current ? "confirming" : "idle"); };
+  const hush = () => { stopDuplex(); shush(); setPhase(pendingRef.current ? "confirming" : "idle"); };
   // Le dijeron «cállate» o «detente»: se calla sin contestar. Con «detente» lo pendiente queda cancelado;
   // con «cállate» sigue esperando el sí o el no.
   const quietDown = (kind: "quiet" | "halt") => {
-    heardRef.current = true; stopDuplex(); recRef.current?.abort(); window.speechSynthesis?.cancel(); missesRef.current = 0; setHint("");
+    heardRef.current = true; stopDuplex(); recRef.current?.abort(); shush(); missesRef.current = 0; setHint("");
     if (kind === "halt" && pendingRef.current) { cancelPlan(pendingRef.current, false); push({ who: "axira", text: c.cancelled }); }
     if (pendingRef.current) { setPhase("confirming"); setTimeout(listen, 300); } else setPhase("idle");
   };
@@ -184,6 +197,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ñ ]/g, "").trim();
   // ¿Lo que «oyó» es su propia voz saliendo por la bocina? (el teléfono a veces la capta)
   const isEcho = (heard: string) => { const h = norm(heard), last = norm(lastSaid.current); return h.length > 6 && last.includes(h); };
+  const hearingRef = useRef(false); // hay un micrófono abierto ahora mismo
   const listen = () => {
     if (!openRef.current) return;
     if (window.speechSynthesis?.speaking) { setTimeout(listen, 250); return; } // nunca escucha mientras habla: así no se oye a sí misma
@@ -209,6 +223,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       else if (err === "network") { setHint(lang === "en" ? "Dictation needs internet. Try again or type." : "El dictado necesita internet. Intenta otra vez o escríbelo."); heardRef.current = true; setPhase("idle"); }
     };
     rec.onend = () => {
+      if (recRef.current === rec) hearingRef.current = false;
       if (!openRef.current || heardRef.current) return;
       // En Android el dictado a veces termina sin marcar el resultado como final: se usa lo último que oyó.
       const said = (finalText || interim).trim();
@@ -218,7 +233,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       missesRef.current += 1;
       if (missesRef.current < 3) listen(); else { setHint(c.miss); setPhase(pendingRef.current ? "confirming" : "idle"); }
     };
-    recRef.current = rec; setHint(""); setPhase(pendingRef.current ? "confirming" : "listening");
+    recRef.current = rec; hearingRef.current = true; setHint(""); setPhase(pendingRef.current ? "confirming" : "listening");
     try { rec.start(); } catch { setTimeout(() => { try { rec.start(); } catch { setPhase("idle"); } }, 300); }
   };
   const talkThenListen = (text: string) => speak(text, listen);
@@ -313,12 +328,13 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     talkThenListen(c.hello);
     if (acc?.state === "new" && onFirstUse) { const next = await onFirstUse(); if (next) setAcc(next); }
   };
-  const close = () => { openRef.current = false; stopDuplex(); recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
+  const close = () => { openRef.current = false; stopDuplex(); recRef.current?.abort(); shush(); pendingRef.current = null; setPendingId(null); setPhase("idle"); setOpen(false); setView("button"); remember(""); pipWin?.close(); };
   const micTap = () => {
     if (!openRef.current) { start(); return; }
-    if (phase === "listening" || phase === "confirming") { recRef.current?.stop(); return; }
+    // Solo «para» si de verdad hay un micrófono abierto; si no (p. ej. después de «No te oí»), vuelve a escuchar.
+    if ((phase === "listening" || phase === "confirming") && hearingRef.current) { recRef.current?.stop(); return; }
     // Tocar mientras habla = interrumpirla y escuchar enseguida.
-    stopDuplex(); window.speechSynthesis?.cancel(); missesRef.current = 0; setTimeout(listen, 150);
+    stopDuplex(); shush(); missesRef.current = 0; setTimeout(listen, 150);
   };
   // Vista pequeña que se queda en pantalla: se recuerda en este equipo y se abre con /prospectos/simple?axira=voz.
   const remember = (v: string) => { try { if (v) localStorage.setItem("axira-voz-vista", v); else localStorage.removeItem("axira-voz-vista"); } catch { /* sin almacenamiento */ } };
@@ -355,7 +371,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
     <button type="button" className={`axv-orb ${open ? phase : "idle"}`} onClick={locked ? expand : micTap} aria-label={c.tapTalk} />
     <div className="axv-mini-text"><strong>{open ? (locked ? c.renewTitle : c.phase[phase]) : c.tapTalk}</strong>{lastAxira && open && <span>{lastAxira.slice(0, 90)}{lastAxira.length > 90 ? "…" : ""}</span>}</div>
     {pendingId !== null && <span className="axv-mini-yn">
-      <button type="button" className="ok" onClick={() => { recRef.current?.abort(); window.speechSynthesis?.cancel(); run(pendingId); }}>{c.yes}</button>
+      <button type="button" className="ok" onClick={() => { recRef.current?.abort(); shush(); run(pendingId); }}>{c.yes}</button>
       <button type="button" onClick={() => { recRef.current?.abort(); cancelPlan(pendingId); }}>{c.no}</button></span>}
     <button type="button" className="axv-mini-btn" onClick={expand} aria-label={c.expand} title={c.expand}>⤢</button>
     <button type="button" className="axv-mini-btn" onClick={close} aria-label={c.close} title={c.close}>✕</button>
@@ -384,7 +400,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
               <span>{s.label}{s.contactsClient && <em> · {lang === "en" ? "messages the client" : "le escribe al cliente"}</em>}</span></label></li>)}</ul>
             {[...r.warnings, ...e.review!.extra[i]].map((w, k) => <small key={k}>⚠ {w}</small>)}
             {e.status === "open" && <div className="axv-plan-actions">
-              <button type="button" className="ok" disabled={!e.review!.picked.flat().some(Boolean)} onClick={() => { recRef.current?.abort(); window.speechSynthesis?.cancel(); run(e.id); }}>✓ {c.approve}</button>
+              <button type="button" className="ok" disabled={!e.review!.picked.flat().some(Boolean)} onClick={() => { recRef.current?.abort(); shush(); run(e.id); }}>✓ {c.approve}</button>
               <button type="button" onClick={() => { recRef.current?.abort(); cancelPlan(e.id); }}>{c.cancel}</button></div>}
           </div> : r.kind === "answer" && (r.lines.length > 0 || r.contacts?.length) ? <div key={i}>
             {r.lines.length > 0 && <ul className="axv-lines">{r.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>}
@@ -398,13 +414,13 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       </div>
       {hint && <p className="axv-hint">{hint}</p>}
       <label className="axv-barge"><input type="checkbox" checked={bargeOn} onChange={toggleBarge} /> {c.barge}</label>
-      <form className="axv-input" onSubmit={(e) => { e.preventDefault(); const t = typed.trim(); if (!t) return; setTyped(""); recRef.current?.abort(); window.speechSynthesis?.cancel(); handle(t); }}>
+      <form className="axv-input" onSubmit={(e) => { e.preventDefault(); const t = typed.trim(); if (!t) return; setTyped(""); recRef.current?.abort(); shush(); handle(t); }}>
         <button type="button" className={`axv-mic ${phase === "listening" || phase === "confirming" ? "on" : ""}`} onClick={micTap} aria-label="Micrófono">🎤</button>
         <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={c.type} aria-label={c.type} />
         <button type="submit" className="axv-send">{c.send}</button>
       </form>
       </>}
-      {note && <p className="axv-note">{note}{demoAccess && !locked && <> · <button type="button" className="axv-sim" onClick={() => { recRef.current?.abort(); window.speechSynthesis?.cancel(); pendingRef.current = null; setPendingId(null); setAcc({ state: "expired", usable: false, daysLeft: 0, endsAt: null }); setPhase("idle"); }}>{c.simEnd}</button></>}</p>}
+      {note && <p className="axv-note">{note}{demoAccess && !locked && <> · <button type="button" className="axv-sim" onClick={() => { recRef.current?.abort(); shush(); pendingRef.current = null; setPendingId(null); setAcc({ state: "expired", usable: false, daysLeft: 0, endsAt: null }); setPhase("idle"); }}>{c.simEnd}</button></>}</p>}
   </div>;
 
   let body: ReactNode = null;
