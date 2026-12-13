@@ -45,7 +45,7 @@ export async function sendCrmWhatsApp(id: string, text: string): Promise<{ ok: b
       FROM whatsapp_messages
       WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = ${key}
       GROUP BY conversation_key
-      ORDER BY MAX(created_at) DESC
+      ORDER BY MAX(created_at) FILTER (WHERE role = 'user') DESC NULLS LAST, MAX(created_at) DESC
       LIMIT 1
     `;
     const conv = convs[0];
@@ -92,7 +92,8 @@ async function contactConversation(sql: NeonQueryFunction<false, false>, id: str
     FROM whatsapp_messages
     WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = ${key}
     GROUP BY conversation_key
-    ORDER BY MAX(created_at) DESC
+    -- Primero la conversación donde el cliente escribió (una campaña puede crear otra conversación solo con mensajes nuestros).
+    ORDER BY MAX(created_at) FILTER (WHERE role = 'user') DESC NULLS LAST, MAX(created_at) DESC
     LIMIT 1
   ` as Conversation[];
   return { prospect: p, key, conv: convs[0] ?? null } as const;
