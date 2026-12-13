@@ -104,3 +104,12 @@ medir pelo) y CS229; fast.ai; Hugging Face; MIT 6.S184 laboratorios (entrenar un
   de **corrección de boca** (inpainting de la zona de la boca guiado por audio) encima del video, no subiendo la
   resolución. → Línea de trabajo: FlashHead Pro (cabeza, ojos, identidad) + segunda pasada de boca para lo grabado;
   para en vivo, hace falta un modelo con mejor articulación o entrenar (LoRA) con la voz y la cara de Axira.
+
+## 12-dic-2026 (tarde) — FlashHead en RTX 4090 (Vast) y LatentSync 1.5 sobre Pro (medido)
+- Vast RTX 4090 (Suecia, $0.444/h), job flashhead-4090-02, costo total ≈ $0.19. v01 falló: flash-attn 2.8.3 choca con xformers 0.0.31 (acepta 2.7.1–2.8.0); arreglo en bootstrap: probar `import xformers.ops` y quitar flash-attn si choca.
+- Velocidad en caliente (la 1.ª respuesta incluye compilar: Pro 533 s, Lite 116 s — hay que precalentar al arrancar):
+  - Pro: 13.2 fps, RTF 0.53, primer trozo 2.1 s → NO llega a tiempo real (25 fps) en una 4090.
+  - Lite: ~103 fps, RTF 4.1, primer trozo 0.24 s → sí sirve en vivo.
+- LatentSync 1.5 (Colab T4; la 1.6 no cupo: OOM) sobre Pro: p/b/m 16/19 vs 15/19, pero nitidez de boca −53 % (Laplaciano 116→54). Descartado. Rolando también prefirió Pro sin LatentSync.
+- Diagnóstico de "boca no coordina": no hay atraso global; la "a" abre menos que la "i" en FlashHead (0.09 vs 0.11; v7 LongCat: 0.16) y la boca sigue abierta en pausas a media frase (92–100 %). Problema de articulación del modelo, no de sincronía.
+- En la web, las respuestas libres usan el video del saludo sin sonido en bucle (AXIRA_LIVE_FACE=false): por eso no coordinan. Solo las 7 grabadas coordinan.

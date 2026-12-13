@@ -41,10 +41,13 @@ function decodeMono(file, sr = 16000) {
 }
 
 /** Voiceover → wav + words with the ORIGINAL script text (captions show "$9.99", not "nueve dólares…"). */
-function voiceFor(scene, spec, dir, i) {
+function voiceFor(scene, spec, dir, i, base = process.cwd()) {
   const wav = path.join(dir, `s${i}_voz.wav`);
   const sp = toSpoken(scene.voiceover, spec.lang);
-  const r = spawnSync("python3", [path.join(ROOT, "tools/avatar-voice/kokoro_tts.py"), sp.text, wav, "--voice", spec.voice.voice, "--lang", spec.lang, "--speed", String(spec.voice.speed || 1)], { stdio: ["ignore", "ignore", "pipe"] });
+  // recorded voice (the character's own or approved voice): used as-is, only resampled; words aligned to its text
+  const r = scene.voiceFile
+    ? spawnSync("ffmpeg", ["-v", "error", "-y", "-i", resolveSrc(scene.voiceFile, base), "-ac", "1", "-ar", "16000", wav], { stdio: ["ignore", "ignore", "pipe"] })
+    : spawnSync("python3", [path.join(ROOT, "tools/avatar-voice/kokoro_tts.py"), sp.text, wav, "--voice", spec.voice.voice, "--lang", spec.lang, "--speed", String(spec.voice.speed || 1)], { stdio: ["ignore", "ignore", "pipe"] });
   if (r.status !== 0) throw new Error("Voz: " + r.stderr.toString().slice(-400));
   const x = decodeMono(wav);
   const a = alignAudio(x, 16000, sp.text, spec.lang);
@@ -56,7 +59,7 @@ function voiceFor(scene, spec, dir, i) {
   }
   words.forEach((w, k) => { w.text = scene.voiceover.slice(w.i, words[k + 1]?.i ?? scene.voiceover.length).trim(); });
   // cloned voice (character with a reference recording + models installed): same words and timing, their timbre
-  if (spec.voice.clone && neuralReady().voice) {
+  if (!scene.voiceFile && spec.voice.clone && neuralReady().voice) {
     const cloned = path.join(dir, `s${i}_voz_clon.wav`);
     const c = spawnSync("python3", [path.join(ROOT, "tools/avatar-voice/clone_voice.py"), wav, path.join(ROOT, spec.voice.clone), cloned], { stdio: ["ignore", "ignore", "pipe"] });
     if (c.status === 0) return { wav: cloned, dur: probeDur(cloned), words: words.filter(w => w.text) };
@@ -301,7 +304,7 @@ export async function renderVideo(specInput, outFile, opts = {}) {
   if (chUsed?.clone && !(specInput.voice && specInput.voice.clone === false)) spec.voice.clone = chUsed.clone;
 
   // 1) voices and scene lengths
-  const voices = spec.scenes.map((sc, i) => { if (!sc.voiceover || spec.voice.engine === "none") return null; log(`voz escena ${i + 1}…`); return voiceFor(sc, spec, dir, i); });
+  const voices = spec.scenes.map((sc, i) => { if (!sc.voiceover || spec.voice.engine === "none") return null; log(`voz escena ${i + 1}${sc.voiceFile ? " (grabada)" : ""}…`); return voiceFor(sc, spec, dir, i, base); });
   spec.scenes.forEach((sc, i) => { sc.length = Math.max(sc.duration || 0, voices[i] ? voices[i].dur + 0.35 : 0, 1.5); });
   const tl = timeline(spec.scenes, TRANS);
   spec.scenes.forEach((sc, i) => { sc.start = tl[i].start; sc.end = tl[i].end; const talk = sc.layers.some(l => (l.type === "talking" || l.type === "presenter") && l.position === "full"); sc.words = (voices[i]?.words || []).map(w => ({ text: w.text, t: sc.start + w.t, talk })); });

@@ -1,0 +1,116 @@
+{
+  "id": "axira-llamadas-reels",
+  "title": "Axira contesta por ti — Reels 30 s",
+  "lang": "es",
+  "format": "9:16",
+  "destination": "reels",
+  "target_seconds": 30,
+  "fps": 30,
+  "brief": {
+    "idea": "Un video corto donde Axira explica que contesta las llamadas y el WhatsApp de un negocio pequeño para que no se pierdan clientes.",
+    "purpose": "Que dueños de negocios pequeños en Puerto Rico entiendan en 30 s qué hace Axira y escriban para probarla.",
+    "audience": "Dueñas y dueños de salones, talleres, clínicas y comercios pequeños en Puerto Rico, 30–60 años, que atienden en persona y no pueden contestar el teléfono.",
+    "tone": "Cercano, seguro y práctico; humor leve en el gancho; nada de tecnicismos.",
+    "key_message": "Con Axira ninguna llamada se queda sin contestar: ella atiende, agenda y te avisa, en español o inglés, a cualquier hora.",
+    "cta": "Escríbenos y pruébala en tu negocio (axiomaisolutions.org).",
+    "assumptions": [
+      "Formato vertical 9:16 para Instagram Reels, 30 s, porque el ejemplo es un anuncio corto para redes.",
+      "El negocio de ejemplo es un salón de belleza: coincide con el ambiente de la foto aprobada de Axira y evita crear otro lugar.",
+      "Axira lleva el mismo vestuario de su foto de referencia (blusa azul marino) en todas las escenas.",
+      "La dueña del salón es un personaje genérico que no habla y solo aparece en planos de ambiente.",
+      "No se pone otro logo dentro del video: el cierre lleva el sello Powered by AxiomAI con el logo oficial que ya usa el motor.",
+      "Música de fondo hecha por código (propia) en tono cálido; efectos de sonido propios del motor."
+    ],
+    "questions": []
+  },
+  "bible": {
+    "palette": ["navy #0B1020", "AxiomAI blue #2F6BFF", "mint accent #7FFFB0", "warm white"],
+    "style_en": "photorealistic, natural skin texture, soft cinematic realism, no text, no logos, no watermarks",
+    "brand": { "primary": "#2F6BFF", "secondary": "#0B1020", "accent": "#7FFFB0", "font": "Poppins", "logo": null, "powered_by": true },
+    "characters": [
+      {
+        "id": "axira", "name": "Axira", "ref": "axira",
+        "reference_image": "~/axiomai-studio/biblioteca/axira/referencia.jpg",
+        "look": "mujer puertorriqueña de unos cuarenta años, pelo castaño ondulado a los hombros con reflejos claros, aretes pequeños de perla, sonrisa cálida",
+        "look_en": "a Puerto Rican woman in her early forties with wavy shoulder-length brown hair with light highlights and small pearl earrings",
+        "wardrobe": "blusa azul marino con escote en V y mangas recogidas, pantalón oscuro",
+        "wardrobe_en": "a navy blue V-neck blouse with rolled sleeves and dark trousers",
+        "voice": { "source": "provisional", "tts": "ef_dora", "notes": "la voz final es la voz puertorriqueña aprobada de Axira; hace falta grabar o generar estas líneas con ella" }
+      },
+      {
+        "id": "duena", "name": "Dueña del salón", "speaks": false,
+        "look": "mujer puertorriqueña de unos treinta y cinco años, pelo negro recogido en moño, maquillaje natural",
+        "look_en": "a Puerto Rican woman in her mid thirties with black hair in a bun and natural makeup",
+        "wardrobe": "delantal negro de estilista sobre camiseta blanca",
+        "wardrobe_en": "a black stylist apron over a white t-shirt"
+      }
+    ],
+    "locations": [
+      {
+        "id": "salon", "name": "Salón de belleza", "kind": "interior",
+        "description": "salón moderno y luminoso, techo negro con lámparas empotradas, paredes blancas, espejo grande, ventanales a la calle, sillas de estilista negras",
+        "prompt_en": "a bright modern hair salon with a black ceiling and recessed lights, white walls, a large mirror, black styling chairs and big street windows",
+        "light": "tarde, luz natural suave que entra por los ventanales a la izquierda más luces cálidas del techo",
+        "light_en": "soft afternoon daylight from the windows on the left plus warm ceiling lights"
+      }
+    ],
+    "props": ["celular de la dueña con funda negra", "agenda de citas en pantalla del celular"]
+  },
+  "music": { "mood": "calido" },
+  "scenes": [
+    {
+      "id": "s1", "title": "Gancho", "role": "gancho", "seconds": 3.5, "render": "broll", "location": "salon", "characters": ["duena"],
+      "action": "La dueña corta el pelo a una clienta; en el mostrador su celular vibra y se ilumina con una llamada que nadie contesta.",
+      "action_en": "the owner is cutting a client's hair while on the counter behind her a phone lights up and vibrates with an unanswered call",
+      "narration": "¿Cuántas llamadas se te escapan mientras atiendes?",
+      "shot": { "framing": "plano medio", "camera": "acercamiento lento" },
+      "graphics": [{ "type": "titulo", "text": "¿Otra llamada perdida?" }],
+      "audio": { "music": "entra suave", "sfx": ["pop en el título"] },
+      "transition": "none"
+    },
+    {
+      "id": "s2", "title": "Problema", "role": "problema", "seconds": 6, "render": "broll", "location": "salon", "characters": ["duena"],
+      "action": "Al terminar, la dueña mira el celular: tres llamadas perdidas. Suspira.",
+      "action_en": "after finishing, the owner picks up her phone, looks at three missed calls on the screen and sighs",
+      "narration": "Cada llamada sin contestar es una cita que se va para otro sitio.",
+      "shot": { "framing": "plano medio corto", "camera": "cámara en mano suave" },
+      "graphics": [],
+      "audio": { "music": "se mantiene" }
+    },
+    {
+      "id": "s3", "title": "Axira se presenta", "role": "solucion", "seconds": 9, "render": "avatar", "location": "salon", "characters": ["axira"],
+      "action": "Axira habla a cámara en el mismo salón, relajada, con gestos de manos abiertas a la altura del pecho.",
+      "action_en": "Axira speaks warmly to the camera in the same salon, relaxed, with open-palm gestures at chest height on the key words",
+      "dialogue": [{ "who": "axira", "line": "Hola, soy Axira, de AxiomAI. Yo contesto tus llamadas y tu WhatsApp, día y noche, y te dejo la cita apuntada.", "emotion": "cálida, segura" }],
+      "shot": { "framing": "plano medio", "camera": "estática" },
+      "graphics": [{ "type": "rotulo", "text": "Axira · AxiomAI" }],
+      "audio": { "music": "baja bajo la voz" },
+      "transition": "fade"
+    },
+    {
+      "id": "s4", "title": "Qué hace", "role": "beneficio", "seconds": 6, "render": "grafico",
+      "action": "Tres beneficios aparecen uno a uno sobre los colores de AxiomAI.",
+      "narration": "Contesto en español o en inglés, agendo y te aviso al momento.",
+      "shot": { "framing": "plano medio", "camera": "estática" },
+      "graphics": [{ "type": "vinetas", "text": "Axira", "items": ["Contesta 24/7", "Agenda citas", "Español e inglés"] }],
+      "audio": { "music": "sube un poco", "sfx": ["whoosh en la entrada"] }
+    },
+    {
+      "id": "s5", "title": "Resultado", "role": "prueba", "seconds": 4, "render": "broll", "location": "salon", "characters": ["duena"],
+      "action": "La dueña recibe en el celular el aviso de una cita nueva y sonríe aliviada.",
+      "action_en": "the owner reads a new appointment notification on her phone and smiles with relief",
+      "shot": { "framing": "plano medio corto", "camera": "estática" },
+      "graphics": [{ "type": "destacado", "text": "Cita nueva: 3:00 PM" }],
+      "audio": { "music": "sube", "sfx": ["pop en el aviso"] }
+    },
+    {
+      "id": "s6", "title": "Llamada a la acción", "role": "cta", "seconds": 4.5, "render": "avatar", "location": "salon", "characters": ["axira"],
+      "action": "Axira, más cerca de cámara, invita a probarla y sonríe al despedirse.",
+      "action_en": "Axira, closer to the camera, invites the viewer to try her and smiles briefly as she says goodbye",
+      "dialogue": [{ "who": "axira", "line": "Escríbenos hoy y pruébame en tu negocio.", "emotion": "invitación, sonrisa breve al final" }],
+      "shot": { "framing": "plano medio corto", "camera": "acercamiento lento" },
+      "graphics": [{ "type": "cta", "text": "Pruébala hoy · axiomaisolutions.org" }],
+      "audio": { "music": "cierra", "sfx": ["riser antes del cierre"] }
+    }
+  ]
+}

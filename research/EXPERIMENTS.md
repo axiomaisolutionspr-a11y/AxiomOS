@@ -56,3 +56,16 @@ Ver `docs/avatar-engine/QA_V6_RESPUESTA.md`.
 - Timing: Wan 48 min per 5 s clip (SDPA, offload) → $9.23/min; LatentSync < 4 min for 16.6 s incl. model load → ≈ $0.23/min.
 - Outputs (in the CEO's resultados_gpu.zip): A_latentsync_axira.mp4, B_wan_5s.mp4, B_wan_5s_voz.mp4. Instance destroyed; ≈ $1.90 spent.
 - Next: watch the videos side by side; replace InsightFace in LatentSync before any commercial use; try Wan at 480p / fewer steps / flash-attn to cut cost.
+
+## E7 — Wan2.2-S2V cost reduction (2026-12-04, Vast A100 80GB PCIe Bulgaria m:158472, $1.088/h)
+Same inputs/prompt/seed as E6. `--offload_model True --convert_model_dtype --infer_frames 80`, 20 steps.
+| Run | Size | Video | Gen time | s per s of video | Cost/min (wall) | Cost/min (denoise only) | SyncNet raw → −0.24 s fix |
+|---|---|---|---|---|---|---|---|
+| A | 448×832 | 16.4 s | 1926 s | 117 | **$2.12** | $1.82 | 7.09/−6 → 7.07/0 |
+| B | 704×1280 | 4.8 s | 1634 s | 340 | $6.16 | $5.52 | 7.96/−6 → **8.44/0** |
+| E6 ref | 704×1280, 40 steps | 5 s | — | — | ~$9.2 (at $0.95/h) | — | 8.40/0 |
+Findings: halving steps (40→20) kept sync (8.44 vs 8.40); dropping to 480p lowered sync to ~7.1 (below LatentSync 7.55).
+Visual: identity, star sleeve logo, no bracelet, hand gestures consistent over 16 s at 480p. Step time 480p ≈ 19–21 s vs 720p ≈ 73 s.
+Ops lessons: HF CDN read timeouts hung the download 20+ min (fixed with bounded retries, HF_HUB_DOWNLOAD_TIMEOUT=60);
+Vast Cloud Sync to Drive needs the full Drive scope at OAuth time. Total machine time 2 h 42 min ≈ $2.95.
+Evidence: docs/avatar-engine/evidence/gpu_2026-12-04/ (sync JSONs, tiempos.jsonl, frame sheets). Videos: CEO's Drive folder axiomai-wan-prueba-2026-12-04.

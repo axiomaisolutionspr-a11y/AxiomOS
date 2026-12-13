@@ -30,10 +30,10 @@ PY
 step "A) LatentSync 1.6"
 cd "$WORK"; [ -d LatentSync ] || git clone -q --depth 1 https://github.com/bytedance/LatentSync
 cd LatentSync && git rev-parse HEAD > "$OUT/latentsync_commit.txt"
-# mediapipe 0.10.11 is no longer downloadable (seen 2026-12-03)
-sed -i 's/^mediapipe==.*/mediapipe==0.10.14/' requirements.txt
+# mediapipe <=0.10.14 is no longer on PyPI (seen 2026-12-03); 0.10.15 works with LatentSync 1.6
+sed -i 's/^mediapipe==.*/mediapipe==0.10.15/' requirements.txt
 rm -rf /workspace/venv_ls; uv venv -q --python 3.10 /workspace/venv_ls && source /workspace/venv_ls/bin/activate
-uv pip install -q --index-strategy unsafe-best-match -r requirements.txt huggingface_hub 2>&1 | tail -3
+uv pip install -q --no-config --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cu121 --index-strategy unsafe-best-match -r requirements.txt huggingface_hub 2>&1 | tail -3
 uv cache clean -q 2>/dev/null
 python -c "import torch,omegaconf,mediapipe;print('torch',torch.__version__,'cuda',torch.cuda.is_available())"
 hfdl ByteDance/LatentSync-1.6 checkpoints whisper/tiny.pt latentsync_unet.pt auxiliary/syncnet_v2.model auxiliary/sfd_face.pth

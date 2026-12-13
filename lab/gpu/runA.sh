@@ -6,9 +6,9 @@ exec > >(tee -a "$OUT/runA.log") 2>&1
 export UV_CACHE_DIR=/workspace/.uvcache HF_HUB_DISABLE_XET=1 UV_HTTP_TIMEOUT=300
 echo "=== A2) LatentSync $(date)"; df -h /workspace | tail -1
 cd "$WORK/LatentSync"
-sed -i 's/^mediapipe==.*/mediapipe==0.10.14/' requirements.txt
+sed -i 's/^mediapipe==.*/mediapipe==0.10.15/' requirements.txt
 rm -rf /workspace/venv_ls; uv venv -q --python 3.10 /workspace/venv_ls && source /workspace/venv_ls/bin/activate
-uv pip install --index-strategy unsafe-best-match -r requirements.txt huggingface_hub 2>&1 | tail -4
+uv pip install --no-config --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cu121 --index-strategy unsafe-best-match -r requirements.txt huggingface_hub 2>&1 | tail -4
 uv cache clean -q 2>/dev/null
 python -c "import torch,omegaconf,mediapipe;print('torch',torch.__version__,'cuda',torch.cuda.is_available())"
 python - <<'PY'

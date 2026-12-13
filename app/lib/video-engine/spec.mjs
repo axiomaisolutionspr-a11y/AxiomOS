@@ -101,6 +101,8 @@ export function normalizeSpec(input) {
     out.scenes.push({
       id: sc.id || `s${n}`,
       voiceover: String(sc.voiceover || "").trim(),
+      // recorded voice for this scene (the character's real or approved voice); the text is still needed for timing
+      voiceFile: sc.voiceFile ? String(sc.voiceFile) : null,
       duration,
       background: { kenburns: bg.type === "image", ...bg },
       layers,
