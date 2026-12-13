@@ -1,6 +1,6 @@
 /* Lista priorizada de contactos de Axira. Hereda el color del texto para verse bien en oscuro y en claro.
-/* OJO: prefijo «acl-» (no «axl-»): «.axl» ya lo usa Axira en vivo (axira-live.css, position:fixed) y la lista se quedaba flotando encima de todo. */
    Blindada contra los efectos 3D y los estilos generales de botones del CRM (no se inclina, no se hunde, no se estira). */
+/* OJO: prefijo «acl-» (no «axl-»): «.axl» ya lo usa Axira en vivo (axira-live.css, position:fixed) y la lista se quedaba flotando encima de todo. */
 .acl, .acl * { transform: none !important; transform-style: flat !important; filter: none !important; }
 .acl { display: grid; gap: 16px; margin: 10px 0 4px; text-align: left; }
 .acl .acl-group { display: block; position: static; background: none; border: 0; padding: 0; margin: 0; }
