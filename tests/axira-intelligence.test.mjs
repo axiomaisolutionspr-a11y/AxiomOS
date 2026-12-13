@@ -82,8 +82,25 @@ test("A6 · mensajes por error y spam: la clasificación sale con evidencia y si
     ] }, snap);
   const pedro = out.leads.find((l) => l.prospectId === "c3");
   assert.equal(pedro.siguiente, null);
-  assert.ok(out.results[0].lines.some((l) => /Pedro Error: Mensaje por error .*número equivocado/.test(l)));
-  assert.ok(out.results[0].lines.some((l) => /Luis Rivera: Alta intención .*Agendar demo/.test(l)));
+  const list = out.results[0].contacts;
+  assert.deepEqual(list.map((c) => [c.n, c.name]), [[1, "Luis Rivera"], [2, "Pedro Error"]]);
+  assert.equal(list[1].prioridad, "baja", "un mensaje por error nunca queda en prioridad alta");
+  assert.match(list[1].evidencia, /número equivocado/);
+  assert.equal(list[0].siguiente, "Agendar demo");
+});
+
+test("A6b · lista clara: enumerada, agrupada por prioridad, sin ids entre corchetes ni nombres repetidos en los puntos", () => {
+  const out = toCommandResults({ respuesta: "Encontré 3 contactos para seguimiento [13].", aclaracion: null, acciones: [], recordar: [], preferencias: [], correcciones: [],
+    puntos: ["Prioridad alta: Luis Rivera [c1], Ana Soto [c2]", "Recuerda que mañana es feriado."],
+    clasificaciones: [
+      { prospectId: "c2", clase: "interesado", prioridad: "media", confianza: "media", evidencia: "Pidió información [c2]", siguiente: "Enviarle detalles" },
+      { prospectId: "c1", clase: "alta_intencion", prioridad: "alta", confianza: "alta", evidencia: "Pidió precio", siguiente: "Llamarlo hoy" },
+      { prospectId: "c1", clase: "alta_intencion", prioridad: "alta", confianza: "alta", evidencia: "duplicado", siguiente: null },
+    ] }, snap);
+  const r = out.results[0];
+  assert.equal(r.title, "Encontré 3 contactos para seguimiento.");
+  assert.deepEqual(r.contacts.map((c) => [c.n, c.prospectId, c.prioridad]), [[1, "c1", "alta"], [2, "c2", "media"]]);
+  assert.deepEqual(r.lines, ["Recuerda que mañana es feriado."]);
 });
 
 test("A7 · no inventa: ids que no existen se descartan; una aclaración se dice en voz", () => {

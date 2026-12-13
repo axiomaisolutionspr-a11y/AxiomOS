@@ -15,6 +15,7 @@ import { askAxiraCommand, type ChatTurn, type CommandSnapshot } from "./command-
 import { isSimpleCommand } from "../../lib/axira-command-ai.mjs";
 import AxiraAlerts from "./AxiraAlerts";
 import "./command-bar.css";
+import AxiraContactList from "../../components/AxiraContactList";
 
 export type CrmAppt = { id: string; startsAt: string; name: string; phone: string; company: string; reason: string; status: string };
 type CmdResult = ReturnType<typeof interpretCommand>[number];
@@ -40,8 +41,9 @@ function displayName(c: Contact) {
 const show12 = (min: number) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, "0")} ${min < 720 ? "AM" : "PM"}`;
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
-export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows, showBar = true, voiceAccess, solo = false }: {
+export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows, showBar = true, voiceAccess, solo = false, onOpenContact }: {
   mode: "live" | "demo"; contacts: Contact[]; appointments: CrmAppt[]; setDemoRows: (fn: (rows: Contact[]) => Contact[]) => void; showBar?: boolean; voiceAccess?: VoiceAccess; solo?: boolean;
+  onOpenContact?: (prospectId: string) => void;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -233,7 +235,8 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     remember("user", text);
     if (ai.ok) {
       const res = ai.results as CmdResult[];
-      remember("axira", res.map((r) => r.kind === "plan" ? `Propuse: ${r.steps.map((x) => x.label).join("; ")}` : [r.title, ...r.lines].join("\n")).join("\n"));
+      remember("axira", res.map((r) => r.kind === "plan" ? `Propuse: ${r.steps.map((x) => x.label).join("; ")}`
+        : [r.title, ...r.lines, ...(r.kind === "answer" && r.contacts ? r.contacts.map((x) => `${x.n}. ${x.name} (prioridad ${x.prioridad}): ${x.evidencia}`) : [])].join("\n")).join("\n"));
       return withTemplates(res);
     }
     if (understood) { remember("axira", local.map((r) => r.title).join(". ")); return withTemplates(local); }
@@ -269,7 +272,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const examples = ["¿A quién le damos seguimiento hoy?", "Organízame el día", "¿Qué me recomiendas?", "¿Qué citas tengo mañana?"];
   const today = localDateString(new Date());
   const demo = mode === "demo";
-  const voice = <AxiraVoice lang="es" solo={solo} interpret={interpret} execute={execute}
+  const voice = <AxiraVoice lang="es" solo={solo} onOpenContact={onOpenContact} interpret={interpret} execute={execute}
     access={demo ? { state: "trial", usable: true, daysLeft: 30, endsAt: null } : voiceAccess} demoAccess={demo}
     onFirstUse={demo ? undefined : startVoiceTrial}
     onRenew={demo ? async () => ({ error: "En el demo no se cobra. En el CRM del cliente este botón abre el pago seguro de Stripe." }) : startVoiceCheckout}
@@ -298,6 +301,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
           <p className="crm-talk-title">{r.kind === "plan" && r.steps.length === 0 ? "No hay nada que pueda hacer desde aquí" : r.title}</p>
           {r.kind !== "plan" && r.lines.length > 0 && <ul>{r.lines.map((l, j) => <li key={j}>{r.kind === "unknown" && j > 0
             ? <button type="button" className="crm-talk-link" onClick={() => ask(l.replace(/^[«“]|[»”]$/g, ""))}>{l}</button> : <>• {l}</>}</li>)}</ul>}
+          {r.kind === "answer" && r.contacts?.length ? <AxiraContactList contacts={r.contacts} onOpen={onOpenContact} /> : null}
           {r.kind === "plan" && <>
             <ul>{r.steps.map((s, j) => <li key={j}><label>
               <input type="checkbox" disabled={turn.status !== "open"} checked={turn.picked[i][j]}

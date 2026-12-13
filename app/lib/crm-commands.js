@@ -45,7 +45,11 @@
  */
 /** @typedef {{ action: CmdAction, label: string, contactsClient: boolean }} PlanStep */
 /**
- * @typedef {{ kind: "answer", title: string, lines: string[] }
+ * @typedef {{ n: number, prospectId: string, name: string, stage: string, label: string, prioridad: "alta" | "media" | "baja",
+ *   evidencia: string, siguiente: string | null, byOwner: boolean }} AnswerContact
+ */
+/**
+ * @typedef {{ kind: "answer", title: string, lines: string[], contacts?: AnswerContact[] }
  *   | { kind: "plan", title: string, steps: PlanStep[], warnings: string[] }
  *   | { kind: "unknown", title: string, lines: string[] }} CmdResult
  */
