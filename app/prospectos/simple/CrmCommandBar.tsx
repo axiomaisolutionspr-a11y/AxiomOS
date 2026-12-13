@@ -254,7 +254,8 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     if (ai.ok) {
       const res = ai.results as CmdResult[];
       const withList = res.find((r) => r.kind === "answer" && r.contacts?.length);
-      if (withList && withList.kind === "answer" && withList.contacts) setList({ title: withList.title, contacts: withList.contacts });
+      // Solo una lista de verdad (3 o más) reemplaza la de la página; 1 o 2 contactos se ven ahí mismo en la respuesta.
+      if (withList && withList.kind === "answer" && withList.contacts && withList.contacts.length >= 3) setList({ title: withList.title, contacts: withList.contacts });
       remember("axira", res.map((r) => r.kind === "plan" ? `Propuse: ${r.steps.map((x) => x.label).join("; ")}`
         : [r.title, ...r.lines, ...(r.kind === "answer" && r.contacts ? r.contacts.map((x) => `${x.n}. ${x.name} (prioridad ${x.prioridad}): ${x.evidencia}`) : [])].join("\n")).join("\n"));
       return withTemplates(res);
@@ -321,7 +322,8 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
           <p className="crm-talk-title">{r.kind === "plan" && r.steps.length === 0 ? "No hay nada que pueda hacer desde aquí" : r.title}</p>
           {r.kind !== "plan" && r.lines.length > 0 && <ul>{r.lines.map((l, j) => <li key={j}>{r.kind === "unknown" && j > 0
             ? <button type="button" className="crm-talk-link" onClick={() => ask(l.replace(/^[«“]|[»”]$/g, ""))}>{l}</button> : <>• {l}</>}</li>)}</ul>}
-          {r.kind === "answer" && r.contacts?.length ? <button type="button" className="acl-view" onClick={showList}>Ver la lista ({r.contacts.length}) ↓</button> : null}
+          {r.kind === "answer" && r.contacts?.length ? (r.contacts.length >= 3 ? <button type="button" className="acl-view" onClick={showList}>Ver la lista ({r.contacts.length}) ↓</button>
+            : <AxiraContactList contacts={r.contacts} onOpen={onOpenContact} />) : null}
           {r.kind === "plan" && <>
             <ul>{r.steps.map((s, j) => <li key={j}><label>
               <input type="checkbox" disabled={turn.status !== "open"} checked={turn.picked[i][j]}

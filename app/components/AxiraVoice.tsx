@@ -414,7 +414,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       <div className="axv-log">
         {log.map((e) => <div key={e.id} className={`axv-msg ${e.who}`}>
           <p>{e.who === "you" ? <><strong>{c.you}:</strong> {e.text}</> : e.text}</p>
-          {e.review?.results.map((r, i) => r.kind === "plan" && r.steps.length > 0 ? <div key={i} className="axv-plan">
+          {e.review?.results.map((r, i) => r.kind !== "plan" && e.review!.results.length > 1 ? null : r.kind === "plan" && r.steps.length > 0 ? <div key={i} className="axv-plan">
             <ul>{r.steps.map((s, j) => <li key={j}><label>
               <input type="checkbox" disabled={e.status !== "open"} checked={e.review!.picked[i][j]} onChange={(ev) => patch(e.id, { review: { ...e.review!, picked: e.review!.picked.map((row, ri) => ri === i ? row.map((v, rj) => rj === j ? ev.target.checked : v) : row) } })} />
               <span>{s.label}{s.contactsClient && <em> · {lang === "en" ? "messages the client" : "le escribe al cliente"}</em>}</span></label></li>)}</ul>
@@ -424,7 +424,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
               <button type="button" onClick={() => { recRef.current?.abort(); cancelPlan(e.id); }}>{c.cancel}</button></div>}
           </div> : r.kind === "answer" && (r.lines.length > 0 || r.contacts?.length) ? <div key={i}>
             {r.lines.length > 0 && <ul className="axv-lines">{r.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>}
-            {r.contacts?.length ? (onViewList && !pipWin
+            {r.contacts?.length ? (onViewList && !pipWin && r.contacts.length >= 3
               ? <button type="button" className="acl-view" onClick={() => { minimize(); onViewList(); }}>{lang === "en" ? `See the list on screen (${r.contacts.length})` : `Ver la lista en la pantalla (${r.contacts.length})`} ↓</button>
               : <AxiraContactList contacts={r.contacts} lang={lang} onOpen={onOpenContact && !pipWin ? (id) => { minimize(); onOpenContact(id); } : undefined} />) : null}
           </div> : null)}

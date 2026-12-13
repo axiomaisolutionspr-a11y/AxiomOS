@@ -18,7 +18,7 @@
 .acl .acl-n { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #1464ed; color: #fff; font-size: 14px; font-weight: 700; }
 .acl .acl-body { flex: 1; min-width: 0; display: block; }
 .acl .acl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.crm-workspace.fx .acl button.acl-name, .acl .acl-name {
+main.crm-workspace.fx .acl button.acl-name.acl-name, .acl .acl-name {
   display: inline; height: auto; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important;
   font: inherit; font-size: 16px; font-weight: 700; line-height: 1.35; color: inherit !important; text-align: left; overflow-wrap: anywhere; cursor: pointer;
   text-decoration: underline; text-decoration-color: rgba(148, 163, 184, .55); text-underline-offset: 3px;
@@ -28,7 +28,7 @@
 .acl .acl-why, .acl .acl-next { display: block; margin: 4px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .acl .acl-why { opacity: .88; }
 .acl .acl-next b { font-weight: 700; }
-.crm-workspace.fx .acl button.acl-open, .acl .acl-open {
+main.crm-workspace.fx .acl button.acl-open.acl-open, .acl .acl-open {
   flex: none; align-self: center; width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, .45) !important; background: transparent !important; box-shadow: none !important; color: inherit !important; font-size: 22px; line-height: 1; cursor: pointer;
 }
