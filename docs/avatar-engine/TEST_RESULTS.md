@@ -134,3 +134,12 @@ auditoría. 7.5 min en 2 núcleos. Compuerta 9/9 (nitidez 2.35, 13.8 parpadeos/m
 
 ## Escenarios pedidos que aún no se probaron
 Inglés, preguntas, alegría, videos largos (> 1 min), manos y torso, tiempo real. Ver `KNOWN_ISSUES.md`.
+
+## Axira v8 saludo (12-dic-2026): parpadeo corregido sobre v7
+| Medida | v7 | v8 |
+|---|---|---|
+| Parpadeos (detector relativo + verificación a ojo) | 7 en 6.88 s (≈ 61/min) | 3 (26/min) en 1.44, 2.44 y 4.36 s |
+| Cierres p/b/m (Axiom, Sabías, puedo, llamadas) | 4/4 | 4/4 |
+| Duración audio/video | 6.88/6.88 s | 6.88/6.88 s |
+| Saltos de 1 cuadro en la zona de ojos | — | 3 (cuadros 10, 76, 153): se ven como cambio de mirada; pendiente revisión de Rolando |
+Comando: `python3 tools/avatar-behavior/blink_edit.py --video saludo.mp4 --remove 13-18,72-77,89-92,152-155 --out v8.mp4`

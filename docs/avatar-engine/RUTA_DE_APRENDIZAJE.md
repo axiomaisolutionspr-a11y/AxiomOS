@@ -76,17 +76,24 @@ Cada uno se aprueba solo con evidencia: video, tabla de fallos con tiempos y com
 - Composición para barbas: solo labios del modelo, barba del cuerpo, color de labios ajustado (Reyes v2: nitidez de boca 0.71–0.86 → 1.00–1.40).
 - Cierres p/b/m con la foto de boca cerrada en el silencio previo a la explosión (Gaspar 4/6 → 6/6).
 - LatentSync a 512 px en GPU para nitidez; voz clonada de Axira en Telnyx (aprobada por Rolando).
+- Quitar parpadeos sobrantes de un video generado (`tools/avatar-behavior/blink_edit.py`): Axira v7 saludo 7 parpadeos en 6.9 s (≈ 61/min, varios a mitad de palabra) → v8 con 3 (26/min) en cortes de frase. Cierres p/b/m 4/4 sin cambio. Referencia única, la de ojos más abiertos a ±8 cuadros, y máscara sólida con la forma del ojo abierto (12-dic-2026).
 
 ### Descartado, con motivo
 - Bocas sueltas pegadas sobre una foto en la web (v3): la quijada y la piel brincan entre bocas.
 - Voz Kokoro ef_dora para Axira: a Rolando le pareció fea y con acento de España.
 - Certificar la sincronía solo con SyncNet o con correlación boca–audio: no es confiable con barbas.
 - Arrastre de barba que empieza sobre el labio: estira el bigote.
+- Conservar los parpadeos que trae el generador sin revisarlos uno por uno: en v7 el 1º y el 3º eran asimétricos (parecían guiñada) y el 3º dejaba los ojos entrecerrados ~0.5 s. Lo detectó Rolando.
+- Copiar un parpadeo entero o tomar los ojos del cuadro vecino cuando la cabeza gira: la alineación plana no corrige un giro, y salen manchas y ojos fuera de lugar. Ahora los ojos se buscan en todo el video por pose parecida (como las bocas reales).
+- Máscara ceñida al ojo (deja el pliegue del ojo abierto: doble borde) o ancha (toca sien y pelo): se usa una elipse por ojo, de esquina a esquina y de bajo la ceja a bajo el párpado.
+- Para tapar un parpadeo: mezclar dos referencias de ojos (dobles párpados), máscara con la forma del ojo cerrado (fantasma del párpado) y mezcla a medias en los cuadros de transición (medio parpadeo).
 
 ### Pendiente (siguiente estudio)
 - Medir el presupuesto de tiempo de P8 (fin de turno, cerebro, voz, cara) y el ejercicio de percepción de Rolando.
 - Terminar la prueba de SoulX-FlashHead (Colab T4, v3) y compararla con la v7.
 - Probar 18–22 parpadeos/min mientras habla, en vez de 14 (ver `HUMAN_BEHAVIOR.md`), y comparar con Rolando real.
+- Axira v8 corregida: 3 parpadeos sintetizados ojo por ojo, simétricos (diferencia ≤ 0.04), cierres p/b/m 4/4. Rolando (2:18 am): la mejor, pero "pestañea un poquito rápido" con 7 cuadros (0.28 s, 1 cuadro cerrado). Ahora 10 cuadros (0.4 s): cierra en 3, 2 cerrado, abre en 5 (`--profile 0.7,0.35,0.1,0.03,0.03,0.12,0.3,0.52,0.72,0.9`). Regla: en conversación relajada, el parpadeo ~0.4 s se ve más natural que uno de 0.28 s. **Aprobada por Rolando (12-dic, 2:26 am): "ahora quedó bien".** No está publicada en la web. Quedan 3 cambios de mirada de 1 cuadro al final de los parpadeos quitados (cuadros 10, 76 y 153).
+- Cabeceo de v7: 21° de rango vertical y 14 cambios de dirección en 6.9 s. Hipótesis de exceso; comparar con grabaciones reales antes de corregir.
 - Alinear con MFA en español para tener tiempos por fonema, no solo por palabra.
 - Prueba de Audio2Face-3D con la voz de Axira (necesita GPU NVIDIA; costo por confirmar con Rolando).
 - Áreas 8–12 cuando se decida el camino 3D.

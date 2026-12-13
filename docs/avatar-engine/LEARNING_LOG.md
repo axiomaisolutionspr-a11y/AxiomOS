@@ -113,3 +113,15 @@ medir pelo) y CS229; fast.ai; Hugging Face; MIT 6.S184 laboratorios (entrenar un
 - LatentSync 1.5 (Colab T4; la 1.6 no cupo: OOM) sobre Pro: p/b/m 16/19 vs 15/19, pero nitidez de boca −53 % (Laplaciano 116→54). Descartado. Rolando también prefirió Pro sin LatentSync.
 - Diagnóstico de "boca no coordina": no hay atraso global; la "a" abre menos que la "i" en FlashHead (0.09 vs 0.11; v7 LongCat: 0.16) y la boca sigue abierta en pausas a media frase (92–100 %). Problema de articulación del modelo, no de sincronía.
 - En la web, las respuestas libres usan el video del saludo sin sonido en bucle (AXIRA_LIVE_FACE=false): por eso no coordinan. Solo las 7 grabadas coordinan.
+## 12-dic-2026 — Lección 3: conversar en vivo
+Qué se consultó de verdad: resúmenes de Stivers et al. 2009 (PNAS) y Levinson y Torreira 2015 sobre tiempos entre turnos (~200 ms; latencia de producción ≥600 ms). No se leyeron los artículos completos.
+Aplicado: presupuesto de tiempo para Axira en vivo (< 1.5 s hasta la primera palabra) y criterio de llenar la espera con conducta de escucha (video r0 en QA). Pendiente medirlo. Ver `CONVERSACION_EN_VIVO.md`.
+## 12-dic-2026 — Primera aplicación de la lección 1 a Axira (v8)
+Se midió el saludo de Axira v7 (6.9 s, voz aprobada) contra las reglas de la lección 1:
+- Parpadeo: ≈ 61/min, verificado a ojo; el promedio en conversación es ~26/min.
+- Cierres p/b/m: 4/4.
+- Cabeza: 21° de rango vertical.
+
+Con `blink_edit.py` se quitaron 4 parpadeos y quedaron 3 en cortes de frase (26/min).
+
+Aprendizaje: un video generado puede tener conducta poco natural aunque la boca esté bien. Se audita también la conducta, no solo los labios.
