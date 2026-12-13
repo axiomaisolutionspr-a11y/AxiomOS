@@ -52,14 +52,15 @@ export const COMMAND_SCHEMA = {
   required: ["respuesta", "puntos", "clasificaciones", "acciones", "recordar", "preferencias", "correcciones", "aclaracion"],
   properties: {
     respuesta: { type: "string", description: "Respuesta natural para decirla en voz alta (máx. 3 oraciones)." },
-    puntos: { type: "array", items: { type: "string" }, description: "Detalle para la pantalla (máx. 8). Vacío si no hace falta." },
+    puntos: { type: "array", items: { type: "string" }, description: "Detalle para la pantalla (máx. 8) que NO sea una lista de contactos. Sin ids ni corchetes. Vacío si no hace falta." },
     clasificaciones: {
-      type: "array", description: "Solo cuando la pregunta trata de prospectos/seguimientos: cómo clasificaste a cada contacto que mencionas.",
-      items: { type: "object", additionalProperties: false, required: ["prospectId", "clase", "confianza", "evidencia", "siguiente"], properties: {
+      type: "array", description: "Cada contacto que mencionas va aquí, uno por uno (la pantalla los enumera y los agrupa por prioridad). Nunca los pongas en 'respuesta' ni en 'puntos'.",
+      items: { type: "object", additionalProperties: false, required: ["prospectId", "clase", "prioridad", "confianza", "evidencia", "siguiente"], properties: {
         prospectId: { type: "string" },
         clase: { type: "string", enum: CLASS_KEYS },
+        prioridad: { type: "string", enum: ["alta", "media", "baja"], description: "alta = escribirle hoy; media = esta semana; baja = cuando haya tiempo." },
         confianza: { type: "string", enum: ["alta", "media", "baja"] },
-        evidencia: { type: "string", description: "Cita corta del mensaje del cliente o dato del CRM que lo justifica." },
+        evidencia: { type: "string", description: "Motivo en pocas palabras (máx. 12), con lo que pidió el cliente. Ej.: «Pidió precio del CRM»." },
         siguiente: { type: ["string", "null"], description: "Próxima acción recomendada, o null si no corresponde seguimiento." },
       } },
     },
@@ -110,10 +111,13 @@ export function commandInstructions({ businessName = "AxiomAI Solutions", ownerN
     "ORGANIZAR EL DÍA: citas de hoy por hora, luego clientes con intención real esperando contestación, luego seguimientos vencidos con razón comercial, luego lo que pidió recordar.",
     "ACCIONES: usa SOLO ids que aparecen en <crm>. Un mensaje al cliente (send_message) debe ser corto, cordial, sin precios ni promesas que no estén en los datos. Máximo 6. Citas solo de lunes a viernes, 9:00 a 17:00, 'time' en 24 h.",
     "'aclaracion' solo si sin ella no puedes cumplir (por ejemplo, hay dos Luis). Si puedes avanzar con una suposición razonable, avanza y dila.",
-    "'respuesta' se lee en voz alta: sin listas, sin emojis, sin enlaces, máximo 3 oraciones, natural. El detalle va en 'puntos'.",
+    "'respuesta' se lee en voz alta: sin listas, sin emojis, sin enlaces, máximo 3 oraciones, natural. Si hablas de varios contactos, di cuántos son y cómo los ordenaste, sin nombrarlos a todos.",
+    "LISTAS DE CONTACTOS: cada contacto va en 'clasificaciones' (hasta 40), con 'prioridad', un motivo corto en 'evidencia' y la próxima acción en 'siguiente'. La pantalla los enumera y agrupa por prioridad, así que NO los repitas en 'puntos' ni en 'respuesta'. Nunca escribas ids ni números entre corchetes en ningún texto.",
   ].join("\n");
 }
 
+/** Quita ids internos que la IA a veces escribe en el texto ("César [13]"). */
+export const stripIds = (s) => String(s ?? "").replace(/\s*\[(?:id[: ]*)?(?:\d{1,12}|[0-9a-f-]{8,40}|appt-[\w-]{1,40})\]/gi, "").replace(/\s+([,.;:])/g, "$1").trim();
 const clip = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
 /** Separa la memoria en preferencias, correcciones de clasificación y notas. */
@@ -225,14 +229,24 @@ export function toCommandResults(raw, snap) {
     }
   }
   // Clasificaciones: la del dueño manda sobre la de la IA.
-  const leads = (Array.isArray(data.clasificaciones) ? data.clasificaciones : []).filter((c) => people.has(c?.prospectId) && LEAD_CLASSES[c?.clase]).slice(0, 15)
-    .map((c) => { const own = corrected.get(c.prospectId); const clase = own ?? c.clase;
-      return { prospectId: c.prospectId, name: name(c.prospectId), clase, label: LEAD_CLASSES[clase], confianza: own ? "alta" : c.confianza, evidencia: clip(c.evidencia, 200),
-        siguiente: NO_FOLLOWUP.has(clase) ? null : (c.siguiente ? clip(c.siguiente, 160) : null), byOwner: Boolean(own) }; });
-  const lines = (Array.isArray(data.puntos) ? data.puntos : []).map((l) => clip(l, 240)).filter(Boolean).slice(0, 8);
-  for (const l of leads) if (!lines.some((x) => x.includes(l.name))) lines.push(`${l.name}: ${l.label}${l.byOwner ? " (lo indicaste tú)" : ` (confianza ${l.confianza})`}${l.evidencia ? ` — «${l.evidencia}»` : ""}${l.siguiente ? ` → ${l.siguiente}` : ""}`);
-  const title = clip(data.aclaracion ? `${data.respuesta} ${data.aclaracion}`.trim() : data.respuesta, 700);
-  const results = [{ kind: "answer", title, lines: lines.slice(0, 12) }];
+  const seen = new Set();
+  const rank = { alta: 0, media: 1, baja: 2 };
+  const leads = (Array.isArray(data.clasificaciones) ? data.clasificaciones : [])
+    .filter((c) => people.has(c?.prospectId) && LEAD_CLASSES[c?.clase] && !seen.has(c.prospectId) && seen.add(c.prospectId)).slice(0, 40)
+    .map((c, i) => { const own = corrected.get(c.prospectId); const clase = own ?? c.clase;
+      const noFollow = NO_FOLLOWUP.has(clase);
+      const prioridad = noFollow ? "baja" : (rank[c.prioridad] !== undefined ? c.prioridad : "media");
+      return { prospectId: c.prospectId, name: name(c.prospectId), stage: clip(people.get(c.prospectId)?.stage ?? "", 30), clase, label: LEAD_CLASSES[clase],
+        prioridad, confianza: own ? "alta" : c.confianza, evidencia: stripIds(clip(c.evidencia, 200)),
+        siguiente: noFollow ? null : (c.siguiente ? stripIds(clip(c.siguiente, 160)) : null), byOwner: Boolean(own), order: i }; })
+    .sort((a, b) => rank[a.prioridad] - rank[b.prioridad] || a.order - b.order);
+  const names = leads.map((l) => l.name.toLowerCase());
+  // Un punto que solo repite nombres de la lista sobra: la lista ya los enseña enumerados.
+  const lines = (Array.isArray(data.puntos) ? data.puntos : []).map((l) => stripIds(clip(l, 240))).filter(Boolean)
+    .filter((l) => leads.length === 0 || names.filter((n) => n && l.toLowerCase().includes(n)).length < 2).slice(0, 8);
+  const title = stripIds(clip(data.aclaracion ? `${data.respuesta} ${data.aclaracion}`.trim() : data.respuesta, 700));
+  const contacts = leads.map(({ order: _o, ...l }, i) => ({ n: i + 1, ...l }));
+  const results = [{ kind: "answer", title, lines: lines.slice(0, 12), ...(contacts.length ? { contacts } : {}) }];
   if (steps.length) results.push({ kind: "plan", title: "Esto es lo que te propongo", steps, warnings: dropped.length ? ["Quité una sugerencia que no se pudo verificar en el CRM o que va contra una clasificación tuya."] : [] });
   const remember = (Array.isArray(data.recordar) ? data.recordar : []).map((r) => {
     if (typeof r === "string") return { text: clip(r, 300), dayOffset: null, minutes: null };

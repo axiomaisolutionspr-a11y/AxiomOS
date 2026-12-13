@@ -207,7 +207,8 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
       <CrmControls mode={look.mode} theme={look.theme} hue={look.hue} />
       {mode==="demo"&&<section className="simple-demo" aria-label="Probar el demo"><label>Ejemplo de negocio<select value={sector} onChange={e=>changeSector(e.target.value as Sector)}><option value="optica">Óptica</option><option value="dealer">Dealer de autos</option></select></label><div><button className="simple-button primary" type="button" disabled={editing||saving} onClick={()=>flow===5?reset():advanceDemo()}><Icon name="spark" size={20}/>{["Probar con un mensaje","Ver qué responde Brain","Ver la respuesta del cliente","Ver el recordatorio","Terminar el ejemplo","Probar otra vez"][flow]}</button><small>Una demostración. No envía mensajes reales.</small></div></section>}
       <div className="simple-status" role="status" aria-live="polite">{status}</div>
-      <CrmCommandBar mode={mode} contacts={contacts} appointments={appointments} setDemoRows={fn=>setDemoRows(fn)} showBar={!selected} voiceAccess={voiceAccess} />
+      <CrmCommandBar mode={mode} contacts={contacts} appointments={appointments} setDemoRows={fn=>setDemoRows(fn)} showBar={!selected} voiceAccess={voiceAccess}
+        onOpenContact={id=>{if(!contacts.some(x=>x.id===id))return;choose(id);window.scrollTo({top:0,behavior:"smooth"});}} />
       {!selected?<>
         <section className="simple-heading"><p>AXIOMAI CRM</p><h1>{title}</h1><span>{view==="inicio"?"Tu centro de acción para responder, priorizar y avanzar oportunidades.":view==="clientes"?"Busca un cliente y abre su conversación.":"Aquí están los próximos contactos que programaste."}</span></section>
         <section className="crm-command fx-card" aria-label="Resumen de ventas">

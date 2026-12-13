@@ -10,6 +10,7 @@ import { VOICE_PRICE_CENTS, accessLabel, type AccessState } from "../lib/feature
 import { pickVoice as pickSharedVoice } from "../lib/axira-voice.mjs";
 import { brief, canHearWhileSpeaking, hushKind, shouldBargeIn, spokenLimit, spokenSteps, userPart } from "../lib/axira-bargein.mjs";
 import "./axira-voice.css";
+import AxiraContactList from "./AxiraContactList";
 
 export type VoiceResult = ReturnType<typeof interpretCommand>[number];
 export type VoiceReview = { results: VoiceResult[]; picked: boolean[][]; extra: string[][] };
@@ -60,8 +61,9 @@ const T = {
 type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
-export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false }: {
+export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false, onOpenContact }: {
   lang?: "es" | "en"; interpret: (text: string) => VoiceReview | Promise<VoiceReview>; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
+  onOpenContact?: (prospectId: string) => void;
   examples: string[]; note?: string; floating?: boolean; solo?: boolean;
   access?: VoiceAccess; onFirstUse?: () => Promise<VoiceAccess | null>; onRenew?: () => Promise<{ url?: string; error?: string }>; demoAccess?: boolean;
 }) {
@@ -369,7 +371,10 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
             {e.status === "open" && <div className="axv-plan-actions">
               <button type="button" className="ok" disabled={!e.review!.picked.flat().some(Boolean)} onClick={() => { recRef.current?.abort(); window.speechSynthesis?.cancel(); run(e.id); }}>✓ {c.approve}</button>
               <button type="button" onClick={() => { recRef.current?.abort(); cancelPlan(e.id); }}>{c.cancel}</button></div>}
-          </div> : r.kind === "answer" && r.lines.length > 0 ? <ul key={i} className="axv-lines">{r.lines.map((l, k) => <li key={k}>{l}</li>)}</ul> : null)}
+          </div> : r.kind === "answer" && (r.lines.length > 0 || r.contacts?.length) ? <div key={i}>
+            {r.lines.length > 0 && <ul className="axv-lines">{r.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>}
+            {r.contacts?.length ? <AxiraContactList contacts={r.contacts} lang={lang} onOpen={onOpenContact && !pipWin ? (id) => { minimize(); onOpenContact(id); } : undefined} /> : null}
+          </div> : null)}
           {e.outcome && <ul className="axv-outcome">{e.outcome.map((o, k) => <li key={k} className={o.ok ? "ok" : "bad"}>{o.ok ? "✓" : "✗"} {o.message}</li>)}</ul>}
         </div>)}
         <div ref={listEnd} />
