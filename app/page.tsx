@@ -653,12 +653,6 @@ export default function Home() {
     };
   }, []);
 
-  function openAxira() {
-    const launcher = document.querySelector<HTMLButtonElement>(".axl-launch");
-    if (launcher) launcher.click();
-    else window.location.href = WHATSAPP_URL;
-  }
-
   const navLinks = [
     { href: "#producto", label: t("Producto", "Product") },
     { href: "#industrias", label: t("Industrias", "Industries") },
@@ -835,9 +829,9 @@ export default function Home() {
             </p>
             <div className="ax2-cta-row">
               <a className="ax2-btn ax2-btn-primary" href="#evaluacion">{t("Agenda un demo gratis", "Book a free demo")}</a>
-              <button type="button" className="ax2-btn ax2-btn-ghost" onClick={openAxira}>
-                {t("Habla con Axira ahora", "Talk to Axira now")} →
-              </button>
+              <a className="ax2-btn ax2-btn-ghost" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
+                {t("Escríbele a Axira por WhatsApp", "Message Axira on WhatsApp")} →
+              </a>
             </div>
             <ul className="ax2-trust">
               <li>{t("Activación gratis", "Free activation")}</li>
@@ -921,17 +915,29 @@ export default function Home() {
         <div className="ax2-shell ax2-split ax2-reveal">
           <div className="ax2-split-copy">
             <span className="ax2-kicker">{t("Pruébala tú mismo", "Try it yourself")}</span>
-            <h2>{t("No te lo contamos. Habla con Axira.", "Don't take our word for it. Talk to Axira.")}</h2>
-            <p>{t("La mejor demostración es la real: háblale por voz aquí mismo, escríbele por WhatsApp o llama, y mira cómo te atiende y te da seguimiento.", "The best demo is the real thing: talk to her by voice right here, message on WhatsApp or call, and see how she helps and follows up.")}</p>
+            <h2>{t("No te lo contamos. Escríbele a Axira.", "Don't take our word for it. Message Axira.")}</h2>
+            <p>{t("La mejor demostración es la real: escríbele por WhatsApp y mira cómo te atiende, te agenda y te da seguimiento.", "The best demo is the real thing: message her on WhatsApp and see how she helps, books and follows up.")}</p>
             <div className="ax2-cta-row">
-              <button type="button" className="ax2-btn ax2-btn-primary" onClick={openAxira}>{t("Hablar con Axira", "Talk to Axira")}</button>
-              <a className="ax2-btn ax2-btn-whatsapp" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <a className="ax2-btn ax2-btn-whatsapp" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">{t("Escribir por WhatsApp", "Message on WhatsApp")}</a>
               <a className="ax2-btn ax2-btn-ghost" href="tel:+17874503679">(787) 450-3679</a>
             </div>
           </div>
-          <div className="ax2-media">
-            <LazyVideo src="/videos/axiomai-avatar-new-web.mp4" />
-            <span className="ax2-media-tag"><i />Axira · {t("asistente virtual", "virtual assistant")}</span>
+          <div className="ax2-try">
+            <div className="ax2-card ax2-card-sm ax2-industry">
+              <span className="ax2-icon"><Icon d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.9A8 8 0 1 1 21 12Z" /></span>
+              <h3>WhatsApp</h3>
+              <p>{t("Te contesta en segundos, de día y de noche, en español o inglés.", "Replies in seconds, day and night, in Spanish or English.")}</p>
+            </div>
+            <div className="ax2-card ax2-card-sm ax2-industry">
+              <span className="ax2-icon"><Icon d="M4 5h16v14H4zM4 10h16M9 10v9" /></span>
+              <h3>{t("Directo a tu CRM", "Straight to your CRM")}</h3>
+              <p>{t("Cada conversación queda guardada con su etapa y su próximo paso.", "Every conversation is saved with its stage and next step.")}</p>
+            </div>
+            <div className="ax2-card ax2-card-sm ax2-industry">
+              <span className="ax2-icon"><Icon d="M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14l-3-3" /></span>
+              <h3>{t("Seguimiento automático", "Automatic follow-up")}</h3>
+              <p>{t("Si el cliente no contesta, Axira le escribe de nuevo en el momento correcto.", "If the customer goes quiet, Axira follows up at the right time.")}</p>
+            </div>
           </div>
         </div>
       </section>
