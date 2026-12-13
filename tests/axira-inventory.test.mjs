@@ -104,7 +104,7 @@ const SPECS = [
 
 test("identificación completa: edición, cabina, motor y tracción en la respuesta", () => {
   const reply = answerFromInventory(SPECS, "¿Tienes una Tacoma 4x4?");
-  assert.match(reply, /Toyota Tacoma SR5 2016 \(doble cabina \(crew\), 4 puertas, 3\.5L V6, 4x4\)/);
+  assert.match(reply, /Toyota Tacoma SR5 2016 \(doble cabina, 4 puertas, 3\.5L V6, 4x4\)/);
   assert.match(answerFromInventory(SPECS, "busco una pickup doble cabina"), /Tacoma SR5/);
   assert.match(answerFromInventory(SPECS, "tienen algo híbrido?"), /RAV4 XLE 2020[\s\S]*híbrido/);
   assert.match(answerFromInventory(SPECS, "tienen guaguas AWD?"), /RAV4/);
