@@ -6,9 +6,9 @@ const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 export async function sendAppointmentAlert(a: { texto: string; nombre: string; telefono?: string; correo?: string; empresa?: string; motivo?: string; canal: string }) {
   try {
-    if (String(process.env.EMAIL_ENABLED || "").toLowerCase() !== "true") return { sent: false, reason: "EMAIL_DISABLED" };
+    if (String(process.env.EMAIL_ENABLED || "").toLowerCase() !== "true") { console.log("APPOINTMENT_ALERT_SKIPPED EMAIL_DISABLED"); return { sent: false, reason: "EMAIL_DISABLED" }; }
     const key = process.env.RESEND_API_KEY, from = process.env.EMAIL_ALERT_FROM, to = process.env.EMAIL_ALERT_TO;
-    if (!key || !from || !to) return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
+    if (!key || !from || !to) { console.log("APPOINTMENT_ALERT_SKIPPED EMAIL_NOT_CONFIGURED"); return { sent: false, reason: "EMAIL_NOT_CONFIGURED" }; }
     const lines = [
       `Cuándo: ${a.texto} (hora de Puerto Rico)`,
       `Cliente: ${a.nombre}${a.empresa ? ` · ${a.empresa}` : ""}`,
@@ -25,6 +25,13 @@ export async function sendAppointmentAlert(a: { texto: string; nombre: string; t
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from, to: [to], subject: `📅 Nueva cita: ${a.nombre} · ${a.texto}`, text: lines.join("\n"), html }),
     });
+    if (res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { id?: string };
+      console.log("APPOINTMENT_ALERT_SENT", body.id || "");
+    } else {
+      const detail = (await res.text().catch(() => "")).slice(0, 300);
+      console.error("APPOINTMENT_ALERT_REJECTED", res.status, detail);
+    }
     return { sent: res.ok };
   } catch (error) {
     console.error("APPOINTMENT_ALERT_FAILED", error instanceof Error ? error.message : error);
