@@ -33,3 +33,6 @@
 .mi-ok{padding:10px 12px;border-radius:10px;background:#e7f8ee;color:#0f6b34;font-weight:700}
 .mi-alert{padding:10px 12px;border-radius:10px;background:#fdecec;color:#9b1c1c}
 @media (max-width:760px){.mi-header{flex-direction:column}.mi-grid{grid-template-columns:1fr}}
+/* Teléfono: los textos largos (enlaces de Facebook) ya no ensanchan la página ni cortan los mensajes. */
+.mi-page{overflow-x:hidden}.mi-grid>*,.mi-step{min-width:0}
+.mi-thread li p,.mi-list a span{overflow-wrap:anywhere;word-break:break-word}

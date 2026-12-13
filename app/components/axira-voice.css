@@ -105,3 +105,6 @@
 .axv-solo-link{margin-top:18px;color:#93c5fd;font-size:15px}
 .axv-panel.solo{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
 @media(max-width:600px){.axv-panel.solo{top:auto;bottom:0;transform:translateX(-50%);border-radius:22px 22px 0 0}}
+
+/* El botón grande de Axira dentro del CRM con efectos: sin el recuadro oscuro que el tema pone a todos los botones. */
+main.crm-workspace.fx button.axv-bigorb.axv-bigorb{background:none!important;border:0!important;box-shadow:none!important}
