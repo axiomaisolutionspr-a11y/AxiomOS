@@ -2,7 +2,7 @@
 // "Habla con tu CRM": una barra para pedir las cosas (escritas o dictadas) en vez de buscar botones.
 // Las consultas se contestan de una vez. Lo que cambia algo sale como plan y solo se aplica al aprobarlo.
 // Desde aquí no se le escribe a ningún cliente.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { dayLabel, interpretCommand, timeToMinutes } from "../../lib/crm-commands.js";
 import { describeCheck, localDateString, localParts, localToUtc } from "../../lib/crm/agenda.mjs";
