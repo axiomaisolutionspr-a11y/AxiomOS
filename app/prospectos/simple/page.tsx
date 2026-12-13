@@ -8,6 +8,7 @@ import { crmLook } from "../_fx/crm-look";
 import { loadChannelStates } from "../../lib/axira-channels.mjs";
 import { cleanCallerName, cleanCompany, cleanNextAction } from "../../lib/insight-clean.mjs";
 import { Channel, Contact, STAGES, cleanNotes, nextAction, phoneKey, summaryFromNotes } from "../../lib/crm/model";
+import { isEmptyCall } from "../../lib/call-signal.mjs";
 export const dynamic = "force-dynamic";
 export default async function SimpleCRMPage() {
   if (!process.env.DATABASE_URL) return <main style={{padding:32}}><h1>Tu CRM está protegido</h1><p>Esta vista necesita la conexión del CRM para mostrar tus contactos.</p><a href="/prospectos/demo">Abrir el demo con datos ficticios</a></main>;
@@ -40,15 +41,18 @@ export default async function SimpleCRMPage() {
       const cs = calls.filter(c=>c.prospect_id===p.id);
       const messages = [
         ...wa.map(w=>({id:`wa-${w.id}`,text:String(w.message),at:new Date(w.created_at).toISOString(),incoming:w.role==="user",channel:"WhatsApp" as Channel})),
-        ...cs.map(c=>({id:`call-${c.id}`,text:String(c.call_summary || c.call_reason || "Llamada recibida"),at:new Date(c.created_at).toISOString(),incoming:true,channel:"Llamada" as Channel})),
+        ...cs.map(c=>({id:`call-${c.id}`,text:isEmptyCall(c.call_summary) ? "Llamada sin conversación: colgó en el saludo de Axira." : String(c.call_summary || c.call_reason || "Llamada recibida"),at:new Date(c.created_at).toISOString(),incoming:true,channel:"Llamada" as Channel})),
       ].sort((a,b)=>new Date(b.at).getTime()-new Date(a.at).getTime());
+      // Las llamadas en las que nadie habló no cuentan como mensaje nuevo ni como «lo que necesita».
+      const empty=new Set(cs.filter(c=>isEmptyCall(c.call_summary)).map(c=>`call-${c.id}`));
+      const real=messages.filter(m=>m.incoming && !empty.has(m.id));
       const notes = String(p.crm_notes || "");
       const contact: Contact = {id:p.id,name:cleanCallerName(p.caller_name) || "Contacto sin identificar",company:cleanCompany(p.caller_company) || "",phone:p.caller_phone || "",
         stage:STAGES.includes(p.crm_stage) ? p.crm_stage : "Nuevo",assignee:p.assigned_to || "",followUpAt:p.follow_up_at ? new Date(p.follow_up_at).toISOString() : null,
-        lastSeenAt:new Date(p.last_seen_at).toISOString(),notes:cleanNotes(notes),request:messages.find(m=>m.incoming)?.text.slice(0,220) || summaryFromNotes(notes),
-        nextAction:"",unread:messages.filter(m=>m.incoming && new Date(m.at).getTime()>reviewed).length,
+        lastSeenAt:new Date(p.last_seen_at).toISOString(),notes:cleanNotes(notes),request:real[0]?.text.slice(0,220) || summaryFromNotes(notes),
+        nextAction:"",unread:real.filter(m=>new Date(m.at).getTime()>reviewed).length,
         channel:messages[0]?.channel || "Web",messages:messages.slice(0,30)};
-      contact.nextAction = cleanNextAction(cs[0]?.next_action) || nextAction(contact);
+      contact.nextAction = (cs[0] && !isEmptyCall(cs[0].call_summary) ? cleanNextAction(cs[0].next_action) : "") || nextAction(contact);
       return contact;
     });
   } catch {
