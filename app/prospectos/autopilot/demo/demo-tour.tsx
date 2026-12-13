@@ -119,6 +119,7 @@ export default function DemoTour({ lang, catalog, profile = "axiomai" }: { lang:
     </section>
 
     <CommandBar t={t} lang={lang} state={state} setState={setState} log={log} go={go} />
+    <AxiraLiveDemo lang={lang} state={state} />
 
     <nav aria-label={t.title} className="flex gap-2 overflow-x-auto">
       {SECTIONS.map((s) => <button key={s} type="button" aria-current={section === s ? "page" : undefined} onClick={() => go(s)}
@@ -337,6 +338,8 @@ function Conversations({ t, lang, catalog, state, setState, selected, opened, se
           <button type="button" className="rounded-lg px-3 py-1.5 text-xs" onClick={() => setAdvice(null)}>{t.brainClose}</button>
         </div>
       </div>}
+
+      <AsisteDemo lang={lang} state={state} contactId={selected} messages={all} canUse={!thread.transferred} onUse={setDraft} />
 
       {!thread.transferred && <>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1406,4 +1409,167 @@ function AxiraPanel({ lang, t, state, setState, log, openContact }: { lang: Lang
       </li>)}</ul> : <p className="mt-3 text-sm text-slate-500">{a.optNone}</p>}
     </section>
   </div>;
+}
+
+// ───────────── Axira con IA real: Axira Asiste por contacto y "Habla con Axira" por voz ─────────────
+// La IA solo recibe los datos ficticios del demo (lo que ves en pantalla). No envía nada a nadie.
+const IA = {
+  es: {
+    asisteTitle: "Axira Asiste (IA)", asisteIntro: "Pregúntale a Axira sobre este cliente: lee la conversación y te aconseja.",
+    asisteSugs: ["¿Qué le contesto?", "¿Está interesado de verdad?", "¿Qué hago para cerrar la venta?", "Redáctale un seguimiento amable."],
+    placeholder: "Escribe tu pregunta…", ask: "Preguntar", thinking: "Axira está pensando…", useDraft: "Usar el mensaje como borrador",
+    liveBtn: "Habla con Axira (IA)", liveTitle: "Axira en vivo", liveIntro: "Pregúntale lo que quieras del negocio: a quién atender primero, cómo va el día o qué decirle a un cliente.",
+    talk: "Tocar y hablar", listening: "Te escucho…", speaking: "Hablando…", stop: "Parar", close: "Cerrar", noMic: "Este navegador no reconoce la voz; escribe la pregunta.",
+    liveSugs: ["¿A quién atiendo primero hoy?", "¿Cómo va el negocio?", "¿Qué clientes están por cerrar?"],
+    note: "Demo con IA real y datos ficticios. Axira no envía mensajes: tú apruebas.",
+  },
+  en: {
+    asisteTitle: "Axira Assist (AI)", asisteIntro: "Ask Axira about this client: she reads the conversation and advises you.",
+    asisteSugs: ["What should I reply?", "Are they really interested?", "How do I close the sale?", "Draft a friendly follow-up."],
+    placeholder: "Type your question…", ask: "Ask", thinking: "Axira is thinking…", useDraft: "Use the message as draft",
+    liveBtn: "Talk to Axira (AI)", liveTitle: "Axira live", liveIntro: "Ask anything about the business: who to attend first, how the day is going or what to tell a client.",
+    talk: "Tap and talk", listening: "Listening…", speaking: "Speaking…", stop: "Stop", close: "Close", noMic: "This browser can't recognize speech; type the question.",
+    liveSugs: ["Who should I attend first today?", "How is the business doing?", "Which clients are close to buying?"],
+    note: "Demo with real AI and fictional data. Axira doesn't send messages: you approve.",
+  },
+};
+
+function demoContext(state: St, lang: Lang, contactId?: string, messages?: Extra[]): string {
+  const stages = demoText(lang).stages as Record<string, string>;
+  const name = (id: string) => state.prospects.find((p) => p.id === id)?.name ?? id;
+  const lines: string[] = [];
+  const now = prNow();
+  lines.push(`Hora actual en Puerto Rico: ${minutesToTime(now.minutes)}.`);
+  lines.push("CLIENTES:");
+  for (const p of state.prospects) {
+    const th = state.threads.find((x) => x.prospectId === p.id);
+    lines.push(`- ${p.name} | ${pick(p.business, lang)} | canal ${p.channel} | etapa ${stages[p.stage] ?? p.stage}${p.consent ? "" : " | PIDIÓ LA BAJA (no escribirle)"}${th?.unread ? ` | ${th.unread} mensaje(s) sin contestar` : ""} | nota: ${pick(p.note, lang)}`);
+  }
+  const fu = state.followups.filter((f) => !f.done);
+  if (fu.length) { lines.push("SEGUIMIENTOS:"); fu.forEach((f) => lines.push(`- ${name(f.prospectId)}: ${pick(f.task, lang)} (${f.dueInHours < 0 ? `vencido hace ${-f.dueInHours} h` : `en ${f.dueInHours} h`})`)); }
+  if (state.appointments.length) { lines.push("CITAS:"); state.appointments.forEach((a) => lines.push(`- ${name(a.prospectId)}: ${a.dayOffset === 0 ? "hoy" : a.dayOffset === 1 ? "mañana" : `en ${a.dayOffset} días`} ${a.time}, ${a.kind}, ${pick(a.place, lang)}${a.confirmed ? ", confirmada" : ""}`)); }
+  if (state.inventory.length) { lines.push("INVENTARIO:"); state.inventory.forEach((i) => lines.push(`- ${pick(i.name, lang)}: ${i.stock} (mínimo ${i.min})${i.price != null ? `, $${i.price}` : ", precio lo confirma el vendedor"}`)); }
+  if (contactId && messages?.length) {
+    lines.push(`CONVERSACIÓN CON ${name(contactId)} (la más reciente al final):`);
+    messages.filter((m) => m.from !== "system").slice(-14).forEach((m) => lines.push(`${m.from === "client" ? "Cliente" : m.from === "axira" ? "Axira" : "Vendedor"}: ${m.text}`));
+  }
+  return lines.join("\n").slice(0, 8800);
+}
+
+async function askDemo(body: { question: string; context: string; mode: "asiste" | "voz"; language: Lang; history?: Array<{ role: "user" | "assistant"; text: string }> }) {
+  try {
+    const r = await fetch("/api/autopilot/demo-axira", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({})) as { ok?: boolean; text?: string; error?: string };
+    return d.ok && d.text ? { ok: true as const, text: d.text } : { ok: false as const, error: d.error ?? "Axira no pudo contestar." };
+  } catch { return { ok: false as const, error: "Sin conexión con Axira." }; }
+}
+
+function AsisteDemo({ lang, state, contactId, messages, canUse, onUse }: { lang: Lang; state: St; contactId: string; messages: Extra[]; canUse: boolean; onUse: (t: string) => void }) {
+  const c = IA[lang];
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [ans, setAns] = useState<{ id: string; q: string; text: string; error?: boolean } | null>(null);
+  const shown = ans?.id === contactId ? ans : null;
+  const draft = shown && !shown.error ? shown.text.match(/Mensaje:\s*[«"“]?([\s\S]+?)[»"”]?\s*$/m)?.[1]?.trim() : null;
+  const ask = async (question: string) => {
+    if (!question.trim() || busy) return;
+    setBusy(true);
+    const r = await askDemo({ question, context: demoContext(state, lang, contactId, messages), mode: "asiste", language: lang });
+    setAns({ id: contactId, q: question, text: r.ok ? r.text : r.error, error: !r.ok }); setBusy(false); setQ("");
+  };
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="flex w-fit items-center gap-2 rounded-full border border-violet-300 bg-violet-50 px-3 py-1.5 text-sm font-semibold text-violet-800">✨ {c.asisteTitle}</button>;
+  return <div className="grid gap-2 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-950">
+    <div className="flex items-center justify-between gap-2"><strong>✨ {c.asisteTitle}</strong><button type="button" className="text-xs underline" onClick={() => setOpen(false)}>{c.close}</button></div>
+    <p className="text-xs">{c.asisteIntro}</p>
+    <div className="flex flex-wrap gap-2">{c.asisteSugs.map((s) => <button key={s} type="button" disabled={busy} onClick={() => ask(s)} className="rounded-full border border-violet-300 bg-white px-3 py-1 text-xs font-semibold">{s}</button>)}</div>
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
+      <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={600} placeholder={c.placeholder} className="min-w-0 flex-1 rounded-lg border border-violet-300 bg-white px-3 py-2" />
+      <button type="submit" disabled={busy || !q.trim()} className="rounded-lg bg-violet-600 px-3 py-2 font-semibold text-white disabled:opacity-50">{c.ask}</button>
+    </form>
+    {busy && <p className="text-xs italic">{c.thinking}</p>}
+    {shown && <div className={`rounded-lg p-3 ${shown.error ? "bg-amber-100 text-amber-900" : "bg-white"}`}>
+      <p className="text-xs font-semibold text-violet-700">{shown.q}</p>
+      <p className="mt-1 whitespace-pre-line">{shown.text}</p>
+      {draft && canUse && <button type="button" className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => onUse(draft)}>{c.useDraft}</button>}
+    </div>}
+    <p className="text-[11px] text-violet-700">{c.note}</p>
+  </div>;
+}
+
+type Rec = { start: () => void; abort: () => void; stop: () => void; lang: string; interimResults: boolean; maxAlternatives: number;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+
+function AxiraLiveDemo({ lang, state }: { lang: Lang; state: St }) {
+  const c = IA[lang];
+  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "listening" | "thinking" | "speaking">("idle");
+  const [chat, setChat] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
+  const [typed, setTyped] = useState("");
+  const [err, setErr] = useState("");
+  const recRef = useRef<Rec | null>(null);
+  const stRef = useRef(state);
+  useEffect(() => { stRef.current = state; }, [state]);
+  useEffect(() => () => { recRef.current?.abort(); if (typeof window !== "undefined") window.speechSynthesis?.cancel(); }, []);
+
+  const say = (text: string) => {
+    const synth = window.speechSynthesis;
+    if (!synth) { setPhase("idle"); return; }
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[*#•]/g, ""));
+    const want = lang === "en" ? "en" : "es";
+    const voices = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(want));
+    const v = voices.find((x) => /karina|paloma|es-pr|es-us/i.test(`${x.name} ${x.lang}`)) ?? voices[0];
+    if (v) u.voice = v;
+    u.lang = v?.lang ?? (lang === "en" ? "en-US" : "es-US");
+    u.onend = () => setPhase("idle"); u.onerror = () => setPhase("idle");
+    setPhase("speaking"); synth.speak(u);
+  };
+  const ask = async (question: string) => {
+    if (!question.trim()) return;
+    setErr(""); setPhase("thinking");
+    const history = chat.slice(-6);
+    setChat((h) => [...h, { role: "user", text: question }]);
+    const r = await askDemo({ question, context: demoContext(stRef.current, lang), mode: "voz", language: lang, history });
+    if (!r.ok) { setErr(r.error); setPhase("idle"); return; }
+    setChat((h) => [...h, { role: "assistant", text: r.text }]);
+    say(r.text);
+  };
+  const listen = () => {
+    const W = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
+    const R = W.SpeechRecognition ?? W.webkitSpeechRecognition;
+    if (!R) { setErr(c.noMic); return; }
+    window.speechSynthesis?.cancel();
+    const rec = new R();
+    rec.lang = lang === "en" ? "en-US" : "es-PR"; rec.interimResults = false; rec.maxAlternatives = 1;
+    let heard = "";
+    rec.onresult = (e) => { heard = e.results[0]?.[0]?.transcript ?? ""; };
+    rec.onerror = () => setPhase("idle");
+    rec.onend = () => { if (heard.trim()) void ask(heard); else setPhase("idle"); };
+    recRef.current = rec; setErr(""); setPhase("listening"); rec.start();
+  };
+  const stop = () => { recRef.current?.abort(); window.speechSynthesis?.cancel(); setPhase("idle"); };
+
+  if (!open) return <button type="button" onClick={() => { setOpen(true); window.speechSynthesis?.getVoices(); }}
+    className="flex w-fit items-center gap-2 justify-self-start rounded-full bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2 text-sm font-bold text-white shadow">🟣 {c.liveBtn}</button>;
+  const orb = phase === "listening" ? "scale-110 animate-pulse" : phase === "thinking" ? "animate-spin" : phase === "speaking" ? "animate-pulse" : "";
+  return <section className="grid gap-3 rounded-2xl bg-slate-950 p-5 text-white shadow-lg">
+    <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{c.liveTitle}</h2>
+      <button type="button" className="rounded-lg bg-white/10 px-3 py-1 text-sm" onClick={() => { stop(); setOpen(false); }}>{c.close}</button></div>
+    <p className="text-sm text-slate-300">{c.liveIntro}</p>
+    <div className="flex flex-col items-center gap-3 py-2">
+      <button type="button" aria-label={c.talk} onClick={phase === "idle" ? listen : stop}
+        className={`h-28 w-28 rounded-full bg-[radial-gradient(circle_at_35%_30%,#c4b5fd,#7c3aed_45%,#1e3a8a)] shadow-[0_0_40px_rgba(124,58,237,.6)] transition ${orb}`} />
+      <span className="text-sm font-semibold">{phase === "listening" ? c.listening : phase === "thinking" ? IA[lang].thinking : phase === "speaking" ? c.speaking : c.talk}</span>
+      {phase !== "idle" && <button type="button" className="rounded-lg bg-white/10 px-3 py-1 text-xs" onClick={stop}>{c.stop}</button>}
+    </div>
+    <div className="flex flex-wrap gap-2">{c.liveSugs.map((s) => <button key={s} type="button" disabled={phase !== "idle"} onClick={() => ask(s)} className="rounded-full bg-white/10 px-3 py-1 text-xs">{s}</button>)}</div>
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const v = typed; setTyped(""); void ask(v); }}>
+      <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={600} placeholder={c.placeholder} className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-white placeholder:text-slate-400" />
+      <button type="submit" disabled={phase !== "idle" || !typed.trim()} className="rounded-lg bg-violet-600 px-3 py-2 text-sm font-semibold disabled:opacity-50">{c.ask}</button>
+    </form>
+    {err && <p className="rounded-lg bg-amber-500/20 p-2 text-sm text-amber-200">{err}</p>}
+    {chat.length > 0 && <ul className="grid max-h-64 gap-2 overflow-y-auto text-sm">{chat.slice(-8).map((m, i) => <li key={i} className={m.role === "user" ? "justify-self-end rounded-xl bg-blue-600 px-3 py-2" : "rounded-xl bg-white/10 px-3 py-2"}>{m.text}</li>)}</ul>}
+    <p className="text-[11px] text-slate-400">{c.note}</p>
+  </section>;
 }
