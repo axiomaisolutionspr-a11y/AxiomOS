@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { validateInventoryInput } from "../../../lib/axira-inventory.mjs";
 import { neonCatalogDb } from "../../../lib/axira-catalog-store.js";
-import { createInventoryItem, INVENTORY_TENANT, setInventoryStatus, updateInventoryItem } from "../../../lib/axira-inventory-store.js";
+import { addToCatalog, createInventoryItem, INVENTORY_TENANT, setInventoryStatus, updateInventoryItem } from "../../../lib/axira-inventory-store.js";
 import { commercialIdentityAuth } from "../../../lib/commercial-identity-auth";
 import { commercialIdentityDatabase, commercialMember, commercialOfferWriterDatabase } from "../../../lib/commercial-identity";
 
@@ -35,15 +35,17 @@ export async function saveInventoryItem(formData: FormData) {
   const { writer, actor } = await requireOwner();
   const id = String(formData.get("id") ?? "").trim();
   const field = (name: string) => String(formData.get(name) ?? "");
-  const result = validateInventoryInput({
-    kind: field("kind"), bodyType: field("bodyType"), make: field("make"), model: field("model"), year: field("year"),
-    mileage: field("mileage"), color: field("color"), transmission: field("transmission"), price: field("price"),
-    downPayment: field("downPayment"), monthlyPayment: field("monthlyPayment"), financing: field("financing"),
-    description: field("description"), stockNumber: field("stockNumber"), status: field("status"),
-  });
+  const names = ["kind", "vin", "make", "model", "edition", "year", "category", "bodyType", "cabType", "doors", "seats", "engine",
+    "cylinders", "displacementL", "horsepower", "fuel", "drivetrain", "transmission", "mileage", "color", "interiorColor",
+    "condition", "titleStatus", "owners", "accidentHistory", "warranty", "marbete", "price", "downPayment", "monthlyPayment",
+    "paymentTermMonths", "financing", "features", "description", "photoUrl", "cost", "stockNumber", "arrivedOn", "status"];
+  const result = validateInventoryInput(Object.fromEntries(names.map((n) => [n, field(n)])));
   if (!result.ok || !result.value) back({ error: result.error || "Revisa los datos.", editar: id || undefined }, "#formulario");
   const value = result.value;
-  const name = [value.make, value.model, value.year].filter(Boolean).join(" ");
+  const name = [value.make, value.model, value.edition, value.year].filter(Boolean).join(" ");
+  // La identificación también alimenta el catálogo de referencia (año, marca, modelo, edición). Si falla, no importa.
+  if (value.kind === "vehiculo") await addToCatalog(writer, value, value.vin ? "vin" : "inventario").catch((error: { code?: string }) =>
+    console.error("VEHICLE_CATALOG_WRITE_FAILED", error?.code ?? "unknown"));
   try {
     if (id) {
       await updateInventoryItem(writer, INVENTORY_TENANT, id, value, actor);
