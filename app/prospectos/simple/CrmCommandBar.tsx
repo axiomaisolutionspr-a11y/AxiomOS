@@ -4,7 +4,7 @@
 // Desde aquí no se le escribe a ningún cliente.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { dayLabel, interpretCommand, timeToMinutes } from "../../lib/crm-commands.js";
+import { interpretCommand, timeToMinutes } from "../../lib/crm-commands.js";
 import { describeCheck, localDateString, localParts, localToUtc } from "../../lib/crm/agenda.mjs";
 import { Contact, STAGES, isClosed, phoneKey } from "../../lib/crm/model";
 import { runCommandSteps, type CommandStep } from "./command-actions";
@@ -343,7 +343,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
       </li>)}
     </ol>}
     {alerts}
-    <p className="crm-talk-foot">{mode === "demo" ? "Demo: los cambios se quedan en esta pantalla." : `Hoy ${dayLabel(0, localParts(new Date()).dow)} ${today} · la agenda acepta citas de lunes a viernes, 9:00 a 5:00.`}</p>
+    <p className="crm-talk-foot">{mode === "demo" ? "Demo: los cambios se quedan en esta pantalla." : `Hoy: ${["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][localParts(new Date()).dow]} ${today} · la agenda acepta citas de lunes a viernes, 9:00 a 5:00.`}</p>
   </section>
   {list && <section id="axira-lista" className="acl-page" data-fx-off aria-label="Lista de Axira">
     <div className="acl-page-head"><div><span>LISTA DE AXIRA · {list.contacts.length}</span><p>{list.title}</p></div>
