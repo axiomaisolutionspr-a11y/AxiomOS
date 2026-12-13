@@ -234,7 +234,7 @@ export function answerFromInventory(items, message, { language = "es", maxChars 
   }
   const alternatives = sortForList(available.filter((i) => i.kind === "vehiculo")).slice(0, maxItems);
   const offer = alternatives.length
-    ? [en ? "Right now we have:" : "Ahora mismo tenemos:", ...alternatives.map(bullet), en ? "Is any of these of interest?" : "¿Le interesa alguna de estas opciones?"]
+    ? [en ? "This is what we have:" : "Lo que tenemos ahora:", ...alternatives.map(bullet), en ? "Is any of these of interest?" : "¿Le interesa alguna de estas opciones?"]
     : [en ? "Would you like us to let you know when one comes in?" : "¿Quiere que le avisemos cuando entre una?"];
   if (m.overBudget.length && m.question.maxPrice) {
     const cheapest = sortForList(m.overBudget)[0];
