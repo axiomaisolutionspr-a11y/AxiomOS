@@ -27,7 +27,7 @@ const es = {
   effects3dHint: "Profundidad: lo que tocas se eleva.", effectsCalmHint: "Sin profundidad: solo se ilumina el borde de lo que tocas.",
   themes: { azul: "Azul", cian: "Cian", violeta: "Violeta", esmeralda: "Esmeralda", dorado: "Dorado", claro: "Claro" } as Record<string, string>,
   logoLabel: "AxiomAI Solutions",
-  navLabel: "Menú principal", navPanel: "Panel", navCatalog: "Centro Comercial", navDemo: "Demostración", navBrain: "Brain", brainButton: "Abrir Brain, tu asistente de negocio", backToCrm: "← Volver al CRM", navOptOut: "Bajas de WhatsApp",
+  navLabel: "Menú principal", navPanel: "Panel", navCatalog: "Centro Comercial", navDemo: "Demostración", navInventory: "Inventario", navBrain: "Brain", brainButton: "Abrir Brain, tu asistente de negocio", backToCrm: "← Volver al CRM", navOptOut: "Bajas de WhatsApp",
   brain: {
     analyzeTitle: "Analizar una conversación", analyzeHint: "Pega una conversación de Axira (o de tu equipo) con un cliente. Brain te dice qué quiere, cómo lo hizo Axira y qué responder. No se guarda.", analyzePh: "Cliente: Hola, ¿cuánto cuesta?\nAxira: …", analyzeBtn: "Analizar (1 pregunta)", analyzeOpen: "Analizar una conversación", analyzeClose: "Volver a preguntas",
     title: "Brain", subtitle: "Tu asistente de negocio. Pregúntale por tus ofertas, prospectos, planes y cómo usar el CRM.",
@@ -194,7 +194,7 @@ const en: Dict = {
   effects3dHint: "Depth: what you touch lifts up.", effectsCalmHint: "No depth: only the border of what you touch lights up.",
   themes: { azul: "Blue", cian: "Cyan", violeta: "Violet", esmeralda: "Emerald", dorado: "Gold", claro: "Light" },
   logoLabel: "AxiomAI Solutions",
-  navLabel: "Main menu", navPanel: "Dashboard", navCatalog: "Commercial Center", navDemo: "Demo tour", navBrain: "Brain", brainButton: "Open Brain, your business assistant", backToCrm: "← Back to the CRM", navOptOut: "WhatsApp opt-outs",
+  navLabel: "Main menu", navPanel: "Dashboard", navCatalog: "Commercial Center", navDemo: "Demo tour", navInventory: "Inventory", navBrain: "Brain", brainButton: "Open Brain, your business assistant", backToCrm: "← Back to the CRM", navOptOut: "WhatsApp opt-outs",
   brain: {
     analyzeTitle: "Analyze a conversation", analyzeHint: "Paste a conversation between Axira (or your team) and a client. Brain tells you what they want, how Axira did and what to reply. It is not saved.", analyzePh: "Client: Hi, how much is it?\nAxira: …", analyzeBtn: "Analyze (1 question)", analyzeOpen: "Analyze a conversation", analyzeClose: "Back to questions",
     title: "Brain", subtitle: "Your business assistant. Ask about your offers, prospects, plans and how to use the CRM.",
