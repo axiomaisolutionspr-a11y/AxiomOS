@@ -139,7 +139,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
         if (!t.text) { notes[i].push(`No se le puede escribir a ${name}: ${t.error ?? "WhatsApp no lo permite."}`); return []; }
         if (seen.has(a.prospectId)) return [];
         seen.add(a.prospectId);
-        notes[i].push(`A ${name} no le puede llegar tu texto porque pasaron más de 24 horas; le llegaría la plantilla aprobada, que puede tener costo.`);
+        notes[i].push(`A ${name} no le puede llegar tu texto porque pasaron más de 24 horas; le llegaría la plantilla aprobada. Meta cobra menos de medio centavo por cada plantilla (alrededor de $0.004).`);
         return [{ ...s, action: { type: "send_template", prospectId: a.prospectId, text: t.text }, label: `Enviarle a ${name} la plantilla de seguimiento: «${t.text}»` }];
       });
       return { ...r, steps };
