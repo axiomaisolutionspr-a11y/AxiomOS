@@ -16,7 +16,7 @@
 .crm-workspace.fx .crm-fx-controls { margin: 0 0 16px; justify-content: flex-end; }
 
 /* Superficies (cristal) */
-.crm-workspace.fx :is(.simple-client, .simple-request, .simple-form, .simple-empty, .simple-search, .simple-messages article, .simple-demo, .axira-channels, .simple-status:not(:empty)) {
+.crm-workspace.fx :is(.simple-client, .simple-request, .simple-notes-card, .simple-form, .simple-empty, .simple-search, .simple-messages article, .simple-demo, .axira-channels, .simple-status:not(:empty)) {
   background: var(--fx-glass);
   border-color: var(--fx-line);
   color: var(--fx-ink);
@@ -26,9 +26,9 @@
 .crm-workspace.fx .simple-client:hover { border-color: rgb(var(--fx-a) / 0.7); box-shadow: var(--fx-ring); }
 
 /* Textos */
-.crm-workspace.fx :is(.simple-heading h1, .simple-person-heading h1, .simple-client-copy strong, .simple-request > p, .simple-form h2, .simple-empty h2, .next-action-card strong) { color: var(--fx-ink); }
+.crm-workspace.fx :is(.simple-heading h1, .simple-person-heading h1, .simple-client-copy strong, .simple-request > p, .simple-notes-card .simple-notes, .simple-form h2, .simple-empty h2, .next-action-card strong) { color: var(--fx-ink); }
 .crm-workspace.fx :is(.simple-heading > span, .simple-client-copy > span, .simple-person-heading p, .simple-person-heading > div > span, .simple-help, .simple-results, .simple-form label > span, .simple-messages small, .next-action-card small, .simple-footer, .simple-history > p, .client-next) { color: var(--fx-muted) !important; }
-.crm-workspace.fx :is(.simple-heading > p, .simple-request > span, .next-action-card span, .client-company, .simple-client-copy small, .simple-messages strong, .client-next b) { color: rgb(var(--fx-tint)) !important; }
+.crm-workspace.fx :is(.simple-heading > p, .simple-request > span, .simple-notes-card > span, .next-action-card span, .client-company, .simple-client-copy small, .simple-messages strong, .client-next b) { color: rgb(var(--fx-tint)) !important; }
 .crm-workspace.fx :is(.simple-back, .simple-history > summary, .simple-footer details a, .simple-footer details button, .simple-open) { color: rgb(var(--fx-tint)); }
 .crm-workspace.fx .client-next { border-top-color: var(--fx-line); }
 .crm-workspace.fx .simple-footer { border-top-color: var(--fx-line); }
