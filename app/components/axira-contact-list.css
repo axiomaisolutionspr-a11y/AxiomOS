@@ -1,43 +1,44 @@
 /* Lista priorizada de contactos de Axira. Hereda el color del texto para verse bien en oscuro y en claro.
+/* OJO: prefijo «acl-» (no «axl-»): «.axl» ya lo usa Axira en vivo (axira-live.css, position:fixed) y la lista se quedaba flotando encima de todo. */
    Blindada contra los efectos 3D y los estilos generales de botones del CRM (no se inclina, no se hunde, no se estira). */
-.axl, .axl * { transform: none !important; transform-style: flat !important; filter: none !important; }
-.axl { display: grid; gap: 16px; margin: 10px 0 4px; text-align: left; }
-.axl .axl-group { display: block; position: static; background: none; border: 0; padding: 0; margin: 0; }
-.axl .axl-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; position: static; background: none; }
-.axl .axl-count { margin-left: auto; min-width: 26px; padding: 1px 8px; border-radius: 999px; font-size: 12px; text-align: center; background: rgba(148, 163, 184, .22); }
-.axl .axl-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.axl .axl-alta .axl-dot { background: #ef4444; }
-.axl .axl-media .axl-dot { background: #f59e0b; }
-.axl .axl-baja .axl-dot { background: #94a3b8; }
-.axl .axl-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.axl .axl-item { display: flex; align-items: flex-start; gap: 12px; height: auto; min-height: 0; padding: 12px 12px 12px 14px; margin: 0; border: 1px solid rgba(148, 163, 184, .3); border-left-width: 4px; border-radius: 12px; background: rgba(148, 163, 184, .08); box-shadow: none; }
-.axl .axl-alta .axl-item { border-left-color: #ef4444; }
-.axl .axl-media .axl-item { border-left-color: #f59e0b; }
-.axl .axl-baja .axl-item { border-left-color: #94a3b8; }
-.axl .axl-n { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #1464ed; color: #fff; font-size: 14px; font-weight: 700; }
-.axl .axl-body { flex: 1; min-width: 0; display: block; }
-.axl .axl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.crm-workspace.fx .axl button.axl-name, .axl .axl-name {
+.acl, .acl * { transform: none !important; transform-style: flat !important; filter: none !important; }
+.acl { display: grid; gap: 16px; margin: 10px 0 4px; text-align: left; }
+.acl .acl-group { display: block; position: static; background: none; border: 0; padding: 0; margin: 0; }
+.acl .acl-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; position: static; background: none; }
+.acl .acl-count { margin-left: auto; min-width: 26px; padding: 1px 8px; border-radius: 999px; font-size: 12px; text-align: center; background: rgba(148, 163, 184, .22); }
+.acl .acl-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.acl .acl-alta .acl-dot { background: #ef4444; }
+.acl .acl-media .acl-dot { background: #f59e0b; }
+.acl .acl-baja .acl-dot { background: #94a3b8; }
+.acl .acl-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.acl .acl-item { display: flex; align-items: flex-start; gap: 12px; height: auto; min-height: 0; padding: 12px 12px 12px 14px; margin: 0; border: 1px solid rgba(148, 163, 184, .3); border-left-width: 4px; border-radius: 12px; background: rgba(148, 163, 184, .08); box-shadow: none; }
+.acl .acl-alta .acl-item { border-left-color: #ef4444; }
+.acl .acl-media .acl-item { border-left-color: #f59e0b; }
+.acl .acl-baja .acl-item { border-left-color: #94a3b8; }
+.acl .acl-n { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #1464ed; color: #fff; font-size: 14px; font-weight: 700; }
+.acl .acl-body { flex: 1; min-width: 0; display: block; }
+.acl .acl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.crm-workspace.fx .acl button.acl-name, .acl .acl-name {
   display: inline; height: auto; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important;
   font: inherit; font-size: 16px; font-weight: 700; line-height: 1.35; color: inherit !important; text-align: left; overflow-wrap: anywhere; cursor: pointer;
   text-decoration: underline; text-decoration-color: rgba(148, 163, 184, .55); text-underline-offset: 3px;
 }
-.axl strong.axl-name { text-decoration: none; cursor: default; }
-.axl .axl-stage { display: inline-block; height: auto; min-height: 0; align-self: center; font-size: 12px; line-height: 1.4; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, .45); white-space: nowrap; background: none; }
-.axl .axl-why, .axl .axl-next { display: block; margin: 4px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-.axl .axl-why { opacity: .88; }
-.axl .axl-next b { font-weight: 700; }
-.crm-workspace.fx .axl button.axl-open, .axl .axl-open {
+.acl strong.acl-name { text-decoration: none; cursor: default; }
+.acl .acl-stage { display: inline-block; height: auto; min-height: 0; align-self: center; font-size: 12px; line-height: 1.4; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, .45); white-space: nowrap; background: none; }
+.acl .acl-why, .acl .acl-next { display: block; margin: 4px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.acl .acl-why { opacity: .88; }
+.acl .acl-next b { font-weight: 700; }
+.crm-workspace.fx .acl button.acl-open, .acl .acl-open {
   flex: none; align-self: center; width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, .45) !important; background: transparent !important; box-shadow: none !important; color: inherit !important; font-size: 22px; line-height: 1; cursor: pointer;
 }
 
 /* Lista en la página (debajo de "Habla con tu CRM"): se recorre con el CRM visible. */
-.axl-page { margin: 0 0 22px; padding: 18px; border-radius: 18px; border: 1px solid rgba(148, 163, 184, .35); background: rgba(15, 23, 42, .55); color: inherit; scroll-margin-top: 12px; }
-.crm-workspace:not(.fx) .axl-page, .crm-workspace.fx[data-fx-theme="claro"] .axl-page { background: #fff; border-color: #d5e0f1; }
-.axl-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.axl-page-head span { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; opacity: .85; }
-.axl-page-head p { margin: 4px 0 0; font-size: 16px; line-height: 1.45; }
-.crm-workspace.fx .axl-page-close, .axl-page-close { flex: none; min-height: 40px; padding: 6px 12px; border-radius: 10px; font-size: 14px; }
+.acl-page { margin: 0 0 22px; padding: 18px; border-radius: 18px; border: 1px solid rgba(148, 163, 184, .35); background: rgba(15, 23, 42, .55); color: inherit; scroll-margin-top: 12px; }
+.crm-workspace:not(.fx) .acl-page, .crm-workspace.fx[data-fx-theme="claro"] .acl-page { background: #fff; border-color: #d5e0f1; }
+.acl-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.acl-page-head span { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; opacity: .85; }
+.acl-page-head p { margin: 4px 0 0; font-size: 16px; line-height: 1.45; }
+.crm-workspace.fx .acl-page-close, .acl-page-close { flex: none; min-height: 40px; padding: 6px 12px; border-radius: 10px; font-size: 14px; }
 /* Botón dentro de la ventana de Axira o de "Habla con tu CRM" que lleva a la lista. */
-.axl-view { display: inline-block; margin-top: 10px; min-height: 44px; padding: 10px 14px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.acl-view { display: inline-block; margin-top: 10px; min-height: 44px; padding: 10px 14px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
