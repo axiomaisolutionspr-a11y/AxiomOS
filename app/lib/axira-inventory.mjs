@@ -235,7 +235,7 @@ const categoryOf = (item) => item.category ?? (item.body_type ? CATEGORY_OF_BODY
 export function describeItem(item, language = "es") {
   const en = language === "en";
   const specs = [];
-  if (item.cab_type) specs.push(en ? { regular: "regular cab", extendida: "extended cab", doble: "crew cab" }[item.cab_type] : CAB_TYPES[item.cab_type].toLowerCase());
+  if (item.cab_type) specs.push(en ? { regular: "regular cab", extendida: "extended cab", doble: "crew cab" }[item.cab_type] : { regular: "cabina regular", extendida: "cabina extendida", doble: "doble cabina" }[item.cab_type]);
   if (Number.isInteger(item.doors) && item.doors > 0) specs.push(`${item.doors} ${en ? "doors" : "puertas"}`);
   const engine = item.engine || [item.displacement_l ? `${Number(item.displacement_l).toFixed(1)}L` : "", item.cylinders ? `${item.cylinders} cil.` : ""].filter(Boolean).join(" ");
   if (engine) specs.push(engine);
@@ -244,7 +244,7 @@ export function describeItem(item, language = "es") {
   const details = [];
   if (item.condition === "nuevo" || item.condition === "certificado") details.push(en ? (item.condition === "nuevo" ? "new" : "certified pre-owned") : CONDITIONS[item.condition].toLowerCase());
   if (item.color) details.push(item.color.toLowerCase());
-  if (item.transmission) details.push(en ? { automatica: "automatic", estandar: "manual", cvt: "CVT", doble_embrague: "dual-clutch" }[item.transmission] : TRANSMISSIONS[item.transmission].toLowerCase());
+  if (item.transmission) details.push(en ? { automatica: "automatic", estandar: "manual", cvt: "CVT", doble_embrague: "dual-clutch" }[item.transmission] : (item.transmission === "cvt" ? "CVT" : TRANSMISSIONS[item.transmission].toLowerCase()));
   if (Number.isInteger(item.mileage)) details.push(`${number(item.mileage)} ${en ? "miles" : "millas"}`);
   // Se dice siempre: un título reconstruido o de pérdida total no se puede ocultar al cliente.
   if (item.title_status === "reconstruido" || item.title_status === "perdida_total") details.push(en ? (item.title_status === "reconstruido" ? "rebuilt title" : "salvage title") : `título ${TITLE_STATUS[item.title_status].toLowerCase()}`);
@@ -365,7 +365,7 @@ function filterLabel(f) {
   if (f.fuel) parts.push(f.fuel[0] === "hibrido" ? "híbrido" : f.fuel[0] === "electrico" ? "eléctrico" : "diésel");
   if (f.doors) parts.push(`de ${f.doors} puertas`);
   if (f.cab) parts.push("doble cabina");
-  if (f.transmission) parts.push("estándar");
+  if (f.transmission) parts.push("de transmisión estándar");
   if (f.minYear) parts.push(`del ${f.minYear} en adelante`);
   return parts.join(" ");
 }
@@ -455,7 +455,8 @@ export function answerFromInventory(items, message, { language = "es", maxChars 
     return fit([en ? `The ${itemTitle(m.sold[0])} has already been sold.` : `La unidad ${itemTitle(m.sold[0])} ya se vendió.`, ...offer], maxChars);
   }
   if (m.asked) {
-    return fit([en ? `We don't have ${m.asked} available right now.` : `Ahora mismo no tenemos ${m.asked} disponible.`, ...offer], maxChars);
+    const plural = /^vehículos\b/.test(m.asked);
+    return fit([en ? `We don't have ${m.asked} available right now.` : `Ahora mismo no tenemos ${m.asked} ${plural ? "disponibles" : "disponible"}.`, ...offer], maxChars);
   }
   return fit(offer, maxChars);
 }
