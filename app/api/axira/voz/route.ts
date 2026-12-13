@@ -18,6 +18,13 @@ export const runtime = "nodejs";
  */
 const MAX_TEXT = 700;
 
+/** Voces de catálogo (NO clonadas) para escoger personajes de videos. Solo en QA/Preview, nunca en producción. */
+const VOCES_PRUEBA = [
+  "azure.es-PR-VictorNeural", "azure.es-PR-KarinaNeural", "azure.es-US-AlonsoNeural", "azure.es-MX-JorgeNeural",
+  "azure.es-MX-CecilioNeural", "azure.es-MX-GerardoNeural", "azure.es-MX-LibertoNeural", "azure.es-CO-GonzaloNeural",
+  "azure.es-DO-EmilioNeural", "azure.es-CU-ManuelNeural",
+];
+
 const limiter = createLimiter();
 let assistantVoice: { id: string; at: number } | null = null;
 
@@ -37,8 +44,8 @@ async function voiceFromAssistant(): Promise<string | null> {
   return v;
 }
 
-async function telnyxVoice(text: string, en: boolean) {
-  const voice = process.env.AXIRA_TTS_VOICE || await voiceFromAssistant();
+async function telnyxVoice(text: string, en: boolean, override?: string) {
+  const voice = override || process.env.AXIRA_TTS_VOICE || await voiceFromAssistant();
   if (!voice || !process.env.TELNYX_API_KEY) return NextResponse.json({ error: "voz del servidor apagada" }, { status: 404 });
   const response = await fetch("https://api.telnyx.com/v2/text-to-speech/speech", {
     method: "POST",
@@ -58,13 +65,18 @@ async function telnyxVoice(text: string, en: boolean) {
 export async function POST(request: Request) {
   if (process.env.AXIRA_TTS === "telnyx") {
     if (!sameOrigin(request.headers)) return NextResponse.json({ error: "no permitido" }, { status: 403 });
-    const body = await request.json().catch(() => null) as { text?: unknown; lang?: unknown } | null;
+    const body = await request.json().catch(() => null) as { text?: unknown; lang?: unknown; voz?: unknown } | null;
     const text = typeof body?.text === "string" ? body.text.trim() : "";
     if (!text) return NextResponse.json({ error: "sin texto" }, { status: 400 });
+    let override: string | undefined;
+    if (typeof body?.voz === "string" && body.voz) {
+      if (process.env.VERCEL_ENV === "production" || !VOCES_PRUEBA.includes(body.voz)) return NextResponse.json({ error: "voz no permitida" }, { status: 400 });
+      override = body.voz;
+    }
     if (text.length > VOZ_LIMITS.maxText) return NextResponse.json({ error: "texto muy largo" }, { status: 413 });
     const lim = limiter.take(clientIp(request.headers), text.length);
     if (!lim.ok) return NextResponse.json({ error: "demasiadas peticiones" }, { status: 429, headers: { "Retry-After": String(lim.retryAfter) } });
-    return telnyxVoice(text, body?.lang === "en");
+    return telnyxVoice(text, body?.lang === "en", override);
   }
   if (process.env.AXIRA_TTS !== "openai" || !process.env.OPENAI_API_KEY) {
     return NextResponse.json({ error: "voz del servidor apagada" }, { status: 404 });
