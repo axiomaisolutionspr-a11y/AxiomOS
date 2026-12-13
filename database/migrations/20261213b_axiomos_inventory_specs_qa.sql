@@ -78,3 +78,12 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- En producción el esquema da DELETE/UPDATE por defecto al escritor: se quitan (sin borrar; catálogo solo se añade).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'axiomos_commercial_writer') THEN
+    REVOKE DELETE, TRUNCATE ON axiomos_commercial.inventory_items, axiomos_commercial.vehicle_catalog FROM axiomos_commercial_writer;
+    REVOKE UPDATE ON axiomos_commercial.vehicle_catalog FROM axiomos_commercial_writer;
+  END IF;
+END $$;
