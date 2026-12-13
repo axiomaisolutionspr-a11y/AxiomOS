@@ -3,6 +3,7 @@
 // Lista de contactos que devuelve Axira: enumerada, agrupada por prioridad y con el motivo
 // y la próxima acción de cada uno (como las listas priorizadas de los CRM grandes).
 // Tocar un nombre abre el contacto cuando la pantalla lo permite.
+// Solo usa <div>/<span>/<button> con clases propias para que los estilos generales del CRM no la deformen.
 import "./axira-contact-list.css";
 
 export type AxiraListContact = {
@@ -19,28 +20,28 @@ export default function AxiraContactList({ contacts, onOpen, lang = "es" }: {
   contacts: AxiraListContact[]; onOpen?: (prospectId: string) => void; lang?: "es" | "en";
 }) {
   const t = GROUPS[lang];
-  return <div className="axl">
+  return <div className="axl" data-fx-off="">
     {(["alta", "media", "baja"] as const).map((p) => {
       const items = contacts.filter((c) => c.prioridad === p);
       if (!items.length) return null;
-      return <section key={p} className={`axl-group axl-${p}`} aria-label={t[p]}>
-        <h4><span className="axl-dot" aria-hidden="true" />{t[p]} <b>{items.length}</b></h4>
-        <ol>
-          {items.map((c) => <li key={c.prospectId}>
+      return <div key={p} className={`axl-group axl-${p}`} role="group" aria-label={t[p]}>
+        <div className="axl-title"><span className="axl-dot" aria-hidden="true" />{t[p]}<span className="axl-count">{items.length}</span></div>
+        <div className="axl-items" role="list">
+          {items.map((c) => <div key={c.prospectId} className="axl-item" role="listitem">
             <span className="axl-n" aria-hidden="true">{c.n}</span>
             <div className="axl-body">
               <div className="axl-head">
-                {onOpen ? <button type="button" className="axl-name" onClick={() => onOpen(c.prospectId)} title={t.open}>{c.name}</button>
+                {onOpen ? <button type="button" className="axl-name" onClick={() => onOpen(c.prospectId)}>{c.name}</button>
                   : <strong className="axl-name">{c.name}</strong>}
                 {c.stage && <span className="axl-stage">{c.stage}</span>}
               </div>
-              {c.evidencia && <p className="axl-why">{c.evidencia}{c.byOwner && <em> · {t.you}</em>}</p>}
-              {c.siguiente && <p className="axl-next"><span>{t.next}:</span> {c.siguiente}</p>}
+              {c.evidencia && <span className="axl-why">{c.evidencia}{c.byOwner && <em> · {t.you}</em>}</span>}
+              {c.siguiente && <span className="axl-next"><b>{t.next}:</b> {c.siguiente}</span>}
             </div>
             {onOpen && <button type="button" className="axl-open" onClick={() => onOpen(c.prospectId)} aria-label={`${t.open} ${c.name}`}>›</button>}
-          </li>)}
-        </ol>
-      </section>;
+          </div>)}
+        </div>
+      </div>;
     })}
   </div>;
 }

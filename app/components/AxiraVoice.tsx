@@ -61,9 +61,11 @@ const T = {
 type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
-export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false, onOpenContact }: {
+export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false, onOpenContact, onViewList }: {
   lang?: "es" | "en"; interpret: (text: string) => VoiceReview | Promise<VoiceReview>; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
   onOpenContact?: (prospectId: string) => void;
+  /** Si la página enseña la lista de contactos, aquí solo va un botón que lleva a ella (no se tapa el CRM). */
+  onViewList?: () => void;
   examples: string[]; note?: string; floating?: boolean; solo?: boolean;
   access?: VoiceAccess; onFirstUse?: () => Promise<VoiceAccess | null>; onRenew?: () => Promise<{ url?: string; error?: string }>; demoAccess?: boolean;
 }) {
@@ -373,7 +375,9 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
               <button type="button" onClick={() => { recRef.current?.abort(); cancelPlan(e.id); }}>{c.cancel}</button></div>}
           </div> : r.kind === "answer" && (r.lines.length > 0 || r.contacts?.length) ? <div key={i}>
             {r.lines.length > 0 && <ul className="axv-lines">{r.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>}
-            {r.contacts?.length ? <AxiraContactList contacts={r.contacts} lang={lang} onOpen={onOpenContact && !pipWin ? (id) => { minimize(); onOpenContact(id); } : undefined} /> : null}
+            {r.contacts?.length ? (onViewList && !pipWin
+              ? <button type="button" className="axl-view" onClick={() => { minimize(); onViewList(); }}>{lang === "en" ? `See the list on screen (${r.contacts.length})` : `Ver la lista en la pantalla (${r.contacts.length})`} ↓</button>
+              : <AxiraContactList contacts={r.contacts} lang={lang} onOpen={onOpenContact && !pipWin ? (id) => { minimize(); onOpenContact(id); } : undefined} />) : null}
           </div> : null)}
           {e.outcome && <ul className="axv-outcome">{e.outcome.map((o, k) => <li key={k} className={o.ok ? "ok" : "bad"}>{o.ok ? "✓" : "✗"} {o.message}</li>)}</ul>}
         </div>)}
