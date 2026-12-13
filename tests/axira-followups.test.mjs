@@ -63,6 +63,16 @@ test("no le escribe a Perdido, bajas manuales ni a quien dijo que no", () => {
   assert.equal(followUpDecision(conv("a", "17875551234", "#reset")).reason, "reinicio");
 });
 
+test("caso Sonia: 'No interés', 'scam' y un 'gracias' al final", () => {
+  for (const t of ["No interes  en su servicio", "No interés", "No estoy interesada", "Esto es un scam", "Es una estafa", "No compro nada.   Gracias", "No he conversation con du compañía."])
+    assert.equal(isOptOutText(t), true, t);
+  for (const t of ["Me interesa", "¿Qué interés cobran?", "Es muy interesante", "No necesito cita, solo precios"])
+    assert.equal(isOptOutText(t), false, t);
+  const c = { ...conv("s", "17867610122", "Gracias a usted"), user_texts: ["Gracias a usted", "Esto es un scam", "No interes en su servicio"] };
+  assert.equal(followUpDecision(c).reason, "cliente_no_quiere");
+  assert.equal(followUpDecision({ ...conv("t", "17875551234", "Gracias"), user_texts: ["Gracias", "¿Cuánto cuesta?"] }).send, true);
+});
+
 test("apagado por defecto: sin ajuste o con error, no envía", async () => {
   assert.equal(await axiraFollowUpEnabled(null), false);
   assert.equal(await axiraFollowUpEnabled(async () => { throw new Error("no column"); }), false);

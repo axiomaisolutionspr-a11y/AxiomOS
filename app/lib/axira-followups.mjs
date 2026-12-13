@@ -31,7 +31,12 @@ function plain(text) {
 
 const OPT_OUT_PATTERNS = [
   /\bno me (escribas|escriban|contactes|contacten|llames|llamen|molestes|molesten)\b/,
-  /\b(no|ya no) (me )?interesa\b/,
+  /\b(no|ya no) (me )?interes[a]?\b/,
+  /\bno (estoy|estamos) interesad[oa]s?\b/,
+  /\bno interesad[oa]s?\b/,
+  /\b(scam|estafa|fraude|spam)\b/,
+  /\bno (compro|necesito|quiero) nada\b/,
+  /\bno (he|hemos) (conversado|conversation|hablado|escrito)\b/,
   /\bno gracias\b/,
   /\b(dar|darme|darse) de baja\b/,
   /^(baja|stop|parar|cancelar|unsubscribe|alto)[.!]*$/,
@@ -39,7 +44,7 @@ const OPT_OUT_PATTERNS = [
   /\bdejen de (escribir|enviar|mandar)\b/,
 ];
 
-/** ¿El último mensaje del cliente pide que no le escriban o cierra la conversación? */
+/** ¿El mensaje del cliente pide que no le escriban, dice que no le interesa o nos acusa de estafa? */
 export function isOptOutText(text) {
   const t = plain(text);
   if (!t) return false;
@@ -94,6 +99,8 @@ export function followUpDecision(conv, ctx = {}) {
   if (conv?.last_user_text == null) return { send: false, reason: "sin_mensaje_cliente" };
   if (isResetCommand(conv.last_user_text)) return { send: false, reason: "reinicio" };
   if (isOptOutText(conv.last_user_text)) return { send: false, reason: "cliente_no_quiere" };
+  // Basta con que lo haya dicho en cualquier mensaje reciente, aunque después escriba "gracias".
+  if (Array.isArray(conv.user_texts) && conv.user_texts.some(isOptOutText)) return { send: false, reason: "cliente_no_quiere" };
   if (ctx.stage === "Perdido") return { send: false, reason: "prospecto_perdido" };
   if (ctx.optedOut) return { send: false, reason: "baja_manual" };
   if (!recipientFromIdentity(conv.identity)) return { send: false, reason: "sin_destinatario" };
@@ -109,12 +116,13 @@ export async function findCandidates(sql, { delayHours = DEFAULT_DELAY_HOURS, li
         MAX(created_at) FILTER (WHERE role = 'user') AS last_user_at,
         MAX(created_at) FILTER (WHERE role = 'assistant') AS last_axira_at,
         (ARRAY_AGG(message ORDER BY created_at DESC, id DESC) FILTER (WHERE role = 'user'))[1] AS last_user_text,
+        ARRAY_AGG(message ORDER BY created_at DESC, id DESC) FILTER (WHERE role = 'user') AS user_texts,
         (ARRAY_AGG(phone ORDER BY created_at DESC, id DESC))[1] AS identity
       FROM whatsapp_messages
       WHERE created_at > NOW() - INTERVAL '30 hours'
       GROUP BY conversation_key
     )
-    SELECT conversation_key, last_user_at, last_axira_at, last_user_text, identity
+    SELECT conversation_key, last_user_at, last_axira_at, last_user_text, user_texts, identity
     FROM conv
     WHERE last_user_at IS NOT NULL
       AND last_axira_at > last_user_at
