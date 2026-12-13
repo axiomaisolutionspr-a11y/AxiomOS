@@ -7,6 +7,9 @@ const EMPTY = [
   /\bno hablo ni expreso\b/,
   /\bsolo (incluye|muestra|proporciona|contiene) (el|un) (saludo|mensaje de bienvenida)\b/,
   /\bsolo (inicio|ha dado la bienvenida)\b.*\bno se (proporciono|discutio)\b/,
+  // Llamadas de seguimiento que hizo Axira y nadie contestó o colgaron enseguida.
+  /\bno hubo respuesta del (interlocutor|prospecto|cliente)\b/,
+  /\bla conversacion termino inmediatamente\b/,
 ];
 /** true si la llamada no tuvo conversación (solo el saludo, silencio o cuelgue inmediato). */
 export function isEmptyCall(summary) {
