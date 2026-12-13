@@ -20,25 +20,25 @@ export default function AxiraContactList({ contacts, onOpen, lang = "es" }: {
   contacts: AxiraListContact[]; onOpen?: (prospectId: string) => void; lang?: "es" | "en";
 }) {
   const t = GROUPS[lang];
-  return <div className="axl" data-fx-off="">
+  return <div className="acl" data-fx-off="">
     {(["alta", "media", "baja"] as const).map((p) => {
       const items = contacts.filter((c) => c.prioridad === p);
       if (!items.length) return null;
-      return <div key={p} className={`axl-group axl-${p}`} role="group" aria-label={t[p]}>
-        <div className="axl-title"><span className="axl-dot" aria-hidden="true" />{t[p]}<span className="axl-count">{items.length}</span></div>
-        <div className="axl-items" role="list">
-          {items.map((c) => <div key={c.prospectId} className="axl-item" role="listitem">
-            <span className="axl-n" aria-hidden="true">{c.n}</span>
-            <div className="axl-body">
-              <div className="axl-head">
-                {onOpen ? <button type="button" className="axl-name" onClick={() => onOpen(c.prospectId)}>{c.name}</button>
-                  : <strong className="axl-name">{c.name}</strong>}
-                {c.stage && <span className="axl-stage">{c.stage}</span>}
+      return <div key={p} className={`acl-group acl-${p}`} role="group" aria-label={t[p]}>
+        <div className="acl-title"><span className="acl-dot" aria-hidden="true" />{t[p]}<span className="acl-count">{items.length}</span></div>
+        <div className="acl-items" role="list">
+          {items.map((c) => <div key={c.prospectId} className="acl-item" role="listitem">
+            <span className="acl-n" aria-hidden="true">{c.n}</span>
+            <div className="acl-body">
+              <div className="acl-head">
+                {onOpen ? <button type="button" className="acl-name" onClick={() => onOpen(c.prospectId)}>{c.name}</button>
+                  : <strong className="acl-name">{c.name}</strong>}
+                {c.stage && <span className="acl-stage">{c.stage}</span>}
               </div>
-              {c.evidencia && <span className="axl-why">{c.evidencia}{c.byOwner && <em> · {t.you}</em>}</span>}
-              {c.siguiente && <span className="axl-next"><b>{t.next}:</b> {c.siguiente}</span>}
+              {c.evidencia && <span className="acl-why">{c.evidencia}{c.byOwner && <em> · {t.you}</em>}</span>}
+              {c.siguiente && <span className="acl-next"><b>{t.next}:</b> {c.siguiente}</span>}
             </div>
-            {onOpen && <button type="button" className="axl-open" onClick={() => onOpen(c.prospectId)} aria-label={`${t.open} ${c.name}`}>›</button>}
+            {onOpen && <button type="button" className="acl-open" onClick={() => onOpen(c.prospectId)} aria-label={`${t.open} ${c.name}`}>›</button>}
           </div>)}
         </div>
       </div>;

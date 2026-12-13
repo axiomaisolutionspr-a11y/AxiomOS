@@ -2,7 +2,7 @@
 // "Habla con tu CRM": una barra para pedir las cosas (escritas o dictadas) en vez de buscar botones.
 // Las consultas se contestan de una vez. Lo que cambia algo sale como plan y solo se aplica al aprobarlo.
 // Desde aquí no se le escribe a ningún cliente.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { dayLabel, interpretCommand, timeToMinutes } from "../../lib/crm-commands.js";
 import { describeCheck, localDateString, localParts, localToUtc } from "../../lib/crm/agenda.mjs";
@@ -217,7 +217,22 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const byId = new Map(contacts.map((k) => [k.id, k]));
   // Historial de la conversación con Axira (barra y voz comparten el mismo): así entiende «ese», «no, los otros», las correcciones…
   const chat = useRef<ChatTurn[]>([]);
-  const remember = (role: ChatTurn["role"], text: string) => { if (text) chat.current = [...chat.current, { role, text: text.slice(0, 1500) }].slice(-16); };
+  // La conversación con Axira (y su última lista) se guarda en ESTE equipo por 12 horas (lo mismo que dura la sesión del PIN):
+  // si se cierra la ventana o se recarga el CRM, Axira sigue sabiendo qué estaban haciendo y a quién le preparó mensajes.
+  const STORE = `axira-chat-${mode}`;
+  const listRef = useRef(list);
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ at: Date.now(), chat: chat.current, list: listRef.current })); } catch { /* sin almacenamiento */ } };
+  const remember = (role: ChatTurn["role"], text: string) => { if (text) { chat.current = [...chat.current, { role, text: text.slice(0, 1500) }].slice(-16); save(); } };
+  useEffect(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(STORE) ?? "null");
+      if (!d || Date.now() - Number(d.at) > 12 * 3600_000) { localStorage.removeItem(STORE); return; }
+      if (Array.isArray(d.chat)) chat.current = d.chat.slice(-16);
+      if (d.list?.contacts?.length) setList(d.list);
+    } catch { /* sin almacenamiento */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { listRef.current = list; save(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [list]);
   const snapshot = (): CommandSnapshot => {
     const c = context(); const p = localParts(new Date());
     return { today: localDateString(new Date()), todayDow: p.dow, nowMinutes: p.min,
@@ -277,7 +292,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const examples = ["¿A quién le damos seguimiento hoy?", "Organízame el día", "¿Qué me recomiendas?", "¿Qué citas tengo mañana?"];
   const today = localDateString(new Date());
   const demo = mode === "demo";
-  const voice = <AxiraVoice lang="es" solo={solo} onOpenContact={onOpenContact} onViewList={showBar && !solo ? showList : undefined} interpret={interpret} execute={execute}
+  const voice = <AxiraVoice lang="es" storeKey={`axira-voz-${mode}`} solo={solo} onOpenContact={onOpenContact} onViewList={showBar && !solo ? showList : undefined} interpret={interpret} execute={execute}
     access={demo ? { state: "trial", usable: true, daysLeft: 30, endsAt: null } : voiceAccess} demoAccess={demo}
     onFirstUse={demo ? undefined : startVoiceTrial}
     onRenew={demo ? async () => ({ error: "En el demo no se cobra. En el CRM del cliente este botón abre el pago seguro de Stripe." }) : startVoiceCheckout}
@@ -306,7 +321,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
           <p className="crm-talk-title">{r.kind === "plan" && r.steps.length === 0 ? "No hay nada que pueda hacer desde aquí" : r.title}</p>
           {r.kind !== "plan" && r.lines.length > 0 && <ul>{r.lines.map((l, j) => <li key={j}>{r.kind === "unknown" && j > 0
             ? <button type="button" className="crm-talk-link" onClick={() => ask(l.replace(/^[«“]|[»”]$/g, ""))}>{l}</button> : <>• {l}</>}</li>)}</ul>}
-          {r.kind === "answer" && r.contacts?.length ? <button type="button" className="axl-view" onClick={showList}>Ver la lista ({r.contacts.length}) ↓</button> : null}
+          {r.kind === "answer" && r.contacts?.length ? <button type="button" className="acl-view" onClick={showList}>Ver la lista ({r.contacts.length}) ↓</button> : null}
           {r.kind === "plan" && <>
             <ul>{r.steps.map((s, j) => <li key={j}><label>
               <input type="checkbox" disabled={turn.status !== "open"} checked={turn.picked[i][j]}
@@ -328,9 +343,9 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     {alerts}
     <p className="crm-talk-foot">{mode === "demo" ? "Demo: los cambios se quedan en esta pantalla." : `Hoy ${dayLabel(0, localParts(new Date()).dow)} ${today} · la agenda acepta citas de lunes a viernes, 9:00 a 5:00.`}</p>
   </section>
-  {list && <section id="axira-lista" className="axl-page" data-fx-off aria-label="Lista de Axira">
-    <div className="axl-page-head"><div><span>LISTA DE AXIRA · {list.contacts.length}</span><p>{list.title}</p></div>
-      <button type="button" className="axl-page-close" onClick={() => setList(null)}>Quitar lista</button></div>
+  {list && <section id="axira-lista" className="acl-page" data-fx-off aria-label="Lista de Axira">
+    <div className="acl-page-head"><div><span>LISTA DE AXIRA · {list.contacts.length}</span><p>{list.title}</p></div>
+      <button type="button" className="acl-page-close" onClick={() => setList(null)}>Quitar lista</button></div>
     <AxiraContactList contacts={list.contacts} onOpen={onOpenContact} />
   </section>}
   {voice}</>;

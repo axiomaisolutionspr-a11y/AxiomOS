@@ -61,11 +61,13 @@ const T = {
 type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 
-export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false, onOpenContact, onViewList }: {
+export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false, onOpenContact, onViewList, storeKey }: {
   lang?: "es" | "en"; interpret: (text: string) => VoiceReview | Promise<VoiceReview>; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
   onOpenContact?: (prospectId: string) => void;
   /** Si la página enseña la lista de contactos, aquí solo va un botón que lleva a ella (no se tapa el CRM). */
   onViewList?: () => void;
+  /** Guarda la conversación de la ventana en este equipo (12 h) para retomarla. */
+  storeKey?: string;
   examples: string[]; note?: string; floating?: boolean; solo?: boolean;
   access?: VoiceAccess; onFirstUse?: () => Promise<VoiceAccess | null>; onRenew?: () => Promise<{ url?: string; error?: string }>; demoAccess?: boolean;
 }) {
@@ -97,6 +99,24 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
   const listEnd = useRef<HTMLDivElement | null>(null);
   useEffect(() => { fnRef.current = { interpret, execute }; }, [interpret, execute]);
   useEffect(() => { logRef.current = log; listEnd.current?.scrollIntoView({ block: "end" }); }, [log]);
+  // Retomar la conversación: se recupera lo que había en la ventana (planes sin aprobar incluidos: se aprueban tocando «Aprobar»).
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!storeKey) return;
+    try {
+      const d = JSON.parse(localStorage.getItem(storeKey) ?? "null");
+      if (d && Date.now() - Number(d.at) <= 12 * 3600_000 && Array.isArray(d.log) && d.log.length) {
+        const back = (d.log as Entry[]).slice(-30).map((e) => e.status === "working" ? { ...e, status: "done" as const } : e);
+        seq.current = Math.max(0, ...back.map((e) => Number(e.id) || 0));
+        setLog(back);
+      } else if (d) localStorage.removeItem(storeKey);
+    } catch { /* sin almacenamiento */ }
+    restored.current = true;
+  }, [storeKey]);
+  useEffect(() => {
+    if (!storeKey || !restored.current) return;
+    try { if (log.length) localStorage.setItem(storeKey, JSON.stringify({ at: Date.now(), log })); } catch { /* lleno o bloqueado */ }
+  }, [log, storeKey]);
   useEffect(() => () => { openRef.current = false; recRef.current?.abort(); if (typeof window !== "undefined") window.speechSynthesis?.cancel(); }, []);
 
   const seq = useRef(0);
@@ -405,7 +425,7 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
           </div> : r.kind === "answer" && (r.lines.length > 0 || r.contacts?.length) ? <div key={i}>
             {r.lines.length > 0 && <ul className="axv-lines">{r.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>}
             {r.contacts?.length ? (onViewList && !pipWin
-              ? <button type="button" className="axl-view" onClick={() => { minimize(); onViewList(); }}>{lang === "en" ? `See the list on screen (${r.contacts.length})` : `Ver la lista en la pantalla (${r.contacts.length})`} ↓</button>
+              ? <button type="button" className="acl-view" onClick={() => { minimize(); onViewList(); }}>{lang === "en" ? `See the list on screen (${r.contacts.length})` : `Ver la lista en la pantalla (${r.contacts.length})`} ↓</button>
               : <AxiraContactList contacts={r.contacts} lang={lang} onOpen={onOpenContact && !pipWin ? (id) => { minimize(); onOpenContact(id); } : undefined} />) : null}
           </div> : null)}
           {e.outcome && <ul className="axv-outcome">{e.outcome.map((o, k) => <li key={k} className={o.ok ? "ok" : "bad"}>{o.ok ? "✓" : "✗"} {o.message}</li>)}</ul>}
