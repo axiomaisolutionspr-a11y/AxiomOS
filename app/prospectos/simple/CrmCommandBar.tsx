@@ -50,6 +50,9 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const [turns, setTurns] = useState<Turn[]>([]);
   const [listening, setListening] = useState(false);
   const [micMsg, setMicMsg] = useState("");
+  // Lista de contactos de la última respuesta de Axira: va en la página (no dentro de la ventana de Axira) para no tapar el CRM.
+  const [list, setList] = useState<{ title: string; contacts: NonNullable<Extract<CmdResult, { kind: "answer" }>["contacts"]> } | null>(null);
+  const showList = () => { if (typeof document !== "undefined") document.getElementById("axira-lista")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const recRef = useRef<{ stop: () => void } | null>(null);
 
   // ---------- Fechas en hora de Puerto Rico ----------
@@ -235,6 +238,8 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     remember("user", text);
     if (ai.ok) {
       const res = ai.results as CmdResult[];
+      const withList = res.find((r) => r.kind === "answer" && r.contacts?.length);
+      if (withList && withList.kind === "answer" && withList.contacts) setList({ title: withList.title, contacts: withList.contacts });
       remember("axira", res.map((r) => r.kind === "plan" ? `Propuse: ${r.steps.map((x) => x.label).join("; ")}`
         : [r.title, ...r.lines, ...(r.kind === "answer" && r.contacts ? r.contacts.map((x) => `${x.n}. ${x.name} (prioridad ${x.prioridad}): ${x.evidencia}`) : [])].join("\n")).join("\n"));
       return withTemplates(res);
@@ -272,7 +277,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const examples = ["¿A quién le damos seguimiento hoy?", "Organízame el día", "¿Qué me recomiendas?", "¿Qué citas tengo mañana?"];
   const today = localDateString(new Date());
   const demo = mode === "demo";
-  const voice = <AxiraVoice lang="es" solo={solo} onOpenContact={onOpenContact} interpret={interpret} execute={execute}
+  const voice = <AxiraVoice lang="es" solo={solo} onOpenContact={onOpenContact} onViewList={showBar && !solo ? showList : undefined} interpret={interpret} execute={execute}
     access={demo ? { state: "trial", usable: true, daysLeft: 30, endsAt: null } : voiceAccess} demoAccess={demo}
     onFirstUse={demo ? undefined : startVoiceTrial}
     onRenew={demo ? async () => ({ error: "En el demo no se cobra. En el CRM del cliente este botón abre el pago seguro de Stripe." }) : startVoiceCheckout}
@@ -301,7 +306,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
           <p className="crm-talk-title">{r.kind === "plan" && r.steps.length === 0 ? "No hay nada que pueda hacer desde aquí" : r.title}</p>
           {r.kind !== "plan" && r.lines.length > 0 && <ul>{r.lines.map((l, j) => <li key={j}>{r.kind === "unknown" && j > 0
             ? <button type="button" className="crm-talk-link" onClick={() => ask(l.replace(/^[«“]|[»”]$/g, ""))}>{l}</button> : <>• {l}</>}</li>)}</ul>}
-          {r.kind === "answer" && r.contacts?.length ? <AxiraContactList contacts={r.contacts} onOpen={onOpenContact} /> : null}
+          {r.kind === "answer" && r.contacts?.length ? <button type="button" className="axl-view" onClick={showList}>Ver la lista ({r.contacts.length}) ↓</button> : null}
           {r.kind === "plan" && <>
             <ul>{r.steps.map((s, j) => <li key={j}><label>
               <input type="checkbox" disabled={turn.status !== "open"} checked={turn.picked[i][j]}
@@ -322,6 +327,12 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     </ol>}
     {alerts}
     <p className="crm-talk-foot">{mode === "demo" ? "Demo: los cambios se quedan en esta pantalla." : `Hoy ${dayLabel(0, localParts(new Date()).dow)} ${today} · la agenda acepta citas de lunes a viernes, 9:00 a 5:00.`}</p>
-  </section>{voice}</>;
+  </section>
+  {list && <section id="axira-lista" className="axl-page" data-fx-off aria-label="Lista de Axira">
+    <div className="axl-page-head"><div><span>LISTA DE AXIRA · {list.contacts.length}</span><p>{list.title}</p></div>
+      <button type="button" className="axl-page-close" onClick={() => setList(null)}>Quitar lista</button></div>
+    <AxiraContactList contacts={list.contacts} onOpen={onOpenContact} />
+  </section>}
+  {voice}</>;
 }
 
