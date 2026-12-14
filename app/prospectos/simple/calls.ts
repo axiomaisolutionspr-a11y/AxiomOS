@@ -97,6 +97,14 @@ export async function checkSimpleCallAuthorization(): Promise<{ok:boolean;author
   return {ok:true,authorized};
 }
 
+/** Notas para la asistente de voz: primero el objetivo que pidió el dueño, luego lo más reciente de las notas. */
+function callNotes(goal: string, notes: unknown): string {
+  const g = goal.replace(/\s+/g, " ").trim().slice(0, 300);
+  const raw = String(notes || "").trim();
+  const recent = raw.length > 3000 ? raw.slice(-3000) : raw;
+  return [g ? `OBJETIVO DE ESTA LLAMADA (pedido por el dueño): ${g}` : "", recent || "No hay notas internas disponibles"].filter(Boolean).join("\n\n");
+}
+
 export async function startSimpleCall(
   data: FormData
 ): Promise<{ ok: boolean; error?: string }> {
@@ -174,7 +182,7 @@ export async function startSimpleCall(
             prospect_id: id,
             prospect_name: name,
             prospect_company: company || "No disponible",
-            crm_notes: contact.crm_notes || "No hay notas internas disponibles",
+            crm_notes: callNotes(String(data.get("goal") || ""), contact.crm_notes),
             outbound_greeting: greeting,
           },
         }),

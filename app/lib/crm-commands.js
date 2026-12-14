@@ -49,7 +49,7 @@
  *   evidencia: string, siguiente: string | null, byOwner: boolean }} AnswerContact
  */
 /**
- * @typedef {{ kind: "answer", title: string, lines: string[], contacts?: AnswerContact[], open?: string }
+ * @typedef {{ kind: "answer", title: string, lines: string[], contacts?: AnswerContact[], open?: string, call?: { mode: "axira" | "empresa", goal: string } }
  *   | { kind: "plan", title: string, steps: PlanStep[], warnings: string[] }
  *   | { kind: "unknown", title: string, lines: string[] }} CmdResult
  */
