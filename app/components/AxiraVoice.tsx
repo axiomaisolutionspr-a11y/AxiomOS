@@ -282,6 +282,9 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       const warn = [...r.warnings, ...review.extra[i]];
       spoken.push(`${c.plan} ${spokenSteps(chosen.length ? chosen : r.steps, c.manySteps)} ${brief(warn.join(" "), 260, c.onScreen)} ${r.steps.some((s) => s.contactsClient) ? c.client : ""} ${chosen.length ? c.ask : c.sayYes}`);
     });
+    // «Ábreme la conversación de…»: se abre la ficha en el CRM y la ventana de Axira se hace pequeña para que se vea.
+    const toOpen = review.results.map((r) => (r.kind === "answer" ? r.open : undefined)).find(Boolean);
+    if (toOpen && onOpenContact) { if (pipWin) window.focus(); else minimize(); onOpenContact(toOpen); }
     if (planEntry && keep) cancelPlan(keep, false);
     if (!planEntry && keep && logRef.current.find((e) => e.id === keep)?.status === "open") {
       pendingRef.current = keep; setPendingId(keep);

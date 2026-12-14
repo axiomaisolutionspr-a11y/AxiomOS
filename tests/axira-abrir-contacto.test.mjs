@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { toCommandResults, COMMAND_SCHEMA, commandInstructions } from "../app/lib/axira-command-ai.mjs";
+
+const snap = { prospects: [{ id: "41", name: "Leonor", stage: "Nuevo" }, { id: "9", name: "Alex Feliciano", stage: "Cita agendada" }], appointments: [], memory: [] };
+const base = { respuesta: "Te abro la conversación de Leonor.", puntos: [], clasificaciones: [], acciones: [], recordar: [], preferencias: [], correcciones: [], aclaracion: null };
+
+test("«Llévame a la llamada de hoy»: la respuesta trae el contacto que hay que abrir", () => {
+  const r = toCommandResults({ ...base, abrir: "41" }, snap);
+  assert.equal(r.results[0].kind, "answer");
+  assert.equal(r.results[0].open, "41");
+});
+
+test("Un id que no existe en el CRM no se abre", () => {
+  const r = toCommandResults({ ...base, abrir: "999" }, snap);
+  assert.equal(r.results[0].open, undefined);
+  assert.equal(toCommandResults({ ...base, abrir: null }, snap).results[0].open, undefined);
+});
+
+test("El esquema exige 'abrir' y las instrucciones dicen que sí puede abrir y que cuente las llamadas pautadas", () => {
+  assert.ok(COMMAND_SCHEMA.required.includes("abrir"));
+  assert.ok(COMMAND_SCHEMA.properties.abrir);
+  const ins = commandInstructions();
+  assert.match(ins, /tú SÍ puedes abrir en pantalla/);
+  assert.match(ins, /LLAMADAS PAUTADAS/);
+});
