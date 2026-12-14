@@ -37,3 +37,8 @@ test("Sin contacto válido no se prepara ninguna llamada", () => {
   assert.ok(COMMAND_SCHEMA.required.includes("llamar"));
   assert.match(commandInstructions(), /La llamada nunca empieza sola/);
 });
+
+test("«Llámala, yo hablo» prepara la llamada desde la empresa (habla el dueño)", () => {
+  assert.deepEqual(toCommandResults({ ...base, abrir: "41", llamar: "empresa", objetivoLlamada: null }, snap).results[0].call, { mode: "empresa", goal: "" });
+  assert.match(commandInstructions(), /yo hablo/);
+});
