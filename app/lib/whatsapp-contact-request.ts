@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
+import { callbackReply, detectCallbackRequest } from "./callback-request.mjs";
 
 type HistoryItem = { role: "user" | "assistant"; text: string };
-type ContactKind = "evaluation" | "advisor" | "preference";
+type ContactKind = "evaluation" | "advisor" | "preference" | "callback";
 
 function normalized(text: string) {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -31,10 +32,14 @@ export async function registerWhatsAppContact(input: {
   profileName?: unknown;
   history: HistoryItem[];
 }): Promise<string | null> {
-  const kind = contactRequestKind(input.text, input.history);
+  // Pedido de llamada ("llámame mañana a las 2"): lo llamamos nosotros y queda el recordatorio en el CRM.
+  const callback = detectCallbackRequest(input.text, input.history);
+  const kind: ContactKind | null = callback ? "callback" : contactRequestKind(input.text, input.history);
   // Todos los mensajes entrantes se registran y avisan; solo las solicitudes
   // explícitas cambian la respuesta de Brain.
-  const failureReply = "No pudimos registrar tu solicitud en este momento. Puedes llamar al 1 (787) 450-3679 para hablar con un asesor de AxiomAI Solutions.";
+  const failureReply = callback
+    ? "Recibimos su pedido de llamada. Un asesor de AxiomAI Solutions le confirmará el día y la hora por aquí."
+    : "No pudimos registrar tu solicitud en este momento. Puedes llamar al 1 (787) 450-3679 para hablar con un asesor de AxiomAI Solutions.";
   // La identidad proviene del webhook; nunca de un teléfono sugerido por el modelo.
   const phone = input.phone.replace(/\D/g, "");
   if (!process.env.DATABASE_URL || !phone || !input.messageId) return kind ? failureReply : null;
@@ -47,11 +52,13 @@ export async function registerWhatsAppContact(input: {
   const conversation = input.history.filter(item => item.role === "user").slice(-6)
     .map(item => item.text.slice(0, 1500)).join("\n");
   const notes = [marker, kind ? "WHATSAPP — SOLICITUD DE SEGUIMIENTO" : "WHATSAPP — MENSAJE RECIBIDO",
-    `Tipo: ${kind === "evaluation" ? "Evaluación gratuita" : kind === "preference" ? "Preferencia de horario" : kind === "advisor" ? "Contacto con un asesor" : "Mensaje entrante"}`,
+    `Tipo: ${kind === "callback" ? "Pidió que lo llamemos" : kind === "evaluation" ? "Evaluación gratuita" : kind === "preference" ? "Preferencia de horario" : kind === "advisor" ? "Contacto con un asesor" : "Mensaje entrante"}`,
+    ...(callback ? [`Llamar: ${callback.label || "día y hora por confirmar"}${callback.exact ? "" : " (pendiente de confirmar la hora)"}`] : []),
     `Teléfono de WhatsApp: +${phone}`,
     profileName ? `Nombre de perfil (sin verificar): ${profileName}` : "Nombre pendiente de confirmar",
     `Solicitud: ${input.text.slice(0, 5000)}`,
-    kind ? "Próxima acción: contactar al cliente y confirmar disponibilidad. No hay cita reservada." : "Próxima acción: revisar el mensaje de WhatsApp.",
+    kind === "callback" ? `Próxima acción: LLAMAR al cliente${callback?.label ? ` ${callback.label}` : ""}. Axira le confirmó que lo llamamos nosotros.`
+      : kind ? "Próxima acción: contactar al cliente y confirmar disponibilidad. No hay cita reservada." : "Próxima acción: revisar el mensaje de WhatsApp.",
     `Contexto del cliente:\n${conversation}`].join("\n");
   let row: Record<string, unknown>;
   try {
@@ -59,14 +66,15 @@ export async function registerWhatsAppContact(input: {
       INSERT INTO prospects (prospect_key, caller_name, caller_phone, crm_stage,
         assigned_to, follow_up_at, crm_notes, first_seen_at, last_seen_at, created_at, updated_at)
       VALUES (${key}, ${"Contacto de WhatsApp"}, ${`+${phone}`}, ${kind ? "Interesado" : "Nuevo"},
-        ${"Rolando"}, ${kind ? new Date().toISOString() : null}, ${notes}, NOW(), NOW(), NOW(), NOW())
+        ${"Rolando"}, ${kind ? (callback?.when ?? new Date()).toISOString() : null}, ${notes}, NOW(), NOW(), NOW(), NOW())
       ON CONFLICT (prospect_key) DO UPDATE SET
         caller_name = COALESCE(NULLIF(prospects.caller_name, ''), EXCLUDED.caller_name),
         caller_phone = COALESCE(NULLIF(prospects.caller_phone, ''), EXCLUDED.caller_phone),
         crm_stage = CASE WHEN (prospects.crm_stage IS NULL OR prospects.crm_stage IN ('', 'Nuevo'))
           AND ${Boolean(kind)} THEN EXCLUDED.crm_stage ELSE prospects.crm_stage END,
         assigned_to = COALESCE(NULLIF(prospects.assigned_to, ''), EXCLUDED.assigned_to),
-        follow_up_at = CASE WHEN ${Boolean(kind)} THEN LEAST(COALESCE(prospects.follow_up_at, NOW()), NOW()) ELSE prospects.follow_up_at END,
+        follow_up_at = CASE WHEN ${Boolean(callback?.when)} THEN EXCLUDED.follow_up_at
+          WHEN ${Boolean(kind)} THEN LEAST(COALESCE(prospects.follow_up_at, NOW()), NOW()) ELSE prospects.follow_up_at END,
         crm_notes = CASE WHEN STRPOS(COALESCE(prospects.crm_notes, ''), ${marker}) > 0
           THEN prospects.crm_notes ELSE CONCAT_WS(E'\n\n', NULLIF(prospects.crm_notes, ''), EXCLUDED.crm_notes) END,
         last_seen_at = CASE WHEN STRPOS(COALESCE(prospects.crm_notes, ''), ${marker}) > 0 THEN prospects.last_seen_at ELSE NOW() END, updated_at = NOW()
@@ -186,7 +194,7 @@ export async function registerWhatsAppContact(input: {
         RETURNING id
       `;
       if (claimed.length > 0) {
-        const label = kind === "evaluation" ? "Evaluacion gratuita"
+        const label = kind === "callback" ? `Llamar al cliente ${callback?.label ?? ""}`.trim() : kind === "evaluation" ? "Evaluacion gratuita"
           : kind === "preference" ? "Horario para evaluacion" : kind === "advisor" ? "Solicitud de asesor" : "Nuevo mensaje";
         const smsText = `AxiomAI: WhatsApp. ${label}. Cliente: +${phone}. CRM: ${row.id}. Revisar axiomaisolutions.org/prospectos`;
         const response = await fetch("https://api.telnyx.com/v2/messages", {
@@ -246,6 +254,10 @@ export async function registerWhatsAppContact(input: {
 
 
   if (!kind) return null;
+  if (kind === "callback" && callback) {
+    const first = profileName.split(/\s+/)[0] ?? "";
+    return callbackReply(callback, first);
+  }
   if (kind === "preference") return "Registramos tu preferencia de horario en la solicitud. Un asesor de AxiomAI Solutions debe confirmar la disponibilidad; la cita todavía no está reservada.";
   if (kind === "evaluation") return "Registramos tu solicitud de evaluación gratuita para seguimiento con un asesor de AxiomAI Solutions. La disponibilidad queda pendiente de confirmación; todavía no hay una cita reservada. ¿Qué día y horario prefieres?";
   return "Registramos tu solicitud de contacto para seguimiento con un asesor de AxiomAI Solutions. Si necesitas atención inmediata, puedes llamar al 1 (787) 450-3679.";
