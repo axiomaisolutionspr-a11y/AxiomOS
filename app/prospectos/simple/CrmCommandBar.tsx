@@ -54,6 +54,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
   const [list, setList] = useState<{ title: string; contacts: NonNullable<Extract<CmdResult, { kind: "answer" }>["contacts"]> } | null>(null);
   const showList = () => { if (typeof document !== "undefined") document.getElementById("axira-lista")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const recRef = useRef<{ stop: () => void } | null>(null);
+  const fromBar = useRef(false); // la pregunta vino de la barra de texto (no de la ventana de voz)
 
   // ---------- Fechas en hora de Puerto Rico ----------
   const todayKey = () => { const p = localParts(new Date()); return Date.UTC(p.y, p.mo - 1, p.d); };
@@ -154,7 +155,8 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     const id = Date.now();
     setText("");
     setTurns((ts) => [{ id, ask: query, results: [], picked: [], extra: [], status: "thinking" as const }, ...ts].slice(0, 6));
-    const { results, extra, picked } = await interpret(query);
+    fromBar.current = true;
+    const { results, extra, picked } = await interpret(query).finally(() => { fromBar.current = false; });
     setTurns((ts) => ts.map((x) => x.id === id ? { ...x, results, picked, extra, status: "open" as const } : x));
   };
 
@@ -253,6 +255,9 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
     remember("user", text);
     if (ai.ok) {
       const res = ai.results as CmdResult[];
+      // Si la persona pidió abrir un contacto desde la barra de texto, se abre aquí; con la voz lo abre la ventana de Axira.
+      const opening = res.find((r) => r.kind === "answer" && r.open);
+      if (opening && opening.kind === "answer" && opening.open && fromBar.current && onOpenContact) onOpenContact(opening.open);
       const withList = res.find((r) => r.kind === "answer" && r.contacts?.length);
       // Solo una lista de verdad (3 o más) reemplaza la de la página; 1 o 2 contactos se ven ahí mismo en la respuesta.
       if (withList && withList.kind === "answer" && withList.contacts && withList.contacts.length >= 3) setList({ title: withList.title, contacts: withList.contacts });

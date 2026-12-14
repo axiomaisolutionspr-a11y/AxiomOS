@@ -109,3 +109,30 @@ export function callbackReply(request, name = "") {
   if (request.day) return `Claro${who}. ¿A qué hora ${request.label.replace(/^(hoy|mañana), /, "del ").replace(/^el /, "del ")} le conviene que le llamemos?`;
   return `Claro${who}. ¿Qué día y a qué hora le conviene que le llamemos?`;
 }
+
+/**
+ * Línea de contexto para Axira cuando el equipo ya tiene pautado contactar al cliente
+ * (recordatorio del CRM). Da la fecha exacta, dice si es hoy o mañana y evita que Axira
+ * repita "mañana" de un mensaje viejo. Devuelve "" si no hay nada pautado cerca.
+ */
+export function scheduledContactLine(followUpAt, now = new Date()) {
+  const when = followUpAt ? new Date(followUpAt) : null;
+  if (!when || Number.isNaN(when.getTime())) return "";
+  const diffH = (when.getTime() - now.getTime()) / 3600_000;
+  // Solo contactos futuros (el aviso genérico "revisar ahora" no es una llamada pautada).
+  if (diffH < 0.25 || diffH > 24 * 14) return "";
+  const a = prParts(when);
+  const b = prParts(now);
+  const dayGap = Math.round((Date.UTC(a.y, a.m, a.d) - Date.UTC(b.y, b.m, b.d)) / 86400_000);
+  const local = new Date(when.getTime() + PR_OFFSET_HOURS * 3600_000);
+  const h = local.getUTCHours(), min = local.getUTCMinutes();
+  const hour = `${h % 12 || 12}:${String(min).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`;
+  const rel = dayGap === 0 ? "HOY, " : dayGap === 1 ? "mañana, " : "";
+  const date = `${rel}${DAY_LABEL[a.dow]} ${a.d} de ${MONTHS[a.m]} a las ${hour}`;
+  return (
+    `CONTACTO PAUTADO EN EL CRM: el equipo de AxiomAI Solutions va a llamar o contactar a este cliente ${date} (hora de Puerto Rico). ` +
+    `Usa siempre esa fecha exacta: nunca digas "mañana" si es hoy, y no repitas fechas relativas de mensajes viejos. ` +
+    `Si el cliente confirma (por ejemplo "en eso quedamos", "ok", "perfecto"), solo confirma la cita en una frase; no pidas disculpas ni preguntes qué quedó mal. ` +
+    `Nunca le pidas que llame él.`
+  );
+}
