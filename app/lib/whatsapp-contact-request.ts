@@ -74,6 +74,7 @@ export async function registerWhatsAppContact(input: {
           AND ${Boolean(kind)} THEN EXCLUDED.crm_stage ELSE prospects.crm_stage END,
         assigned_to = COALESCE(NULLIF(prospects.assigned_to, ''), EXCLUDED.assigned_to),
         follow_up_at = CASE WHEN ${Boolean(callback?.when)} THEN EXCLUDED.follow_up_at
+          WHEN prospects.follow_up_at > NOW() THEN prospects.follow_up_at
           WHEN ${Boolean(kind)} THEN LEAST(COALESCE(prospects.follow_up_at, NOW()), NOW()) ELSE prospects.follow_up_at END,
         crm_notes = CASE WHEN STRPOS(COALESCE(prospects.crm_notes, ''), ${marker}) > 0
           THEN prospects.crm_notes ELSE CONCAT_WS(E'\n\n', NULLIF(prospects.crm_notes, ''), EXCLUDED.crm_notes) END,

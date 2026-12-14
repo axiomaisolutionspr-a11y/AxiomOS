@@ -6,6 +6,7 @@ import {
 
 import { neon } from "@neondatabase/serverless";
 import { registerWhatsAppContact } from "../../lib/whatsapp-contact-request";
+import { scheduledContactLine } from "../../lib/callback-request.mjs";
 import {assessMetaWebhookSignature} from "../../lib/meta-signature-policy";
 
 export const runtime = "nodejs";
@@ -1070,7 +1071,7 @@ export async function POST(
             if (phone && !contactReply) {
               try {
                 const prospectRows = await sql`
-                  SELECT caller_company, crm_notes
+                  SELECT caller_company, crm_notes, follow_up_at
                   FROM prospects
                   WHERE prospect_key = ${`phone:${phone.slice(-10)}`}
                   LIMIT 1
@@ -1087,6 +1088,7 @@ export async function POST(
                   ? rawNotes.slice(0, 1050) + "\n[...]\n" + rawNotes.slice(-500)
                   : rawNotes;
                 businessContext = [
+                  scheduledContactLine(prospectRows[0]?.follow_up_at ?? null),
                   company ? `Negocio confirmado en CRM: ${company}.` : "",
                   notes ? `Notas comerciales del CRM (pueden contener información antigua):\n${notes}` : "",
                 ].filter(Boolean).join("\n");

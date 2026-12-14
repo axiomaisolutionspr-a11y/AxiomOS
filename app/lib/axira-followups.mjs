@@ -8,7 +8,7 @@
 // - Solo dentro de la ventana de 24 horas de WhatsApp (mensaje de servicio, sin plantilla).
 // - Solo en horario de 8:00 a.m. a 8:00 p.m. de Puerto Rico.
 // - Se salta clientes que pidieron no recibir mensajes, prospectos "Perdido"
-//   y bajas manuales de WhatsApp.
+//   bajas manuales de WhatsApp y clientes con una llamada o contacto ya pautado por el equipo.
 // - Un seguimiento como máximo por cada mensaje del cliente (llave única en la base).
 
 export const FOLLOW_UP_CHANNEL = "whatsapp";
@@ -103,8 +103,22 @@ export function followUpDecision(conv, ctx = {}) {
   if (Array.isArray(conv.user_texts) && conv.user_texts.some(isOptOutText)) return { send: false, reason: "cliente_no_quiere" };
   if (ctx.stage === "Perdido") return { send: false, reason: "prospecto_perdido" };
   if (ctx.optedOut) return { send: false, reason: "baja_manual" };
+  // El equipo ya tiene pautado contactarlo (llamada o recordatorio cercano): no se manda el seguimiento genérico.
+  if (ctx.scheduledContact) return { send: false, reason: "contacto_pautado" };
   if (!recipientFromIdentity(conv.identity)) return { send: false, reason: "sin_destinatario" };
   return { send: true, reason: "listo" };
+}
+
+/**
+ * ¿El equipo pautó contactar al cliente (llamada o recordatorio) para DESPUÉS de su último mensaje,
+ * y esa fecha es futura o de las últimas 24 h? El aviso genérico "revisar ahora" (fecha ≈ su mensaje) no cuenta.
+ */
+export function hasScheduledContact(followUpAt, lastUserAt, now = new Date()) {
+  if (!followUpAt) return false;
+  const t = new Date(followUpAt).getTime();
+  if (Number.isNaN(t) || t < now.getTime() - 24 * 3600_000) return false;
+  const u = lastUserAt ? new Date(lastUserAt).getTime() : NaN;
+  return Number.isNaN(u) ? t > now.getTime() : t > u + 3600_000;
 }
 
 /** Conversaciones donde Axira habló última, el cliente calló y la ventana sigue abierta. */
@@ -139,21 +153,23 @@ export async function findCandidates(sql, { delayHours = DEFAULT_DELAY_HOURS, li
   `;
 }
 
-async function crmContext(sql, identity) {
+async function crmContext(sql, identity, lastUserAt = null) {
   const recipient = recipientFromIdentity(identity);
   if (recipient?.kind !== "phone") return {};
   const key = recipient.value.slice(-10);
   let stage = null;
   let optedOut = false;
+  let scheduledContact = false;
   try {
-    const rows = await sql`SELECT crm_stage FROM prospects WHERE prospect_key = ${`phone:${key}`} LIMIT 1`;
+    const rows = await sql`SELECT crm_stage, follow_up_at FROM prospects WHERE prospect_key = ${`phone:${key}`} LIMIT 1`;
     stage = rows[0]?.crm_stage ?? null;
+    scheduledContact = hasScheduledContact(rows[0]?.follow_up_at, lastUserAt);
   } catch { /* sin CRM: no bloquea por etapa */ }
   try {
     const rows = await sql`SELECT 1 FROM axiomos_commercial.whatsapp_manual_opt_outs WHERE phone_key = ${key} LIMIT 1`;
     optedOut = rows.length > 0;
   } catch { /* sin tabla de bajas */ }
-  return { stage, optedOut };
+  return { stage, optedOut, scheduledContact };
 }
 
 /**
@@ -169,7 +185,7 @@ export async function runFollowUps({ sql, send, now = new Date(), dryRun = false
   for (const conv of candidates) {
     if (result.sent + result.failed >= MAX_PER_RUN) break;
     result.checked++;
-    const decision = followUpDecision(conv, await crmContext(sql, conv.identity));
+    const decision = followUpDecision(conv, await crmContext(sql, conv.identity, conv.last_user_at));
     if (!decision.send) {
       result.skipped.push(decision.reason);
       continue;
