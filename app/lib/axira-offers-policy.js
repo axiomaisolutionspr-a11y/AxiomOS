@@ -47,6 +47,19 @@ function genericPriceQuestion(query) {
   return query.trim().split(/\s+/).filter(Boolean).every((word) => PRICE_TALK.has(word) || /^\d+$/.test(word));
 }
 
+/** Planes vigentes como "información aprobada" para Axira Asiste (uso interno del equipo). */
+export function offersKnowledge(catalog, now = Date.now()) {
+  if (!catalog || catalog.status !== "ok") return null;
+  const active = catalog.offers.filter((offer) => getOfferState(offer, now) === "active");
+  if (!active.length) return null;
+  const body = active.map((offer) => {
+    const regular = offer.normal_cents > offer.promo_cents ? ` (regular ${offerMoney(offer.normal_cents)})` : "";
+    const setup = Number(offer.activation_cents) > 0 ? ` Activación ${offerMoney(offer.activation_cents)}.` : " Sin cargo de activación.";
+    return `${offer.name}: ${offerMoney(offer.promo_cents)}/mes${regular}.${setup} ${offer.tax_included ? "Impuestos incluidos." : "IVU aparte."} ${offer.terms_es || ""} ${offer.external_es || ""}`.replace(/\s+/g, " ").trim();
+  }).join(" | ");
+  return { title: "Planes y precios vigentes (aprobados en el CRM)", body: `${body} | Robots, páginas web, anuncios e integraciones se cotizan aparte según lo que necesite el cliente.` };
+}
+
 export function puertoRicoLocalDateTime(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: PUERTO_RICO, year: "numeric", month: "2-digit", day: "2-digit",
@@ -145,6 +158,10 @@ export const offerMoney = (cents) => new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD",
 }).format(cents / 100);
 
+/** Una oferta "sin fecha de cierre" (vence a más de un año) no menciona vencimiento: sigue hasta que el dueño la quite. */
+export const OPEN_ENDED_MS = 366 * 24 * 3600 * 1000;
+const openEnded = (iso, now = Date.now()) => Date.parse(iso) - now > OPEN_ENDED_MS;
+
 function offerEnd(iso, english) {
   return new Intl.DateTimeFormat(english ? "en-US" : "es-PR", {
     timeZone: PUERTO_RICO, day: "numeric", month: "long", year: "numeric",
@@ -221,7 +238,7 @@ export function formatOffersReply(catalog, { language = "es", message = "", hist
       noSetup ? (english ? "No setup fee." : "Sin cargo de activación.") : "",
       sameTax ? (english ? (offers[0].tax_included ? "Tax included." : "Tax extra.")
         : (offers[0].tax_included ? "Impuestos incluidos." : "Impuestos aparte.")) : "",
-      sameEnd ? (english ? `Ends ${offerEnd(offers[0].ends_at, true)} (Puerto Rico time).`
+      sameEnd && !openEnded(offers[0].ends_at, now) ? (english ? `Ends ${offerEnd(offers[0].ends_at, true)} (Puerto Rico time).`
         : `Vence el ${offerEnd(offers[0].ends_at, false)} (hora de Puerto Rico).`) : "",
     ].filter(Boolean).join(" ");
     const lead = callsOnly ? (english ? "Calls with Axira are included in our plans. " : "Las llamadas con Axira vienen incluidas en nuestros planes. ") : "";
@@ -250,7 +267,7 @@ export function formatOffersReply(catalog, { language = "es", message = "", hist
     ? (english ? "No setup fee." : "Sin cargo de activación.")
     : (english ? `Setup ${activation}.` : `Activación ${activation}.`);
   const result = english
-    ? `${offer.name} · ${price}/mo${regularText}. ${setup} ${tax} ${terms} ${external} Ends ${expiry} (Puerto Rico time).${capacity}`
-    : `${offer.name} · ${price}/mes${regularText}. ${setup} ${tax} ${terms} ${external} Vence el ${expiry} (hora de Puerto Rico).${capacity}`;
+    ? `${offer.name} · ${price}/mo${regularText}. ${setup} ${tax} ${terms} ${external}${openEnded(offer.ends_at, now) ? "" : ` Ends ${expiry} (Puerto Rico time).`}${capacity}`
+    : `${offer.name} · ${price}/mes${regularText}. ${setup} ${tax} ${terms} ${external}${openEnded(offer.ends_at, now) ? "" : ` Vence el ${expiry} (hora de Puerto Rico).`}${capacity}`;
   return result.length <= maxChars ? result : fallback;
 }

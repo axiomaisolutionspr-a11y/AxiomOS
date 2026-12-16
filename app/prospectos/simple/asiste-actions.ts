@@ -18,6 +18,8 @@ import { validateMessage, whatsappWindow } from "../../lib/crm-outreach.mjs";
 import { cleanCallerName, cleanCompany } from "../../lib/insight-clean.mjs";
 import { STAGES, cleanNotes, phoneKey, type Channel } from "../../lib/crm/model";
 import { sendCrmWhatsApp } from "./whatsapp-reply";
+import { loadCurrentOffers } from "../../lib/axira-offers-store.js";
+import { offersKnowledge } from "../../lib/axira-offers-policy.js";
 
 const TENANT = process.env.AXIOMOS_TENANT_ID || "axiomai";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,7 +93,7 @@ async function loadContact(q: Q, id: string) {
 }
 
 export type AskResult =
-  | { ok: true; consultationId: string; advice: Advice; refs: Record<string, string>; cached: boolean; warning: string | null; injection: boolean }
+  | { ok: true; consultationId: string; advice: Advice; refs: Record<string, string>; cached: boolean; warning: string | null; injection: boolean; knowledge?: Array<{ title: string; body: string }> }
   | { ok: false; error: string };
 
 /**
@@ -115,8 +117,12 @@ export async function askAxira(input: { prospectId: string; question: string; mo
     const quota = quotaCheck({ enabled: settings.enabled, used: usage.used, limit: settings.monthly_limit, alertAt: settings.alert_ratio });
     const loaded = await loadContact(q, input.prospectId);
     if (!loaded) return fail("No se encontró el cliente.");
-    const knowledge = await store.approvedKnowledge(q, s.tenant, Number(input.prospectId));
-    const ctx = buildContactContext(loaded.contact, loaded.messages, { selectedIds, knowledge: knowledge as Array<{ title: string; body: string }> });
+    const stored = (await store.approvedKnowledge(q, s.tenant, Number(input.prospectId))) as Array<{ title: string; body: string }>;
+    // Los precios aprobados en el CRM (ofertas vigentes) van primero: así Axira nunca dice que no hay precios aprobados.
+    const prices = offersKnowledge(await loadCurrentOffers("whatsapp").catch(() => null));
+    const knowledge = prices ? [prices, ...stored] : stored;
+    const kb = knowledge.map(k => ({ title: String(k.title), body: String(k.body) }));
+    const ctx = buildContactContext(loaded.contact, loaded.messages, { selectedIds, knowledge });
     const injection = loaded.messages.some(m => m.incoming && looksLikeInjection(m.text));
     const hash = requestHash([s.tenant, input.prospectId, task, mode, question.value, selectedIds, textHash(ctx.text)]);
     const base = { tenant: s.tenant, actor: s.actor, role: s.role, prospectId: Number(input.prospectId), task, mode, question: question.value, selectedRefs: selectedIds, hash };
@@ -124,7 +130,7 @@ export async function askAxira(input: { prospectId: string; question: string; mo
     const cached = await store.cachedAdvice(q, s.tenant, hash);
     if (cached?.advice) {
       const id = await store.recordConsultation(q, { ...base, status: "cached", advice: cached.advice });
-      return { ok: true, consultationId: id, advice: cached.advice as Advice, refs: ctx.refs, cached: true, warning: quota.ok ? quota.warning ?? null : null, injection };
+      return { ok: true, consultationId: id, advice: cached.advice as Advice, refs: ctx.refs, cached: true, warning: quota.ok ? quota.warning ?? null : null, injection, knowledge: kb };
     }
     if (!quota.ok) {
       await store.recordConsultation(q, { ...base, status: "blocked", error: quota.reason });
@@ -139,7 +145,7 @@ export async function askAxira(input: { prospectId: string; question: string; mo
     }
     const id = await store.recordConsultation(q, { ...base, status: "ok", advice: result.advice, model: result.model, inputTokens: result.inputTokens, outputTokens: result.outputTokens, cost });
     console.info("AXIRA_ASISTE_CONSULTA", { task, mode, tokens: result.inputTokens + result.outputTokens });
-    return { ok: true, consultationId: id, advice: result.advice, refs: ctx.refs, cached: false, warning: quota.warning ?? null, injection };
+    return { ok: true, consultationId: id, advice: result.advice, refs: ctx.refs, cached: false, warning: quota.warning ?? null, injection, knowledge: kb };
   } catch (error) {
     console.error("AXIRA_ASISTE_ASK_FAILED", { error: error instanceof Error ? error.message.slice(0, 200) : "error" });
     return fail(isMissing(error) ? NOT_INSTALLED : "No se pudo completar la consulta. Intenta otra vez.");

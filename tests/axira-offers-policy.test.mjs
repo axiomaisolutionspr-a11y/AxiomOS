@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  formatOffersReply, getOfferState, hasUnverifiedCommercialClaim, isOfferQuestion,
+  formatOffersReply, getOfferState, offersKnowledge, hasUnverifiedCommercialClaim, isOfferQuestion,
   offerLanguage, puertoRicoLocalDateTime, validateOfferInput,
 } from "../app/lib/axira-offers-policy.js";
 import { commercialOffersDatabase, commercialOffersEnabled } from "../app/lib/axira-offers-store.js";
@@ -157,4 +157,16 @@ test("16-dic-2026: si preguntan precios, Axira da los precios (caso Lisandra)", 
   assert.match(robot, /se cotizan según el modelo/);
   assert.doesNotMatch(robot, /promoción vigente|\$/);
   assert.doesNotMatch(formatOffersReply(both, { now: activeTime, message: "Cuánto cuesta pintar un apartamento" }), /\$/);
+});
+
+test("16-dic-2026: oferta sin fecha de cierre no dice cuándo vence; Consultar con Axira recibe los precios", () => {
+  const basic = { ...offer, id: "10", name: "Plan Básico AxiomOS", product_key: "whatsapp", normal_cents: 1795, promo_cents: 999,
+    activation_cents: 0, terms_es: "$9.99/mes por 3 meses, luego $17.95/mes.", external_es: "Cargos de Meta aparte.", ends_at: "2099-12-31T23:59:00.000Z" };
+  const reply = formatOffersReply(catalog([basic]), { now: activeTime, message: "cuanto cuesta el plan basico" });
+  assert.match(reply, /\$9\.99/);
+  assert.doesNotMatch(reply, /Vence|2099/);
+  const kb = offersKnowledge(catalog([basic]), activeTime);
+  assert.match(kb.title, /Planes y precios vigentes/);
+  assert.match(kb.body, /Plan Básico AxiomOS: \$9\.99\/mes \(regular \$17\.95\)/);
+  assert.equal(offersKnowledge(catalog([]), activeTime), null);
 });
