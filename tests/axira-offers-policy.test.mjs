@@ -90,13 +90,15 @@ test("replies only with published figures, taxes, external charges and the exact
 test("fails safely on missing English terms, unverified lookup, wrong product, and expiry", () => {
   const opts = { now: activeTime, message: "Precio CRM" };
   assert.doesNotMatch(formatOffersReply(catalog([{ ...offer, external_en: "" }]), { ...opts, language: "en" }), /\$/);
-  assert.doesNotMatch(formatOffersReply(catalog([offer]), { ...opts, message: "Precio para WhatsApp" }), /\$/);
+  // Sin plan de WhatsApp: no se presenta el precio del CRM como si fuera de WhatsApp; se dice que se cotiza y se dan los planes de referencia.
+  assert.match(formatOffersReply(catalog([offer]), { ...opts, message: "Precio para WhatsApp" }), /^Ese servicio se cotiza/);
   assert.doesNotMatch(formatOffersReply(catalog([offer]), { ...opts, message: "Precio de un robot" }), /\$/);
   assert.doesNotMatch(formatOffersReply(catalog([offer]), { ...opts, message: "Cuánto cuesta pintar un apartamento" }), /\$/);
   assert.doesNotMatch(formatOffersReply(catalog([offer]), { ...opts, now: Date.parse(offer.ends_at) }), /\$/);
   assert.doesNotMatch(formatOffersReply(catalog([offer]), { ...opts, maxChars: 75 }), /\$/);
   assert.match(formatOffersReply({ status: "unavailable", offers: [] }), /no puedo verificar/);
-  assert.match(formatOffersReply(catalog([])), /no tenemos una promoción vigente/);
+  assert.match(formatOffersReply(catalog([])), /se cotiza según lo que necesites/);
+  assert.doesNotMatch(formatOffersReply(catalog([])), /promoción vigente/);
 });
 
 test("guards model-generated figures and unverified availability", () => {
@@ -138,5 +140,21 @@ test("lists every plan with its price for catalog questions and details the plan
   assert.doesNotMatch(list, /^WhatsApp ·/);
   assert.match(formatOffersReply(both, { now: activeTime, message: "El plan básico" }), /^Plan Básico AxiomOS · \$9\.99/);
   assert.match(formatOffersReply(both, { now: activeTime, message: "El pro" }), /^Plan Pro AxiomOS · \$29\.99\/mes\. Sin cargo/);
+  assert.doesNotMatch(formatOffersReply(both, { now: activeTime, message: "Cuánto cuesta pintar un apartamento" }), /\$/);
+});
+
+test("16-dic-2026: si preguntan precios, Axira da los precios (caso Lisandra)", () => {
+  const basic = { ...offer, id: "10", name: "Plan Básico AxiomOS", product_key: "whatsapp", normal_cents: 1795,
+    promo_cents: 999, activation_cents: 0, terms_es: "Incluye Axira.", external_es: "Cargos de Meta aparte." };
+  const pro = { ...basic, id: "11", name: "Plan Pro AxiomOS", product_key: "crm", normal_cents: 2999, promo_cents: 2999 };
+  const both = catalog([basic, pro]);
+  for (const message of ["¿Cuánto cuesta?", "precios", "Cuánto cuesta Axira?", "¿Cuánto cuesta implementar Axira CRM?"]) {
+    assert.match(formatOffersReply(both, { now: activeTime, message }), /\$/, message);
+  }
+  assert.match(formatOffersReply(both, { now: activeTime, message: "Quiero saber los precios de asistente virtual para llamadas" }),
+    /^Las llamadas con Axira vienen incluidas en nuestros planes\. Plan Básico AxiomOS: \$9\.99/);
+  const robot = formatOffersReply(both, { now: activeTime, message: "Cuánto cuesta un robot" });
+  assert.match(robot, /se cotizan según el modelo/);
+  assert.doesNotMatch(robot, /promoción vigente|\$/);
   assert.doesNotMatch(formatOffersReply(both, { now: activeTime, message: "Cuánto cuesta pintar un apartamento" }), /\$/);
 });
