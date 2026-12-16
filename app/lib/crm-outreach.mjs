@@ -96,3 +96,38 @@ export function templateStatusLabel(status) {
     default: return "No creada";
   }
 }
+
+// --- Plantilla de confirmación de cita (para después de las 24 horas) ---
+// UTILITY: confirma una cita que el cliente ya acordó; sin ofertas ni precios.
+export const APPOINTMENT_TEMPLATE = {
+  name: "confirmacion_cita_axiomai",
+  language: "es",
+  category: "UTILITY",
+  body: "Hola {{1}}, le confirmamos su cita con AxiomAI Solutions. Fecha: {{2}}. Hora: {{3}} (hora de Puerto Rico). Lugar: {{4}}. Si necesita cambiarla, puede responder a este mensaje.",
+  example: ["José", "miércoles 16 de diciembre", "1:00 p. m.", "su oficina en Puerto Nuevo"],
+};
+
+/** Datos de la cita limpios para Meta (sin saltos de línea, sin llaves, largo razonable) o el motivo del error. */
+export function appointmentParams(fecha, hora, lugar) {
+  const clean = (v) => String(v ?? "").replace(/[\r\n\t{}]/g, " ").replace(/\s{2,}/g, " ").trim();
+  const f = clean(fecha), h = clean(hora), l = clean(lugar);
+  if (!f || !h || !l) return { ok: false, error: "Escribe la fecha, la hora y el lugar de la cita." };
+  if (f.length > 60 || h.length > 20 || l.length > 100) return { ok: false, error: "La fecha, la hora o el lugar son muy largos." };
+  return { ok: true, values: [f, h, l] };
+}
+
+/** El texto tal como lo recibe el cliente. */
+export function renderAppointmentTemplate(name, fecha, hora, lugar) {
+  return APPOINTMENT_TEMPLATE.body.replace("{{1}}", templateName(name)).replace("{{2}}", fecha).replace("{{3}}", hora).replace("{{4}}", lugar);
+}
+
+/** Fecha y hora de Puerto Rico para prellenar la confirmación: { fecha: "miércoles 16 de diciembre", hora: "1:00 p. m." }. */
+export function appointmentLabels(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { fecha: "", hora: "" };
+  const tz = { timeZone: "America/Puerto_Rico" };
+  const fecha = new Intl.DateTimeFormat("es-PR", { ...tz, weekday: "long", day: "numeric", month: "long" }).format(d).replace(",", "");
+  const parts = new Intl.DateTimeFormat("en-US", { ...tz, hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d);
+  const get = (t) => parts.find((p) => p.type === t)?.value ?? "";
+  return { fecha, hora: `${get("hour")}:${get("minute")} ${get("dayPeriod").toUpperCase() === "AM" ? "a. m." : "p. m."}` };
+}

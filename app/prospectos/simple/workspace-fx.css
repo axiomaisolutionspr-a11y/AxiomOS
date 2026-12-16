@@ -110,3 +110,5 @@
 .simple-template { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgb(127 150 190 / .25); }
 .simple-template h3 { margin: 0 0 6px; font-size: 15px; }
 .simple-template p { margin: 0 0 8px; }
+.simple-template .simple-fields{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:6px 0}
+.simple-template .simple-fields input{width:100%}

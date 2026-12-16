@@ -6,8 +6,8 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { revalidatePath } from "next/cache";
 import { sendWhatsAppText, type WhatsAppRecipient } from "../../lib/whatsapp-send";
 import { isOptOutText, recipientFromIdentity } from "../../lib/axira-followups.mjs";
-import { contactDisplayName, renderFollowupTemplate, templateName, templateStatusLabel, validateMessage, whatsappWindow, windowErrorMessage } from "../../lib/crm-outreach.mjs";
-import { followupTemplateState, sendFollowupTemplate, submitFollowupTemplate } from "../../lib/whatsapp-templates";
+import { appointmentParams, contactDisplayName, renderAppointmentTemplate, renderFollowupTemplate, templateName, templateStatusLabel, validateMessage, whatsappWindow, windowErrorMessage } from "../../lib/crm-outreach.mjs";
+import { appointmentTemplateState, followupTemplateState, sendAppointmentTemplate, sendFollowupTemplate, submitAppointmentTemplate, submitFollowupTemplate } from "../../lib/whatsapp-templates";
 
 async function crmSessionOk() {
   const pin = process.env.AXIOMOS_CRM_ACCESS_PIN;
@@ -121,7 +121,7 @@ export async function requestFollowupTemplateApproval(): Promise<{ ok: boolean; 
 type TemplateCheck = { error: string; windowOpen?: boolean } | { error?: undefined; prospect: Record<string, unknown>; key: string; conv: Conversation; text: string };
 
 /** Todas las reglas para poder enviarle la plantilla a un cliente. No envía nada. */
-async function checkTemplate(sql: NeonQueryFunction<false, false>, id: string): Promise<TemplateCheck> {
+async function checkTemplate(sql: NeonQueryFunction<false, false>, id: string, cita?: string[]): Promise<TemplateCheck> {
   const found = await contactConversation(sql, id);
   if ("error" in found) return { error: found.error ?? "No se encontró el contacto." };
   const { prospect, key, conv } = found;
@@ -134,14 +134,15 @@ async function checkTemplate(sql: NeonQueryFunction<false, false>, id: string): 
     if (out.length) return { error: "Este cliente está dado de baja de WhatsApp. No se envió nada." };
   } catch { /* sin tabla de bajas: seguir con las demás reglas */ }
 
-  const state = await followupTemplateState();
+  const state = cita ? await appointmentTemplateState() : await followupTemplateState();
   if (state.status !== "APPROVED") {
     console.warn("CRM_TEMPLATE_NOT_READY", { status: state.status, error: state.error ?? null });
     if (state.error) return { error: `No se pudo consultar la plantilla en WhatsApp (${state.error}).` };
-    return { error: `La plantilla de seguimiento no está aprobada por Meta (estado: ${templateStatusLabel(state.status)}${state.reason ? `, motivo: ${state.reason}` : ""}). ${state.status ? "Hay que esperar la aprobación o corregirla." : "Envíala a revisión desde «Escribir desde la empresa»."}` };
+    return { error: `La plantilla de ${cita ? "confirmación de cita" : "seguimiento"} no está aprobada por Meta (estado: ${templateStatusLabel(state.status)}${state.reason ? `, motivo: ${state.reason}` : ""}). ${state.status ? "Hay que esperar la aprobación o corregirla." : "Envíala a revisión desde «Escribir desde la empresa»."}` };
   }
 
-  const text = renderFollowupTemplate(contactDisplayName(prospect.caller_name, prospect.crm_notes));
+  const display = contactDisplayName(prospect.caller_name, prospect.crm_notes);
+  const text = cita ? renderAppointmentTemplate(display, cita[0], cita[1], cita[2]) : renderFollowupTemplate(display);
   const recent = await sql`SELECT 1 FROM whatsapp_messages WHERE conversation_key = ${conv.conversation_key} AND role = 'assistant' AND message = ${text} AND created_at > NOW() - INTERVAL '24 hours' LIMIT 1`;
   if (recent.length) return { error: "Ya se le envió esta plantilla en las últimas 24 horas." };
   return { prospect, key, conv, text };
@@ -192,5 +193,51 @@ export async function sendCrmTemplate(id: string): Promise<{ ok: boolean; error?
   } catch (error) {
     console.error("CRM_TEMPLATE_SEND_FAILED", { sent, error: error instanceof Error ? error.message.slice(0, 200) : "error" });
     return { ok: false, error: sent ? "La plantilla salió, pero no se pudo guardar en el CRM. No la envíes otra vez." : (error instanceof Error ? error.message : "WhatsApp no aceptó la plantilla.") };
+  }
+}
+
+/** Estado de la plantilla de confirmación de cita, para mostrarlo en el CRM. */
+export async function getAppointmentTemplateState(): Promise<{ ok: boolean; status: string | null; label: string; reason?: string | null; error?: string }> {
+  if (!(await crmSessionOk())) return { ok: false, status: null, label: "", error: "Tu sesión venció. Vuelve a entrar al CRM." };
+  const state = await appointmentTemplateState();
+  return { ok: !state.error, status: state.status, label: state.error ? "No se pudo consultar" : `${templateStatusLabel(state.status)}${state.category === "MARKETING" ? " como marketing: WhatsApp puede no entregarla" : ""}`, reason: state.reason ?? state.error, error: state.error };
+}
+
+/** Envía la plantilla de confirmación de cita a revisión de Meta (solo si todavía no existe). No le escribe a nadie. */
+export async function requestAppointmentTemplateApproval(): Promise<{ ok: boolean; label?: string; error?: string }> {
+  if (!(await crmSessionOk())) return { ok: false, error: "Tu sesión venció. Vuelve a entrar al CRM." };
+  const current = await appointmentTemplateState();
+  if (current.error) return { ok: false, error: current.error };
+  if (current.status) return { ok: true, label: templateStatusLabel(current.status) };
+  const res = await submitAppointmentTemplate();
+  if (!res.ok) { console.error("CRM_APPT_TEMPLATE_SUBMIT_FAILED", { error: res.error }); return { ok: false, error: res.error }; }
+  console.info("CRM_APPT_TEMPLATE_SUBMITTED", { status: res.status });
+  return { ok: true, label: templateStatusLabel(res.status) };
+}
+
+/** Confirma una cita con la plantilla aprobada cuando pasaron más de 24 horas. Mismas reglas que el seguimiento. */
+export async function sendCrmAppointmentTemplate(id: string, fecha: string, hora: string, lugar: string): Promise<{ ok: boolean; error?: string }> {
+  if (!(await crmSessionOk())) return { ok: false, error: "Tu sesión venció. Vuelve a entrar al CRM." };
+  if (!/^\d+$/.test(String(id))) return { ok: false, error: "El contacto no es válido." };
+  const p = appointmentParams(fecha, hora, lugar);
+  if (!p.ok || !p.values) return { ok: false, error: p.error };
+  if (!process.env.DATABASE_URL) return { ok: false, error: "No se pudo conectar con el CRM." };
+  const sql = neon(process.env.DATABASE_URL);
+  let sent = false;
+  try {
+    const check = await checkTemplate(sql, id, p.values);
+    if (check.error !== undefined) return { ok: false, error: check.error };
+    const { prospect, key, conv, text } = check;
+    const recipient = recipientFromIdentity(conv.identity) ?? recipientFromIdentity(`1${key}`);
+    if (!recipient) return { ok: false, error: "No se pudo identificar el WhatsApp del cliente." };
+    await sendAppointmentTemplate(recipient as WhatsAppRecipient, [templateName(contactDisplayName(prospect.caller_name, prospect.crm_notes)), ...p.values]);
+    sent = true;
+    await sql`INSERT INTO whatsapp_messages (conversation_key, phone, role, message) VALUES (${conv.conversation_key}, ${String(conv.identity)}, 'assistant', ${text})`;
+    console.info("CRM_APPT_TEMPLATE_SENT", { prospectId: id });
+    try { revalidatePath("/prospectos/simple"); } catch { /* ya salió */ }
+    return { ok: true };
+  } catch (error) {
+    console.error("CRM_APPT_TEMPLATE_SEND_FAILED", { sent, error: error instanceof Error ? error.message.slice(0, 200) : "error" });
+    return { ok: false, error: sent ? "La confirmación salió, pero no se pudo guardar en el CRM. No la envíes otra vez." : (error instanceof Error ? error.message : "WhatsApp no aceptó la plantilla.") };
   }
 }
