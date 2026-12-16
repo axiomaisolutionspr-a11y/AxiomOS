@@ -43,7 +43,7 @@ const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:
 
 export default function CrmCommandBar({ mode, contacts, appointments, setDemoRows, showBar = true, voiceAccess, solo = false, onOpenContact }: {
   mode: "live" | "demo"; contacts: Contact[]; appointments: CrmAppt[]; setDemoRows: (fn: (rows: Contact[]) => Contact[]) => void; showBar?: boolean; voiceAccess?: VoiceAccess; solo?: boolean;
-  onOpenContact?: (prospectId: string) => void;
+  onOpenContact?: (prospectId: string, call?: { mode: "axira" | "empresa"; goal: string }) => void;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -257,7 +257,7 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
       const res = ai.results as CmdResult[];
       // Si la persona pidió abrir un contacto desde la barra de texto, se abre aquí; con la voz lo abre la ventana de Axira.
       const opening = res.find((r) => r.kind === "answer" && r.open);
-      if (opening && opening.kind === "answer" && opening.open && fromBar.current && onOpenContact) onOpenContact(opening.open);
+      if (opening && opening.kind === "answer" && opening.open && fromBar.current && onOpenContact) onOpenContact(opening.open, opening.call);
       const withList = res.find((r) => r.kind === "answer" && r.contacts?.length);
       // Solo una lista de verdad (3 o más) reemplaza la de la página; 1 o 2 contactos se ven ahí mismo en la respuesta.
       if (withList && withList.kind === "answer" && withList.contacts && withList.contacts.length >= 3) setList({ title: withList.title, contacts: withList.contacts });

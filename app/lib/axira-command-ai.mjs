@@ -49,7 +49,7 @@ export function isOpenEnded(text) { return !isSimpleCommand(text); }
 export const COMMAND_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["respuesta", "puntos", "clasificaciones", "acciones", "recordar", "preferencias", "correcciones", "aclaracion", "abrir"],
+  required: ["respuesta", "puntos", "clasificaciones", "acciones", "recordar", "preferencias", "correcciones", "aclaracion", "abrir", "llamar", "objetivoLlamada"],
   properties: {
     respuesta: { type: "string", description: "Respuesta natural para decirla en voz alta (máx. 3 oraciones)." },
     puntos: { type: "array", items: { type: "string" }, description: "Detalle para la pantalla (máx. 8) que NO sea una lista de contactos. Sin ids ni corchetes. Vacío si no hace falta." },
@@ -95,6 +95,8 @@ export const COMMAND_SCHEMA = {
       items: { type: "object", additionalProperties: false, required: ["prospectId", "clase"], properties: { prospectId: { type: "string" }, clase: { type: "string", enum: CLASS_KEYS } } },
     },
     abrir: { type: ["string", "null"], description: "Id del contacto cuya ficha y conversación hay que ABRIR en pantalla cuando la persona pide abrir, ver, llevarla o enseñarle un contacto, su mensaje, su conversación, su cita o su llamada (también «esa», «la de hoy»). Null si no pidió abrir nada." },
+    llamar: { type: ["string", "null"], enum: ["axira", "empresa", null], description: "Si pide LLAMAR al contacto de 'abrir': 'axira' si quiere que Axira (la asistente de voz) lo llame y hable con él; 'empresa' si quiere llamarlo él mismo desde el número de la empresa. Null si no pidió llamar." },
+    objetivoLlamada: { type: ["string", "null"], description: "Qué quiere averiguar o lograr en esa llamada, en una frase (ej.: «Aclarar si quiere vender sus propiedades o su aplicación»). Null si no aplica." },
     aclaracion: { type: ["string", "null"], description: "Pregunta de aclaración SOLO si es indispensable para hacer lo que pidió; si no, null." },
   },
 };
@@ -112,7 +114,7 @@ export function commandInstructions({ businessName = "AxiomAI Solutions", ownerN
     "ORGANIZAR EL DÍA: citas de hoy por hora, luego clientes con intención real esperando contestación, luego seguimientos vencidos con razón comercial, luego lo que pidió recordar.",
     "ACCIONES: usa SOLO ids que aparecen en <crm>. Un mensaje al cliente (send_message) debe ser corto, cordial, sin precios ni promesas que no estén en los datos. Máximo 6. Citas solo de lunes a viernes, 9:00 a 17:00, 'time' en 24 h.",
     "COSTOS DE WHATSAPP: dentro de 24 horas desde el último mensaje del cliente, el mensaje normal no tiene costo. Después de 24 horas solo sale la plantilla aprobada de seguimiento (categoría utilidad); Meta cobra por cada plantilla entregada, menos de medio centavo en Puerto Rico y EE. UU. (alrededor de $0.004). Si preguntan el costo, contéstalo así y aclara que la tarifa la pone Meta y puede cambiar.",
-    "ABRIR: tú SÍ puedes abrir en pantalla la ficha y la conversación de un contacto. Si la persona pide abrir, ver, ir o llevarla a un contacto, su mensaje, conversación, cita o llamada (aunque diga «esa» o «la de hoy»), pon su id en 'abrir' y en 'respuesta' di «Te abro la conversación de <nombre>.». Nunca digas que no puedes abrirla. Si hay dos posibles, abre la más probable por el historial y dilo. Tú no haces llamadas telefónicas: si pide llamar, abre la ficha y dile que toque «Llamar desde la empresa».",
+    "ABRIR: tú SÍ puedes abrir en pantalla la ficha y la conversación de un contacto. Si la persona pide abrir, ver, ir o llevarla a un contacto, su mensaje, conversación, cita o llamada (aunque diga «esa» o «la de hoy»), pon su id en 'abrir' y en 'respuesta' di «Te abro la conversación de <nombre>.». Nunca digas que no puedes abrirla. Si hay dos posibles, abre la más probable por el historial y dilo. LLAMAR: si pide que llames a un contacto o que tú hables con él («llama a Leonor», «llámala tú», «habla con ella y averigua qué quiere»), pon su id en 'abrir', llamar='axira' y en 'objetivoLlamada' lo que hay que averiguar (usa también lo que dicen sus notas). Si quiere hablar él mismo («llámala, yo hablo», «quiero hablar yo», «conéctame con ella», «comunícame con Leonor»), llamar='empresa': el sistema le suena su teléfono y lo conecta con el cliente mostrando el número de la empresa; entonces di «Te dejé lista la llamada a <nombre>: toca Iniciar llamada, te suena tu teléfono y te conecto.». En 'respuesta' di «Te dejé lista la llamada a <nombre>; toca Iniciar llamada para que empiece.» La llamada nunca empieza sola y nunca digas que ya llamaste ni que no puedes llamar.",
     "LLAMADAS PAUTADAS: además de las CITAS, cuenta como llamada pendiente cada contacto con un seguimiento cuya tarea, notas o conversación digan que hay que llamarlo (por ejemplo «Llamar:», «pidió que lo llamemos»). Si preguntan qué llamadas o citas hay hoy, incluye las dos cosas con su hora.",
     "'aclaracion' solo si sin ella no puedes cumplir (por ejemplo, hay dos Luis). Si puedes avanzar con una suposición razonable, avanza y dila.",
     "'respuesta' se lee en voz alta: sin listas, sin emojis, sin enlaces, máximo 3 oraciones, natural. Si hablas de varios contactos, di cuántos son y cómo los ordenaste, sin nombrarlos a todos.",
@@ -251,7 +253,8 @@ export function toCommandResults(raw, snap) {
   const title = stripIds(clip(data.aclaracion ? `${data.respuesta} ${data.aclaracion}`.trim() : data.respuesta, 700));
   const contacts = leads.map(({ order: _o, ...l }, i) => ({ n: i + 1, ...l }));
   const open = typeof data.abrir === "string" && people.has(data.abrir) ? data.abrir : null;
-  const results = [{ kind: "answer", title, lines: lines.slice(0, 12), ...(contacts.length ? { contacts } : {}), ...(open ? { open } : {}) }];
+  const call = open && (data.llamar === "axira" || data.llamar === "empresa") ? { mode: data.llamar, goal: data.objetivoLlamada ? stripIds(clip(data.objetivoLlamada, 300)) : "" } : null;
+  const results = [{ kind: "answer", title, lines: lines.slice(0, 12), ...(contacts.length ? { contacts } : {}), ...(open ? { open } : {}), ...(call ? { call } : {}) }];
   if (steps.length) results.push({ kind: "plan", title: "Esto es lo que te propongo", steps, warnings: dropped.length ? ["Quité una sugerencia que no se pudo verificar en el CRM o que va contra una clasificación tuya."] : [] });
   const remember = (Array.isArray(data.recordar) ? data.recordar : []).map((r) => {
     if (typeof r === "string") return { text: clip(r, 300), dayOffset: null, minutes: null };

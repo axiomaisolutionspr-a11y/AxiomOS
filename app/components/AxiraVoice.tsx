@@ -63,7 +63,7 @@ type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; con
 
 export default function AxiraVoice({ lang = "es", interpret, execute, examples, note, floating = true, access, onFirstUse, onRenew, demoAccess = false, solo = false, onOpenContact, onViewList, storeKey }: {
   lang?: "es" | "en"; interpret: (text: string) => VoiceReview | Promise<VoiceReview>; execute: (review: VoiceReview) => Promise<VoiceOutcome>;
-  onOpenContact?: (prospectId: string) => void;
+  onOpenContact?: (prospectId: string, call?: { mode: "axira" | "empresa"; goal: string }) => void;
   /** Si la página enseña la lista de contactos, aquí solo va un botón que lleva a ella (no se tapa el CRM). */
   onViewList?: () => void;
   /** Guarda la conversación de la ventana en este equipo (12 h) para retomarla. */
@@ -283,8 +283,8 @@ export default function AxiraVoice({ lang = "es", interpret, execute, examples, 
       spoken.push(`${c.plan} ${spokenSteps(chosen.length ? chosen : r.steps, c.manySteps)} ${brief(warn.join(" "), 260, c.onScreen)} ${r.steps.some((s) => s.contactsClient) ? c.client : ""} ${chosen.length ? c.ask : c.sayYes}`);
     });
     // «Ábreme la conversación de…»: se abre la ficha en el CRM y la ventana de Axira se hace pequeña para que se vea.
-    const toOpen = review.results.map((r) => (r.kind === "answer" ? r.open : undefined)).find(Boolean);
-    if (toOpen && onOpenContact) { if (pipWin) window.focus(); else minimize(); onOpenContact(toOpen); }
+    const opening = review.results.find((r) => r.kind === "answer" && r.open);
+    if (opening && opening.kind === "answer" && opening.open && onOpenContact) { if (pipWin) window.focus(); else minimize(); onOpenContact(opening.open, opening.call); }
     if (planEntry && keep) cancelPlan(keep, false);
     if (!planEntry && keep && logRef.current.find((e) => e.id === keep)?.status === "open") {
       pendingRef.current = keep; setPendingId(keep);
