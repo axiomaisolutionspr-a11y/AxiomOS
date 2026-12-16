@@ -90,7 +90,7 @@ export function buildContactContext(contact, messages, { selectedIds = [], knowl
     `Etapa: ${asData(contact.stage, 40)}`,
     `Responsable: ${asData(contact.assignee || "Sin asignar", 80)}`,
     `Seguimiento programado: ${contact.followUpAt || "ninguno"}`,
-    contact.notes ? `Notas internas: ${asData(contact.notes, 1500)}` : "Notas internas: ninguna",
+    ...notesForAxira(contact.notes),
   ].filter(Boolean).join("\n");
   const kb = knowledge.length
     ? "\n\nINFORMACIÓN APROBADA DE LA EMPRESA (única fuente válida de precios, servicios y políticas):\n" +
@@ -292,4 +292,22 @@ export function buildBusinessContext(cases, contacts) {
   const stages = {};
   for (const c of contacts || []) stages[c.stage] = (stages[c.stage] || 0) + 1;
   return `RESUMEN DEL CRM: ${(contacts || []).length} clientes. Por etapa: ${Object.entries(stages).map(([k, v]) => `${k} ${v}`).join(", ")}.\n\nCASOS QUE NECESITAN ATENCIÓN:\n${lines.join("\n") || "(ninguno)"}`;
+}
+
+/**
+ * Notas para Axira: primero las del equipo (Alex, Rolando…), completas y más nuevas primero, para que las lea
+ * y conteste sus preguntas; después un resumen de los registros automáticos.
+ */
+export function notesForAxira(notes) {
+  const blocks = String(notes || "").split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  const isTeam = (b) => /^(?:Nota del equipo|Correcci\u00f3n del equipo|Nota de [^\n:]{1,60}:)/.test(b);
+  const team = blocks.filter(isTeam).reverse();
+  const auto = blocks.filter((b) => !isTeam(b) && !/^\[WA_/.test(b)).join("\n\n");
+  const lines = [];
+  if (team.length) {
+    lines.push(`NOTAS DEL EQUIPO (más nueva primero; léelas y, si alguna tiene preguntas para ti, contéstalas):\n${team.map((b) => `- ${asData(b, 700)}`).join("\n").slice(0, 4000)}`);
+  }
+  lines.push(auto ? `Notas automáticas (WhatsApp y llamadas): ${asData(auto.slice(-1500), 1500)}` : "Notas automáticas: ninguna");
+  if (!team.length && !auto) return ["Notas internas: ninguna"];
+  return lines;
 }

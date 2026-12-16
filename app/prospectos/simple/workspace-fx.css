@@ -110,3 +110,18 @@
 .simple-template { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgb(127 150 190 / .25); }
 .simple-template h3 { margin: 0 0 6px; font-size: 15px; }
 .simple-template p { margin: 0 0 8px; }
+
+/* Botón «Modo»: Efectos, Color y Fondo aparecen al tocarlo */
+.crm-workspace.fx .crm-mode { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin: 0 0 16px; }
+.crm-workspace.fx .crm-mode .crm-fx-controls { margin: 0; }
+.crm-mode-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(148,197,255,.35); background: rgba(15,30,60,.6); color: inherit; font-weight: 600; cursor: pointer; }
+.crm-mode-toggle[aria-expanded="true"] { background: rgba(37,99,235,.35); }
+/* Notas del equipo */
+.team-notes { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.team-notes li { padding: 8px 10px; border-left: 3px solid #38bdf8; background: rgba(15,42,80,.45); border-radius: 6px; }
+.team-notes li p { margin: 4px 0 0; white-space: pre-wrap; }
+.team-note-form { display: grid; gap: 8px; margin-top: 8px; }
+.team-note-form textarea { width: 100%; }
+.team-note-author { display: inline-flex; gap: 6px; align-items: center; }
+.auto-notes { margin-top: 10px; }
+.auto-notes summary { cursor: pointer; opacity: .8; }

@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Contact, Sector, STAGES, dateLabel, inputDate, isClosed, needsAttention, nextAction } from "../../lib/crm/model";
+import { Contact, Sector, STAGES, autoNotes, dateLabel, inputDate, isClosed, needsAttention, nextAction, teamNotes } from "../../lib/crm/model";
 import { SECTORS, demoContacts } from "../../lib/crm/demo-data";
 import { authorizeSimpleCalls, checkSimpleCallAuthorization, startBridgeCall, startSimpleCall } from "./calls";
 import { getFollowupTemplateState, requestFollowupTemplateApproval, sendCrmTemplate, sendCrmWhatsApp } from "./whatsapp-reply";
 import WhatsAppAvisos from "../WhatsAppAvisos";
 import CerrarSesionButton from "../CerrarSesionButton";
-import { saveSimpleContact, markContactReviewed, deleteSimpleContact } from "./actions";
+import { saveSimpleContact, markContactReviewed, deleteSimpleContact, addTeamNote } from "./actions";
 import "./workspace.css";
 import "./workspace-fx.css";
 import FuturoFx from "../_fx/futuro-fx";
@@ -83,7 +83,10 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
   const [callAuthorized,setCallAuthorized]=useState(false);
   const [selectedId,setSelectedId]=useState<string|null>(null);
   const [callGoal,setCallGoal]=useState(""); // objetivo de la llamada que preparó Axira
-  const [showConv,setShowConv]=useState(false); // Axira abrió la ficha: la conversación se enseña abierta
+  const [showConv,setShowConv]=useState(false);
+  const [noteText,setNoteText]=useState("");
+  const [noteAuthor,setNoteAuthor]=useState(""); // quién escribe la nota (se recuerda en este equipo)
+  useEffect(()=>{try{setNoteAuthor(localStorage.getItem("axiomos_note_author")||"");}catch{}},[]);
   const [editing,setEditing]=useState(false);
   const [saving,setSaving]=useState(false);
   const [status,setStatus]=useState("");
@@ -243,7 +246,12 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
         <button type="button" className="simple-back" disabled={saving} onClick={()=>{setSelectedId(null);setEditing(false);setCalling(false);setConfirmingDelete(false);setStatus("");}}>← Volver a los clientes</button>
         <header className="simple-person-heading"><span className="simple-avatar large">{avatarInitials(displayContactName(selected))}</span><div><p>{selected.channel}</p><h1>{displayContactName(selected)}</h1><span>{selected.company}{selected.phone?` · ${selected.phone}`:""}</span></div></header>
         <section className="simple-request fx-card"><span>LO QUE NECESITA</span><p>{selected.request}</p>{selected.followUpAt&&<small><Icon name="clock" size={18}/>Recordatorio: {dateLabel(selected.followUpAt)}</small>}</section>
-        <section className="simple-notes-card fx-card" aria-label="Notas"><span>📝 NOTAS</span>{selected.notes?<p className="simple-notes">{selected.notes}</p>:<p className="simple-notes">Sin notas todavía.</p>}<button type="button" disabled={saving} className="simple-button secondary" onClick={()=>openForm("details")}>Añadir nota</button></section>
+        <section className="simple-notes-card fx-card" aria-label="Notas">{(()=>{const team=teamNotes(selected.notes||"");const auto=autoNotes(selected.notes||"");return <><span>📝 NOTAS DEL EQUIPO</span>{team.length?<ul className="team-notes">{team.map((n,i)=><li key={i}><b>{n.author}</b>{n.when?<small> · {n.when}</small>:null}<p>{n.text}</p></li>)}</ul>:<p className="simple-notes">Todavía no hay notas del equipo. Escribe aquí lo que se habló con el cliente.</p>}
+          <form className="team-note-form" onSubmit={async e=>{e.preventDefault();const text=noteText.trim();if(!text||saving)return;if(!noteAuthor){setStatus("Escoge quién escribe la nota.");return;}try{localStorage.setItem("axiomos_note_author",noteAuthor);}catch{}if(mode==="demo"){update(selected.id,{notes:`${selected.notes}\n\nNota de ${noteAuthor}: ${text}`});setNoteText("");setStatus("Nota guardada solo en este demo.");return;}setSaving(true);setStatus("");try{const r=await addTeamNote(selected.id,noteAuthor,text);if(r.ok){setNoteText("");setStatus(text.includes("?")?"Nota guardada. Axira está contestando tu pregunta.":"Nota guardada. Axira y el resto del equipo ya la pueden ver.");router.refresh();if(text.includes("?"))setAsiste({scope:"cliente",contact:displayContact({...selected,notes:`${selected.notes}\n\nNota de ${noteAuthor}: ${text}`}),question:`Lee mi nota y contesta mis preguntas sobre este cliente: «${text.slice(0,600)}»`});}else setStatus(r.error||"No se pudo guardar la nota.");}catch{setStatus("No se pudo guardar la nota. Tu texto sigue en pantalla.");}finally{setSaving(false);}}}>
+            <label>Nueva nota<textarea rows={3} maxLength={3000} value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder="Qué se habló, qué quedó pendiente… Si escribes una pregunta (con ?), Axira te la contesta."/></label>
+            <div className="simple-actions"><label className="team-note-author">Quién escribe<select value={noteAuthor} onChange={e=>setNoteAuthor(e.target.value)}><option value="">Escoge…</option><option>Alex</option><option>Rolando</option></select></label><button type="submit" className="simple-button primary" disabled={saving||!noteText.trim()}>{noteText.includes("?")?"Guardar y preguntarle a Axira":"Guardar nota"}</button></div>
+          </form>
+          {auto&&<details className="auto-notes"><summary>Registros automáticos (WhatsApp y llamadas)</summary><p className="simple-notes">{auto}</p></details>}</>;})()}</section>
         <section className="next-action-card"><span>PRÓXIMA MEJOR ACCIÓN</span><strong>{selected.nextAction}</strong><small>{priorityLabel(selected,now)} · {selected.stage}</small>{!selected.followUpAt&&!isClosed(selected)&&<small>Sin seguimiento programado. Define una fecha antes de dejar este contacto pendiente.</small>}</section>
         {!editing?<><div className="simple-actions"><button type="button" className="simple-button primary" disabled={saving||selected.unread===0} onClick={markReviewed}><Icon name="check"/>{saving?"Guardando…":selected.unread===0?"Consulta revisada":"Ya lo revisé"}</button>{selected.phone&&<button type="button" className="simple-button whatsapp" disabled={saving} onClick={()=>{const open=!composing;setComposing(open);setCalling(false);setStatus("");if(open&&mode==="live"){setTpl(null);getFollowupTemplateState().then(r=>{if(r.ok)setTpl({status:r.status,label:r.label,reason:r.reason});}).catch(()=>{});}}}><Icon name="chat"/>Escribir desde la empresa</button>}<button type="button" className="simple-button secondary" disabled={saving} onClick={()=>openForm("reminder")}><Icon name="clock"/>Programar seguimiento</button><button type="button" className="simple-button secondary" disabled={saving||(mode==="live"&&!selected.phone)} onClick={()=>{setCalling(calling==="bridge"?false:"bridge");setComposing(false);setStatus("");}}>Llamar desde la empresa</button><button type="button" className="simple-button secondary" disabled={saving||(mode==="live"&&!selected.phone)} onClick={()=>{setCalling(calling==="axira"?false:"axira");setComposing(false);setStatus("");}}>Llamar con AxiomAI</button><button type="button" className="simple-button asiste-open" disabled={saving} onClick={()=>setAsiste({scope:"cliente",contact:displayContact(selected)})}><Icon name="spark"/>Consultar con Axira</button></div><p className="simple-help">Escribir y Llamar desde la empresa usan el número del negocio, no tu teléfono personal.{selected.phone&&<> <a href={`https://wa.me/${selected.phone.replace(/\D/g,"")}`} target="_blank" rel="noreferrer">Abrir en mi WhatsApp personal</a>.</>} Revisar quita el aviso. Programar seguimiento guarda cuándo volver a contactar.{mode==="live"&&!selected.phone?" Este contacto no tiene teléfono registrado.":""}</p></>:<form className="simple-form" ref={revealForm} onSubmit={save}>
           <h2>{formMode==="reminder"?"¿Cuándo quieres volver a contactarlo?":"Datos del cliente"}</h2><input type="hidden" name="id" value={selected.id}/>
@@ -258,7 +266,7 @@ export default function CRMWorkspace({mode,initialContacts,look=DEFAULT_LOOK,cha
         </details>
       </section>}
       {mode==="live"&&<details className="simple-history"><summary>Avisos de WhatsApp</summary><WhatsAppAvisos pendientes={pendingWA} ultimoMensajeId={latestWA} autoRefresh={false}/></details>}
-      {asiste&&<AxiraAsiste key={asiste.scope==="cliente"?`c-${asiste.contact.id}-${(asiste.selectedIds||[]).join(",")}-${asiste.task||""}`:`g-${asiste.tab}`} target={asiste} mode={mode} onClose={()=>setAsiste(null)}
+      {asiste&&<AxiraAsiste key={asiste.scope==="cliente"?`c-${asiste.contact.id}-${(asiste.selectedIds||[]).join(",")}-${asiste.task||""}-${asiste.question||""}`:`g-${asiste.tab}`} target={asiste} mode={mode} onClose={()=>setAsiste(null)}
         onOpenContact={id=>{const c=contacts.find(x=>x.id===id);setSelectedId(id);setEditing(false);setCalling(false);setComposing(false);setAsiste(c?{scope:"cliente",contact:displayContact(c)}:null);}}
         onScheduleFollowUp={()=>{setAsiste(null);openForm("reminder");}}/>}
       <footer className="simple-footer"><span>{mode==="demo"?"Ejemplo con personas ficticias.":"Últimos 200 contactos · se actualiza automáticamente."}</span><details><summary>Otras opciones</summary><a href={mode==="demo"?"/prospectos/simple":"/prospectos/demo"}>{mode==="demo"?"Abrir nuestro CRM":"Probar la demostración"}</a><a href="/prospectos/anterior">Abrir el CRM anterior</a>{mode==="live"&&<CerrarSesionButton/>}{mode==="live"&&<button type="button" disabled={editing||saving} onClick={()=>router.refresh()}>Actualizar ahora</button>}</details></footer>

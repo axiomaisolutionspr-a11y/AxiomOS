@@ -7,7 +7,7 @@ import {
 } from "./asiste-actions";
 
 export type AsisteTarget =
-  | { scope: "cliente"; contact: Contact; selectedIds?: string[]; task?: "consulta" | "revision" }
+  | { scope: "cliente"; contact: Contact; selectedIds?: string[]; task?: "consulta" | "revision"; question?: string }
   | { scope: "general"; tab?: "centro" | "preguntar" | "memoria" };
 
 type Advice = Extract<AskResult, { ok: true }>["advice"];
@@ -55,6 +55,8 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
     getAttentionCenter().then(r => { if (r.ok) setCases(r.cases as Case[]); else setNotice(r.error); }).catch(() => setNotice("No se pudo cargar el Centro de Atención."));
   }, [tab, isClient, demo, cases]);
   useEffect(() => {
+    // Pregunta escrita en una nota del equipo: Axira la contesta al abrir.
+    if (isClient && target.question && !demo) { void ask(target.question); return; }
     // Revisión directa desde un mensaje: se pide al abrir.
     if (isClient && target.task === "revision" && target.selectedIds?.length && !demo) void ask("Revisa esta respuesta de la empresa: ¿fue correcta y qué conviene enviar ahora?", "revision");
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -26,9 +26,24 @@ export function nextAction(contact: Pick<Contact, "stage" | "unread" | "followUp
 export function summaryFromNotes(notes: string) {
   const match = [...notes.matchAll(/(?:Solicitud|Solicitud del cliente|Motivo):\s*([^\n]+)/g)].at(-1);
   if (match?.[1]) return match[1].slice(0, 220);
-  const team = [...notes.matchAll(/Nota del equipo:\s*([^\n]+)/g)].at(-1);
+  const team = [...notes.matchAll(/Nota (?:del equipo|de [^\n:(]{1,40}(?:\([^)\n]{0,40}\))?):\s*([^\n]+)/g)].at(-1);
   if (team?.[1]) return team[1].slice(0, 220);
   return "Todavía no sabemos qué necesita. Escríbele o llámalo para preguntarle.";
+}
+/** Notas que escribió el equipo (Alex, Rolando…), de la más nueva a la más vieja. Las de WhatsApp/llamadas automáticas no cuentan. */
+export function teamNotes(notes: string): Array<{ author: string; when: string; text: string }> {
+  const out: Array<{ author: string; when: string; text: string }> = [];
+  for (const block of String(notes || "").split(/\n{2,}/)) {
+    const m = block.match(/^(?:Nota del equipo|Correcci\u00f3n del equipo)(?:\s*\(([^)]{1,40})\))?:\s*([\s\S]+)$/) ;
+    const n = block.match(/^Nota de ([^\n:(]{1,40}?)\s*(?:\(([^)\n]{1,40})\))?:\s*([\s\S]+)$/);
+    if (n) out.push({ author: n[1].trim(), when: (n[2] || "").trim(), text: n[3].trim() });
+    else if (m) out.push({ author: "Equipo", when: (m[1] || "").trim(), text: m[2].trim() });
+  }
+  return out.reverse();
+}
+/** Las notas sin las del equipo (registros automáticos de WhatsApp y llamadas). */
+export function autoNotes(notes: string) {
+  return String(notes || "").split(/\n{2,}/).filter(b => !/^(?:Nota del equipo|Correcci\u00f3n del equipo|Nota de [^\n:]{1,60}:)/.test(b)).join("\n\n").trim();
 }
 export function cleanNotes(notes: string) {
   return notes.replace(/^.*\[WA_(?:REQUEST|EMAIL_ACCEPTED|SMS_ATTEMPT|SMS_ACCEPTED):[^\]]+\].*\n?/gm, "").trim();

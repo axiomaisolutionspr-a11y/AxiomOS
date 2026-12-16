@@ -153,3 +153,25 @@ export async function setAxiraFollowUp(channel: string, enabled: boolean): Promi
     return {ok:false,error:"No se pudo guardar el cambio. El seguimiento sigue como estaba."};
   }
 }
+
+/** Nota del equipo con autor y hora ("Nota de Alex (16-dic 6:40 p. m.): …"). Solo añade; nunca borra notas. */
+export async function addTeamNote(id: string, author: string, text: string): Promise<{ok:boolean; error?:string}> {
+  const pin = process.env.AXIOMOS_CRM_ACCESS_PIN;
+  const cookie = (await cookies()).get("axiomos_crm_session")?.value;
+  if (!pin || !cookie) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
+  const expected = createHash("sha256").update(`axiomos-crm:${pin}`).digest("hex");
+  if (cookie.length !== expected.length || !timingSafeEqual(Buffer.from(cookie), Buffer.from(expected))) return {ok:false,error:"Tu sesión venció. Vuelve a ingresar al CRM."};
+  if (!/^\d+$/.test(id)) return {ok:false,error:"El contacto no es válido."};
+  const who = String(author || "").replace(/[^\p{L} .'-]/gu, "").trim().slice(0, 30) || "Equipo";
+  const body = String(text || "").replace(/\r\n/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 3000);
+  if (!body) return {ok:false,error:"Escribe la nota antes de guardarla."};
+  if (!process.env.DATABASE_URL) return {ok:false,error:"No se pudo conectar con el CRM."};
+  const when = new Intl.DateTimeFormat("es-PR", { day:"numeric", month:"short", year:"numeric", hour:"numeric", minute:"2-digit", timeZone:"America/Puerto_Rico" }).format(new Date());
+  try {
+    const sql = neon(process.env.DATABASE_URL);
+    const rows = await sql`UPDATE prospects SET crm_notes=CONCAT_WS(E'\n\n', crm_notes, ${`Nota de ${who} (${when}): ${body}`}::text), updated_at=NOW() WHERE id=${id} RETURNING id`;
+    if (!rows.length) return {ok:false,error:"No se encontró este contacto."};
+    revalidatePath("/prospectos/simple");
+    return {ok:true};
+  } catch (error) { console.error("CRM_TEAM_NOTE_FAILED", { error: error instanceof Error ? error.message : String(error) }); return {ok:false,error:"No se pudo guardar la nota. Tu texto sigue en pantalla; intenta otra vez."}; }
+}

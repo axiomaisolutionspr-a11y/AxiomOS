@@ -35,7 +35,12 @@ export default function CrmControls({ mode, theme, hue }: { mode: FxMode; theme:
   const setBackground = (nextLight: boolean) => { setLight(nextLight); setBase(nextLight, tone); };
 
   const shown = tone ?? ORIGINAL_HUE;
-  return <div className="fx-controls crm-fx-controls">
+  const [open, setOpen] = useState(false); // Efectos, Color y Fondo quedan detrás del botón «Modo»
+  return <div className="crm-mode">
+    <button type="button" className="crm-mode-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <span aria-hidden="true" className="fx-hue-swatch" style={{ background: `hsl(${shown} 90% 55%)` }} /> Modo
+    </button>
+    {open && <div className="fx-controls crm-fx-controls" role="group" aria-label="Personalizar el CRM">
     <div className="fx-seg" role="group" aria-label="Cambiar entre efectos 3D y modo sobrio">
       <span className="fx-seg-label">Efectos</span>
       <button type="button" aria-pressed={current === "3d"} onClick={() => setMode("3d")}>3D</button>
@@ -54,5 +59,6 @@ export default function CrmControls({ mode, theme, hue }: { mode: FxMode; theme:
       <button type="button" aria-pressed={!light} onClick={() => setBackground(false)}>Oscuro</button>
       <button type="button" aria-pressed={light} onClick={() => setBackground(true)}>Claro</button>
     </div>
+    </div>}
   </div>;
 }
