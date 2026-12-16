@@ -11,7 +11,7 @@ export type AsisteTarget =
   | { scope: "general"; tab?: "centro" | "preguntar" | "memoria" };
 
 type Advice = Extract<AskResult, { ok: true }>["advice"];
-type Answer = { question: string; advice: Advice; refs: Record<string, string>; consultationId: string; cached: boolean; injection: boolean };
+type Answer = { question: string; advice: Advice; refs: Record<string, string>; consultationId: string; cached: boolean; injection: boolean; knowledge?: Array<{ title: string; body: string }> };
 type Preview = { draftId: string; recipient: string; phone: string; channel: string; text: string; previewHash: string; canSend: boolean; warnings: string[] };
 type Case = { contactId: string; name: string; kind: string; priority: "critica" | "alta" | "media" | "baja"; reason: string; action: string; evidence: { messageId: string; text: string } | null };
 
@@ -32,6 +32,7 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
   const [selected, setSelected] = useState<string[]>(isClient ? target.selectedIds ?? [] : []);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<string | null>(null); // prueba abierta: "respuesta-hecho-ref"
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState<Array<{ id: string; question: string; resumen: string; at: string }>>([]);
   const [usage, setUsage] = useState<{ used: number; limit: number; enabled: boolean } | null>(null);
@@ -73,7 +74,7 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
         ? await askAxira({ prospectId, question: q, mode: modeOverride ?? askMode, selectedIds: selected, task })
         : await askBusiness(q);
       if (!r.ok) { setNotice(r.error); return null; }
-      setAnswers(a => [{ question: q, advice: r.advice, refs: r.refs, consultationId: r.consultationId, cached: r.cached, injection: r.injection }, ...a]);
+      setAnswers(a => [{ question: q, advice: r.advice, refs: r.refs, consultationId: r.consultationId, cached: r.cached, injection: r.injection, knowledge: "knowledge" in r ? r.knowledge : undefined }, ...a]);
       if (r.warning) setNotice(r.warning);
       setQuestion("");
       setUsage(u => (u && !r.cached ? { ...u, used: u.used + 1 } : u));
@@ -215,8 +216,12 @@ export default function AxiraAsiste({ target, mode, onClose, onOpenContact, onSc
             <button type="button" className="simple-button secondary" onClick={() => setCorrection({ note: "", scope: "cliente" })}>Registrar corrección interna</button>
           </div>}
           {a.advice.hechos.length > 0 && <><h3>Hechos confirmados</h3><ul className="asiste-facts">{a.advice.hechos.map((h, j) => <li key={j}>{h.texto}
-            {h.refs.map(r => { const m = msgById(a.refs[r]); const cid = !isClient ? a.refs[r] : null; return <button type="button" key={r} className="asiste-ref" title={m?.text ?? r}
-              onClick={() => cid ? onOpenContact(cid) : m && setSelected(s => s.includes(m.id) ? s : [...s, m.id])}>{r}</button>; })}</li>)}</ul></>}
+            {h.refs.map(r => { const m = msgById(a.refs[r]); const cid = !isClient ? a.refs[r] : null; const key = `${i}-${j}-${r}`; return <button type="button" key={r} className="asiste-ref" aria-expanded={shown === key}
+              title={r.startsWith("K") ? "Información aprobada de la empresa" : `Mensaje ${r.slice(1)} de la conversación`}
+              onClick={() => cid ? onOpenContact(cid) : setShown(x => x === key ? null : key)}>{r}</button>; })}
+            {h.refs.map(r => { const key = `${i}-${j}-${r}`; if (shown !== key) return null; const m = msgById(a.refs[r]); const k = /^K\d+$/.test(r) ? a.knowledge?.[Number(r.slice(1)) - 1] : undefined;
+              return <blockquote key={key} className="asiste-proof"><strong>{k ? `${r} · Información aprobada · ${k.title}` : m ? `${r} · Mensaje ${r.slice(1)} · ${m.incoming ? (contact?.name ?? "Cliente") : "Empresa"} · ${new Date(m.at).toLocaleString("es-PR", { timeZone: "America/Puerto_Rico", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : r}</strong>
+                <span>{k ? k.body : m ? m.text : "No se encontró ese mensaje en la conversación cargada."}</span></blockquote>; })}</li>)}</ul></>}
           {a.advice.interpretaciones.length > 0 && <><h3>Interpretación de Axira</h3><ul>{a.advice.interpretaciones.map((x, j) => <li key={j}>{x}</li>)}</ul></>}
           {a.advice.recomendaciones.length > 0 && <><h3>Recomendaciones</h3><ol>{a.advice.recomendaciones.map((r, j) => <li key={j}><strong>{r.accion}</strong> — {r.motivo}</li>)}</ol></>}
           {a.advice.no_verificable.length > 0 && <div className="asiste-unverified"><h3>No se puede verificar</h3><ul>{a.advice.no_verificable.map((x, j) => <li key={j}>{x}</li>)}</ul></div>}

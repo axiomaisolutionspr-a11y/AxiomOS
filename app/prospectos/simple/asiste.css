@@ -84,3 +84,7 @@
 /* Los avisos ("Borrador guardado", "Corrección guardada"…) quedan visibles aunque estés más abajo en el panel. */
 .asiste-panel>.asiste-notice:not(:empty){position:sticky;top:64px;z-index:2;box-shadow:0 8px 20px rgba(0,0,0,.35)}
 .asiste-editor .asiste-notice:not(:empty){margin:0 0 10px}
+.asiste-ref{cursor:pointer}
+.asiste-ref[aria-expanded="true"]{background:#1d4f8a;color:#fff}
+.asiste-proof{margin:8px 0 4px;padding:8px 10px;border-left:3px solid #38bdf8;background:rgba(15,42,80,.7);border-radius:6px;font-size:13px;line-height:1.4;display:grid;gap:4px}
+.asiste-proof strong{font-size:11px;color:#9fd8ff;font-weight:600}
