@@ -194,3 +194,31 @@ export async function sendCrmTemplate(id: string): Promise<{ ok: boolean; error?
     return { ok: false, error: sent ? "La plantilla salió, pero no se pudo guardar en el CRM. No la envíes otra vez." : (error instanceof Error ? error.message : "WhatsApp no aceptó la plantilla.") };
   }
 }
+
+/**
+ * Más de 24 h: guarda el mensaje del dueño para enviarlo solo cuando el cliente conteste (se abre la ventana).
+ * Reemplaza otro mensaje en espera del mismo cliente. No envía nada ahora.
+ */
+export async function queueCrmWhatsApp(id: string, text: string): Promise<{ ok: boolean; error?: string }> {
+  if (!(await crmSessionOk())) return { ok: false, error: "Tu sesión venció. Vuelve a entrar al CRM." };
+  if (!/^\d+$/.test(String(id))) return { ok: false, error: "El contacto no es válido." };
+  const message = validateMessage(text);
+  if (!message.ok || !message.value) return { ok: false, error: message.error };
+  if (!process.env.DATABASE_URL) return { ok: false, error: "No se pudo conectar con el CRM." };
+  const sql = neon(process.env.DATABASE_URL);
+  try {
+    const rows = await sql`SELECT caller_phone, prospect_key FROM prospects WHERE id = ${id} LIMIT 1`;
+    const key = String(rows[0]?.caller_phone || rows[0]?.prospect_key || "").replace(/\D/g, "").slice(-10);
+    if (key.length !== 10) return { ok: false, error: "Este contacto no tiene un WhatsApp válido." };
+    await sql`UPDATE whatsapp_pending_messages SET canceled_at = NOW(), cancel_reason = 'reemplazado' WHERE phone_key = ${key} AND sent_at IS NULL AND canceled_at IS NULL`;
+    await sql`INSERT INTO whatsapp_pending_messages (prospect_id, phone_key, message) VALUES (${id}, ${key}, ${message.value})`;
+    await sql`UPDATE prospects SET crm_notes = CONCAT_WS(E'\n\n', crm_notes, ${`Nota del equipo: Mensaje en espera (sale cuando el cliente conteste): ${message.value}`}::text), updated_at = NOW() WHERE id = ${id}`;
+    console.info("CRM_WHATSAPP_QUEUED", { prospectId: id });
+    try { revalidatePath("/prospectos/simple"); } catch { /* guardado */ }
+    return { ok: true };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "";
+    console.error("CRM_WHATSAPP_QUEUE_FAILED", { error: msg.slice(0, 200) });
+    return { ok: false, error: /whatsapp_pending_messages/.test(msg) ? "Falta activar los mensajes en espera en la base de datos." : "No se pudo guardar el mensaje en espera." };
+  }
+}

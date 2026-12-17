@@ -8,7 +8,7 @@ import { interpretCommand, timeToMinutes } from "../../lib/crm-commands.js";
 import { describeCheck, localDateString, localParts, localToUtc } from "../../lib/crm/agenda.mjs";
 import { Contact, STAGES, isClosed, phoneKey } from "../../lib/crm/model";
 import { runCommandSteps, type CommandStep } from "./command-actions";
-import { previewCrmTemplates, sendCrmTemplate, sendCrmWhatsApp } from "./whatsapp-reply";
+import { previewCrmTemplates, queueCrmWhatsApp, sendCrmTemplate, sendCrmWhatsApp } from "./whatsapp-reply";
 import AxiraVoice, { type VoiceAccess, type VoiceOutcome, type VoiceReview } from "../../components/AxiraVoice";
 import { startVoiceCheckout, startVoiceTrial } from "./voice-access";
 import { askAxiraCommand, type ChatTurn, type CommandSnapshot } from "./command-ai";
@@ -140,8 +140,8 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
         if (!t.text) { notes[i].push(`No se le puede escribir a ${name}: ${t.error ?? "WhatsApp no lo permite."}`); return []; }
         if (seen.has(a.prospectId)) return [];
         seen.add(a.prospectId);
-        notes[i].push(`A ${name} no le puede llegar tu texto porque pasaron más de 24 horas; le llegaría la plantilla aprobada. Meta cobra menos de medio centavo por cada plantilla (alrededor de $0.004).`);
-        return [{ ...s, action: { type: "send_template", prospectId: a.prospectId, text: t.text }, label: `Enviarle a ${name} la plantilla de seguimiento: «${t.text}»` }];
+        notes[i].push(`${name} lleva más de 24 horas sin escribir y WhatsApp no deja enviar tu texto todavía. Le envío ahora la plantilla aprobada y tu mensaje queda EN ESPERA: sale solo en cuanto conteste. Meta cobra menos de medio centavo por la plantilla (alrededor de $0.004).`);
+        return [{ ...s, action: { type: "send_template", prospectId: a.prospectId, text: t.text, pending: a.text }, label: `Enviarle a ${name} la plantilla ahora: «${t.text}» y dejar en espera tu mensaje (sale cuando conteste): «${a.text}»` }];
       });
       return { ...r, steps };
     });
@@ -205,7 +205,10 @@ export default function CrmCommandBar({ mode, contacts, appointments, setDemoRow
         out[k] = { ok: r.ok, message: r.ok ? `${s.label} → enviado.` : `${s.label} → ${r.windowClosed ? "no se envió: pasaron más de 24 horas. Pídemelo otra vez y te enseño la plantilla antes de enviarla." : r.error ?? "no se pudo enviar"}` };
       } else if (s.action.type === "send_template") {
         const r = await sendCrmTemplate(s.action.prospectId);
-        out[k] = { ok: r.ok, message: r.ok ? `${s.label} → plantilla enviada.` : `${s.label} → ${r.error ?? "no se pudo enviar"}` };
+        const pending = s.action.pending ?? "";
+        const q = r.ok && pending ? await queueCrmWhatsApp(s.action.prospectId, pending) : null;
+        out[k] = { ok: r.ok && (!q || q.ok), message: !r.ok ? `${s.label} → ${r.error ?? "no se pudo enviar"}`
+          : q && !q.ok ? `Plantilla enviada, pero tu mensaje no quedó en espera: ${q.error}` : pending ? "Plantilla enviada. Tu mensaje quedó en espera y sale solo en cuanto el cliente conteste." : `${s.label} → plantilla enviada.` };
       } else { const step = toServer(s.action); if (step) batch.push({ k, step }); else out[k] = { ok: false, message: `${s.label} → no disponible.` }; }
     }
     if (batch.length) {

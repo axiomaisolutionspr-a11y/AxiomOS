@@ -8,6 +8,8 @@ import { cookies } from "next/headers";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { COMMAND_SCHEMA, buildCommandContext, commandInstructions, historyInput, toCommandResults } from "../../lib/axira-command-ai.mjs";
+import { loadCurrentOffers } from "../../lib/axira-offers-store.js";
+import { offersKnowledge } from "../../lib/axira-offers-policy.js";
 import { localToUtc } from "../../lib/crm/agenda.mjs";
 import { estimateCost, looksLikeInjection, quotaCheck, requestHash } from "../../lib/axira-asiste/core.mjs";
 import * as store from "../../lib/axira-asiste/store.mjs";
@@ -107,7 +109,8 @@ export async function askAxiraCommand(question: string, raw: CommandSnapshot, hi
     try { memory = await readMemory(q); } catch { /* sin memoria */ }
   }
 
-  const context = buildCommandContext({ ...snap, memory });
+  const prices = offersKnowledge(await loadCurrentOffers("whatsapp").catch(() => null));
+  const context = `${buildCommandContext({ ...snap, memory })}\n\nPRECIOS VIGENTES (aprobados en el CRM; son los únicos que se pueden dar): ${prices ? prices.body : "no hay precios vigentes registrados."}`;
   const past = historyInput((Array.isArray(history) ? history : []).slice(-12).map((h) => ({ role: h?.role === "axira" ? "axira" : "user", text: String(h?.text ?? "").slice(0, 1500) })));
   let res: Response;
   try {

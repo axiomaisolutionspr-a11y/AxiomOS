@@ -7,6 +7,7 @@ import {
 import { neon } from "@neondatabase/serverless";
 import { registerWhatsAppContact } from "../../lib/whatsapp-contact-request";
 import { scheduledContactLine } from "../../lib/callback-request.mjs";
+import { pendingDecision } from "../../lib/whatsapp-pending.mjs";
 import {assessMetaWebhookSignature} from "../../lib/meta-signature-policy";
 
 export const runtime = "nodejs";
@@ -1140,6 +1141,40 @@ export async function POST(
             console.log(
               "AXIOMAI_BRAIN_REPLY_SENT"
             );
+
+            // Mensaje en espera del dueño (lo dejó cuando habían pasado más de 24 h): el cliente acaba de escribir,
+            // la ventana está abierta y sale ahora, después de la respuesta de Axira. Una sola vez.
+            if (phone) {
+              try {
+                const pend = await sql`
+                  SELECT id, message, created_at, sent_at, canceled_at FROM whatsapp_pending_messages
+                  WHERE phone_key = ${phone.replace(/\D/g, "").slice(-10)} AND sent_at IS NULL AND canceled_at IS NULL
+                  ORDER BY created_at DESC LIMIT 1`;
+                const p = pend[0];
+                let blocked = false;
+                if (p) {
+                  const k10 = phone.replace(/\D/g, "").slice(-10);
+                  const st = await sql`SELECT crm_stage FROM prospects WHERE prospect_key = ${`phone:${k10}`} LIMIT 1`;
+                  blocked = st[0]?.crm_stage === "Perdido";
+                  try { const o = await sql`SELECT 1 FROM axiomos_commercial.whatsapp_manual_opt_outs WHERE phone_key = ${k10} LIMIT 1`; blocked = blocked || o.length > 0; } catch { /* sin tabla de bajas */ }
+                }
+                const d = p ? (blocked ? { send: false, cancel: true, reason: "baja_o_perdido" } : pendingDecision(p, text)) : { send: false };
+                if (p && d.send) {
+                  const claimed = await sql`UPDATE whatsapp_pending_messages SET sent_at = NOW() WHERE id = ${p.id} AND sent_at IS NULL AND canceled_at IS NULL RETURNING id`;
+                  if (claimed.length) {
+                    await sendWhatsAppMessage(recipient, String(p.message));
+                    await sql`INSERT INTO whatsapp_messages (conversation_key, phone, role, message) VALUES (${conversationKey}, ${storedIdentity}, ${"assistant"}, ${String(p.message)})`;
+                    console.info("WHATSAPP_PENDING_SENT", { id: p.id });
+                  }
+                } else if (p && "cancel" in d && d.cancel) {
+                  await sql`UPDATE whatsapp_pending_messages SET canceled_at = NOW(), cancel_reason = ${d.reason} WHERE id = ${p.id} AND sent_at IS NULL`;
+                  console.info("WHATSAPP_PENDING_CANCELED", { id: p.id, reason: d.reason });
+                }
+              } catch (pendingError) {
+                const m = pendingError instanceof Error ? pendingError.message : "";
+                if (!/whatsapp_pending_messages/.test(m)) console.error("WHATSAPP_PENDING_FAILED", m.slice(0, 200));
+              }
+            }
           } catch (error) {
             const messageError =
               error instanceof Error
