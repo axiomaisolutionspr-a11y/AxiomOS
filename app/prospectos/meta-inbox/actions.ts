@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { graphErrorSummary, sendRequest, validateOutgoing } from "../../lib/meta-inbox.mjs";
+import { graphErrorSummary, replyWindow, sendRequest, validateOutgoing } from "../../lib/meta-inbox.mjs";
 import { FB_VERSION, IG_VERSION, hasValidSession, instagramToken, pageToken } from "./meta";
 
 const PATH = "/prospectos/meta-inbox";
@@ -24,11 +24,16 @@ export async function sendMetaMessage(formData: FormData) {
   if (!checked.ok || !checked.value) back({ ...keep, error: checked.error || "invalid" });
   const { recipientId, text } = checked.value;
 
+  // A person is typing this reply. 24 h – 7 days after the customer's last message it goes out with the HUMAN_AGENT tag.
+  const replyMode = replyWindow(formData.get("lastCustomerAt"));
+  if (replyMode === "closed") back({ ...keep, error: "human_agent_closed" });
+  const humanAgent = replyMode === "human_agent";
+
   const token = channel === "instagram" ? await instagramToken() : await pageToken();
   const pageId = process.env.META_PAGE_ID?.trim();
   if (!token || (channel === "messenger" && !pageId)) back({ ...keep, error: "config" });
 
-  const request = sendRequest({ channel, recipientId, text, pageId, version: { instagram: IG_VERSION, facebook: FB_VERSION } });
+  const request = sendRequest({ channel, recipientId, text, pageId, humanAgent, version: { instagram: IG_VERSION, facebook: FB_VERSION } });
   let ok = false;
   let closedWindow = false;
   try {
@@ -43,13 +48,13 @@ export async function sendMetaMessage(formData: FormData) {
     if (!ok) {
       const summary = graphErrorSummary(payload, response.status);
       closedWindow = summary.code === 10 || summary.subcode === 2018278 || summary.subcode === 2534022;
-      console.error("META_INBOX_SEND_REJECTED", { channel, ...summary });
+      console.error("META_INBOX_SEND_REJECTED", { channel, humanAgent, ...summary });
     } else {
-      console.info("META_INBOX_SENT", { channel });
+      console.info("META_INBOX_SENT", { channel, humanAgent });
     }
   } catch {
     console.error("META_INBOX_SEND_TRANSPORT_FAILED", { channel });
   }
-  if (!ok) back({ ...keep, error: closedWindow ? "window_closed" : "send_failed" });
+  if (!ok) back({ ...keep, error: humanAgent ? "human_agent_rejected" : closedWindow ? "window_closed" : "send_failed" });
   back({ ...keep, sent: "1" });
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { friendlyError, normalizeChannel } from "../../lib/meta-inbox.mjs";
+import { friendlyError, lastCustomerMessageAt, normalizeChannel, replyWindow } from "../../lib/meta-inbox.mjs";
 import { sendMetaMessage } from "./actions";
 import { hasValidSession, loadInstagram, loadMessenger } from "./meta";
 import "./inbox.css";
@@ -27,6 +27,8 @@ export default async function MetaInboxPage({ searchParams }: {
   }
   const { asset, conversations, error: loadError } = channel === "instagram" ? await loadInstagram() : await loadMessenger();
   const selected = conversations.find((c) => c.id === params.c) || conversations[0] || null;
+  const lastCustomerAt = selected ? lastCustomerMessageAt(selected.messages) : null;
+  const replyMode = replyWindow(lastCustomerAt);
 
   return (
     <main className="mi-page" lang="en">
@@ -96,10 +98,14 @@ export default async function MetaInboxPage({ searchParams }: {
                 <input type="hidden" name="channel" value={channel} />
                 <input type="hidden" name="conversation" value={selected.id} />
                 <input type="hidden" name="recipient" value={selected.customerId ?? ""} />
+                <input type="hidden" name="lastCustomerAt" value={lastCustomerAt ?? ""} />
+                {replyMode === "human_agent" ? (
+                  <p className="mi-human" role="note"><strong>Human Agent reply.</strong> This customer last wrote more than 24 hours ago. A team member (never the AI assistant) can still answer for up to 7 days; the reply is sent with Meta&apos;s HUMAN_AGENT tag.</p>
+                ) : null}
                 <label htmlFor="mi-text">Message</label>
-                <textarea id="mi-text" name="text" rows={3} maxLength={1000} required placeholder="Type your reply…" />
-                <button type="submit">Send via {LABEL[channel]}</button>
-                <small>Only replies to customers who wrote to us in the last 24 hours. We never send promotional or unsolicited messages.</small>
+                <textarea id="mi-text" name="text" rows={3} maxLength={1000} required placeholder="Type your reply…" disabled={replyMode === "closed"} />
+                <button type="submit" disabled={replyMode === "closed"}>{replyMode === "human_agent" ? `Send as Human Agent via ${LABEL[channel]}` : `Send via ${LABEL[channel]}`}</button>
+                <small>{replyMode === "closed" ? "This customer last wrote more than 7 days ago. Meta does not allow a reply until they write again." : "We only reply to customers who wrote to us: within 24 hours, or up to 7 days when a team member answers as a Human Agent. We never send promotional or unsolicited messages."}</small>
               </form>
             </>
           ) : <p className="mi-muted">Select a conversation to reply.</p>}

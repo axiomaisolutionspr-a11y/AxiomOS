@@ -36,3 +36,12 @@
 /* Teléfono: los textos largos (enlaces de Facebook) ya no ensanchan la página ni cortan los mensajes. */
 .mi-page{overflow-x:hidden}.mi-grid>*,.mi-step{min-width:0}
 .mi-thread li p,.mi-list a span{overflow-wrap:anywhere;word-break:break-word}
+
+.mi-human {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-left: 4px solid #2563eb;
+  background: rgba(37, 99, 235, 0.08);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
